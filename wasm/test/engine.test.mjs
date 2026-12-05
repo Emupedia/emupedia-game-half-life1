@@ -153,6 +153,58 @@ test('an abort after the game is up also counts', async () => {
 	assert.equal(run.stops(), 1);
 });
 
+// stands in for the saves: records what the engine side asks of them; the test answers restore and flush
+function fakeSaves() {
+	const log = [], held = {};
+	const wait = (name) => new Promise((resolve) => { held[name] = resolve; });
+	return {
+		log, held,
+		restore: (FS) => { log.push(['restore', FS]); return wait('restore'); },
+		changed: () => log.push(['changed']),
+		flush: () => { log.push(['flush']); return wait('flush'); }
+	};
+}
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+async function runningWith(saves) {
+	const engine = fakeEngine(), target = new EventTarget();
+	let stops = 0;
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, target, saves, onStop: () => { stops++; } });
+	return { engine, target, stops: () => stops };
+}
+
+test('the engine does not start its game until the saves are back', async () => {
+	const saves = fakeSaves(), asked = [];
+	const { engine } = await runningWith(saves);
+	const Module = { FS: 'the engine file system', addRunDependency: (id) => asked.push(['add', id]), removeRunDependency: (id) => asked.push(['remove', id]) };
+	engine.seen.options.preRun[0](Module);
+	await tick();
+	assert.deepEqual(saves.log, [['restore', 'the engine file system']]);
+	assert.deepEqual(asked, [['add', 'saves']]);
+	saves.held.restore();
+	await tick();
+	assert.deepEqual(asked, [['add', 'saves'], ['remove', 'saves']]);
+});
+
+test('the saves are told when the engine changes a file', async () => {
+	const saves = fakeSaves();
+	const { engine } = await runningWith(saves);
+	engine.seen.options.callbacks.fsSyncRequired({ op: 'write', path: 'valve/save/quick.sav' });
+	assert.deepEqual(saves.log, [['changed']]);
+});
+
+test('the page is told the game stopped only after the saves are stored', async () => {
+	const saves = fakeSaves();
+	const { target, stops } = await runningWith(saves);
+	target.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: Infinity }));
+	await tick();
+	assert.deepEqual(saves.log, [['flush']]);
+	assert.equal(stops(), 0);
+	saves.held.flush();
+	await tick();
+	assert.equal(stops(), 1);
+});
+
 test('a damaged zip is dropped from the cache and named', async () => {
 	const forgotten = [], show = screen();
 	const launcher = createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => { throw new Error('the ZIP file is damaged'); }, start: async () => {}, forget: async (url) => { forgotten.push(url); }, show });
