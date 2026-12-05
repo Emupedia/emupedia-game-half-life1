@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ENGINE_FILES, pack } from '../pack-web.mjs';
+import { createServer } from '../serve.mjs';
+
+const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sha = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hl-pack-'));
+
+// a stand-in for the verified build folder: the same file names, tiny contents, and a SHA256SUMS in its format
+function fakeBuild() {
+	const dir = temp(), sums = [];
+	for (const { from } of ENGINE_FILES) {
+		fs.mkdirSync(path.dirname(path.join(dir, from)), { recursive: true });
+		fs.writeFileSync(path.join(dir, from), `content of ${from}`);
+		sums.push(`${sha(`content of ${from}`)} *./${from}`);
+	}
+	fs.writeFileSync(path.join(dir, 'SHA256SUMS'), sums.join('\n') + '\n');
+	return dir;
+}
+
+const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+	.filter((e) => e.isFile())
+	.map((e) => path.relative(dir, path.join(e.parentPath, e.name)).replace(/\\/g, '/'))
+	.sort();
+
+test('the pack puts the page, the engine and the game libraries into the output', () => {
+	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
+	pack({ engine: fakeBuild(), out, report });
+	const files = filesUnder(out);
+	for (const expected of ['index.html', 'app.js', 'sw.js', 'images/bg.png', '.nojekyll', 'xash3d/raw.js', 'xash3d/xash.wasm', 'xash3d/libmenu.wasm', 'hlsdk/dlls/hl_emscripten_wasm32.wasm', 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm']) {
+		assert.ok(files.includes(expected), expected);
+	}
+	assert.match(fs.readFileSync(path.join(out, '.gitattributes'), 'utf8'), /\* -text/);
+});
+
+test('published-files lists every file in the output with its checksum', () => {
+	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
+	pack({ engine: fakeBuild(), out, report });
+	const text = fs.readFileSync(report, 'utf8');
+	for (const file of filesUnder(out)) {
+		const row = text.split('\n').find((line) => line.startsWith(`| \`${file}\` |`));
+		assert.ok(row, `no row for ${file}`);
+		assert.ok(row.includes(sha(fs.readFileSync(path.join(out, file)))), `checksum of ${file}`);
+	}
+});
+
+test('a changed binary stops the pack and leaves the output alone', () => {
+	const engine = fakeBuild(), out = temp();
+	fs.writeFileSync(path.join(out, 'keep.txt'), 'old site');
+	fs.writeFileSync(path.join(engine, 'xash3d/xash.wasm'), 'tampered');
+	assert.throws(() => pack({ engine, out, report: path.join(temp(), 'r.md') }), /xash3d\/xash\.wasm does not match/);
+	assert.deepEqual(filesUnder(out), ['keep.txt']);
+});
+
+test('it refuses to empty the repository or the sources', () => {
+	const engine = fakeBuild(), report = path.join(temp(), 'r.md');
+	for (const out of [path.resolve(wasm, '..'), wasm, path.join(wasm, 'web'), path.resolve(wasm, '../..')]) {
+		assert.throws(() => pack({ engine, out, report }), /refusing to empty/, out);
+	}
+	assert.ok(fs.existsSync(path.join(wasm, 'web', 'index.html')));
+});
+
+// asks for a raw path: fetch() would tidy away the dots before sending
+const status = (port, rawPath) => new Promise((resolve, reject) => {
+	http.get({ host: '127.0.0.1', port, path: rawPath }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+});
+
+test('the local server serves the site and the data, and nothing outside them', async () => {
+	const root = temp(), docs = path.join(root, 'docs'), data = path.join(root, 'data');
+	fs.mkdirSync(docs);
+	fs.mkdirSync(data);
+	fs.writeFileSync(path.join(docs, 'index.html'), 'page');
+	fs.writeFileSync(path.join(data, 'hc.zip'), 'zip');
+	fs.writeFileSync(path.join(root, 'secret.txt'), 'no');
+	const server = createServer({ docs, data });
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const { port } = server.address();
+
+	try {
+		assert.equal(await status(port, '/emupedia-game-half-life1/'), 200);
+		assert.equal(await status(port, '/emupedia-data-halflife1/hc.zip'), 200);
+		for (const bad of ['/emupedia-game-half-life1/../secret.txt', '/emupedia-game-half-life1/%2e%2e/secret.txt', '/emupedia-data-halflife1/..%2fsecret.txt', '/emupedia-data-halflife1/..%5csecret.txt', '/secret.txt']) {
+			assert.equal(await status(port, bad), 404, bad);
+		}
+	} finally {
+		server.close();
+	}
+});

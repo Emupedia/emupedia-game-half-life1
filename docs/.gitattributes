@@ -1,0 +1,3 @@
+* -text
+*.wasm -diff
+xash3d/raw.js -diff

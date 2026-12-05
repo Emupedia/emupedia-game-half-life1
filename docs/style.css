@@ -1,0 +1,136 @@
+/* The look of the old Emupedia page: its menu art in a 640x480 box on black. */
+
+html, body {
+	height: 100%;
+	margin: 0;
+}
+
+body {
+	display: grid;
+	place-items: center;
+	background: #000;
+	color: #f0b43f;
+	font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+	overflow: auto;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+.container {
+	position: relative;
+	width: 640px;
+	height: 480px;
+	background: url(images/bg.png) no-repeat center;
+	overflow: hidden;
+	user-select: none;
+}
+
+.intro {
+	position: absolute;
+	inset: 0;
+	width: 640px;
+	height: 480px;
+	background: #000;
+	z-index: 2;
+	cursor: pointer;
+}
+
+.logo {
+	position: relative;
+	top: 70px;
+	height: 100px;
+}
+
+.logo video {
+	max-height: 100px;
+}
+
+.menu {
+	position: relative;
+	top: 60px;
+	left: 80px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.menu li {
+	margin-bottom: 7px;
+}
+
+.menu button {
+	background: none;
+	border: 0;
+	padding: 0;
+	font: 16px 'Trebuchet MS', 'Segoe UI', sans-serif;
+	color: #ffc241;
+	cursor: pointer;
+}
+
+.menu button:hover, .menu button:focus-visible {
+	color: #ffff5a;
+	text-shadow: 0 0 3px #e19d26;
+}
+
+.menu button:disabled {
+	color: #7f7f7f;
+	text-shadow: none;
+	cursor: default;
+}
+
+progress, .status, .error {
+	position: absolute;
+	left: 80px;
+	width: 480px;
+	margin: 0;
+}
+
+progress {
+	bottom: 52px;
+	height: 14px;
+	accent-color: #ff7300;
+}
+
+.status, .error {
+	bottom: 28px;
+	font-size: 14px;
+}
+
+.error {
+	color: #ff6a4d;
+}
+
+.game {
+	position: fixed;
+	inset: 0;
+	background: #000;
+}
+
+.game canvas {
+	display: block;
+	width: 100vw;
+	height: 100vh;
+}
+
+/* top centre: the game draws its own icons in the corners */
+.fullscreen-button {
+	position: fixed;
+	top: 8px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 4px 10px;
+	border: 1px solid #f0b43f;
+	border-radius: 3px;
+	background: rgba(0, 0, 0, .5);
+	color: #f0b43f;
+	font: 13px 'Trebuchet MS', 'Segoe UI', sans-serif;
+	cursor: pointer;
+	opacity: .5;
+	z-index: 3;
+}
+
+.fullscreen-button:hover, .fullscreen-button:focus-visible {
+	opacity: 1;
+}

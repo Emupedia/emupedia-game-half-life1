@@ -114,10 +114,12 @@ progress {
 	height: 100vh;
 }
 
+/* top centre: the game draws its own icons in the corners */
 .fullscreen-button {
 	position: fixed;
 	top: 8px;
-	right: 8px;
+	left: 50%;
+	transform: translateX(-50%);
 	padding: 4px 10px;
 	border: 1px solid #f0b43f;
 	border-radius: 3px;
