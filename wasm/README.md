@@ -13,7 +13,7 @@ Half-Life on Xash3D FWGS, compiled to WebAssembly with a WebGL2 renderer. The pu
 
 | Path | What it is |
 |---|---|
-| `web/` | The page: menu, data loading, engine start, the `sw.js` that retires the old service worker |
+| `web/` | The page: menu, data loading, engine start, saved games, the `sw.js` that retires the old service worker |
 | `pack-web.mjs` | Writes `../docs/` from `web/` and the verified engine build |
 | `serve.mjs` | Local server for `../docs/` and the game data |
 | `test/` | Tests |
@@ -32,6 +32,12 @@ node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-hal
 ```
 
 `pack-web.mjs` takes the engine from `../xash3d-fwgs-yohimik.git/browser-1.2.2` by default and refuses any file that does not match that folder's `SHA256SUMS`.
+
+## Saved games
+
+Kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`. Only the save folder is kept: key
+bindings and settings are not. Clearing the site's data, which on emupedia.net covers every page there, removes them. With two tabs on the same entry, the one that saves last
+decides what is stored.
 
 ## Game data
 
