@@ -2,6 +2,7 @@
 
 const CACHE = 'hl1-data-v1';
 const OLD_CACHE = 'data'; // what the old page's service worker used; other pages on the same site may use the name too
+const STALL_MS = 60000; // a download that brings nothing for this long is given up
 
 async function openCache(env) {
 	try {
@@ -11,13 +12,19 @@ async function openCache(env) {
 	}
 }
 
-async function receive(response, onProgress) {
+// the promise, unless nothing comes of it for ms
+const within = (promise, ms) => new Promise((resolve, reject) => {
+	const timer = setTimeout(() => reject(new Error(`stalled: nothing arrived for ${Math.ceil(ms / 1000)} seconds`)), ms);
+	promise.then(resolve, reject).finally(() => clearTimeout(timer));
+});
+
+async function receive(response, onProgress, stallMs) {
 	if (!response.body) return new Uint8Array(await response.arrayBuffer());
 
 	const reader = response.body.getReader(), chunks = [];
 	let loaded = 0;
 	for (;;) {
-		const { done, value } = await reader.read();
+		const { done, value } = await within(reader.read(), stallMs);
 		if (done) break;
 		chunks.push(value);
 		loaded += value.length;
@@ -53,11 +60,13 @@ export async function loadFile(url, bytes, onProgress, env = globalThis) {
 	}
 
 	let data;
+	const stallMs = env.stallMs ?? STALL_MS, request = new AbortController();
 	try {
-		const response = await env.fetch(url);
+		const response = await within(env.fetch(url, { signal: request.signal }), stallMs);
 		if (!response.ok) throw new Error(`(HTTP ${response.status})`);
-		data = await receive(response, onProgress);
+		data = await receive(response, onProgress, stallMs);
 	} catch (error) {
+		request.abort();
 		throw new Error(`Download failed: ${name} ${error.message}`);
 	}
 	if (data.length !== bytes) throw new Error(`Download failed: ${name} is ${data.length} bytes, expected ${bytes}`);
@@ -68,6 +77,15 @@ export async function loadFile(url, bytes, onProgress, env = globalThis) {
 		// no room to keep it: it will be downloaded again next time
 	}
 	return data;
+}
+
+/** Drops a data file from the cache, so that it is downloaded again. Never throws. */
+export async function forgetFile(url, env = globalThis) {
+	try {
+		await (await openCache(env))?.delete(url);
+	} catch {
+		// it cannot be removed: the next try finds it again
+	}
 }
 
 /** Removes what the old page left behind in this folder: its service worker and the files it cached. Never throws. */

@@ -1,10 +1,10 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
 import { DATA_BASE, GAMES, sizeLabel, totalBytes } from './games.js';
-import { forgetOldPage, loadFile } from './data.js';
+import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { startEngine } from './engine.js';
-import { createLauncher, hasWebGL2 } from './launcher.js';
+import { createLauncher, whyNot } from './launcher.js';
 
 const $ = (selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
@@ -93,11 +93,13 @@ const launcher = createLauncher({
 		return loadFile(url, bytes, onProgress);
 	},
 	unzip: readZip,
+	forget: forgetFile,
 	start: ({ game, files }) => {
 		stopFilms();
 		container.hidden = true;
 		view.hidden = false;
-		return startEngine({ game, files, canvas, onExit: () => location.reload() });
+		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew
+		return startEngine({ game, files, canvas, onStop: () => location.reload() });
 	},
 	show: {
 		busy: (busy) => {
@@ -127,9 +129,10 @@ menu.addEventListener('click', (event) => {
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 $('.fullscreen-button').addEventListener('click', () => document.documentElement.requestFullscreen?.());
 
-if (hasWebGL2(document)) {
-	playIntro();
-} else {
+const reason = whyNot(window);
+if (reason) {
 	for (const button of menu.querySelectorAll('button')) button.disabled = true;
-	showError('This browser does not support WebGL2, which the game needs.');
+	showError(reason);
+} else {
+	playIntro();
 }
