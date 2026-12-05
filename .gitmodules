@@ -77,3 +77,6 @@
 	path = 3rdparty/openssl
 	update = none
 	url = https://github.com/openssl/openssl
+[submodule "wasm/hlsdk-portable"]
+	path = wasm/hlsdk-portable
+	url = https://github.com/FWGS/hlsdk-portable
