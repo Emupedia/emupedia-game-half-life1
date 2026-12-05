@@ -48,6 +48,9 @@ Key bindings and settings are kept per entry too, in localStorage under `emupedi
 
 Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
 
+Day One's `gameinfo.txt` names a training map that `dayone.zip` does not have, and choosing "Hazard course" in the in-game menu then never loaded. The page drops that line
+after unpacking when the map is missing (`web/training.js`). Hazard Course has its own entry on the page.
+
 ## Game data
 
 None belongs here. The page loads `/emupedia-data-halflife1/`, which needs `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `hc-gfx.wad` and `media/`. The sizes in

@@ -17,12 +17,13 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
 | `index.html` | wasm/web/index.html | copied | 7d3161aab876ec34ea177219065eb636ecaa7adec88964afc9dcb3d7fbf2ddc9 |
 | `keys.js` | wasm/web/keys.js | copied | dbe80148bc3ae9d4e5cc0d4209413291486b1080ab774ed72f3f0bfb288e4318 |
-| `launcher.js` | wasm/web/launcher.js | copied | 8a54b3d71b9b72495f3e0b5095cda7c5645df88f97a1d0b475c5917454350ee3 |
+| `launcher.js` | wasm/web/launcher.js | copied | c1eac43c47a34ef624d64c6f8ee0231ad6bb1c8bc46817f461040668543d5078 |
 | `menu-text.js` | wasm/web/menu-text.js | copied | b73443782375f2cd27afec448b25ce05c8e527fa8a0e97bb973957fa8270b633 |
 | `saves.js` | wasm/web/saves.js | copied | cfbf8ca251a3f321b11a05452ff61c827f919dce587b41922e63bccfb3ad542a |
 | `settings.js` | wasm/web/settings.js | copied | f3a549bdaf87cb5ff3f280558ebf6d1012740cbb005dd5cb5affb519dd6ee29f |
 | `style.css` | wasm/web/style.css | copied | 7ee864d063fec2d90975171602e18b9ea00c3a85ce7a8fe8e48816c8b808fe66 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
+| `training.js` | wasm/web/training.js | copied | a7a05a83f57df6be156f5219392a839f8cf97d29207a96b1eb7583cd75075cb0 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |
 | `xash3d/libmenu.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits), menu from 3rdparty/mainui 0659b939 | emsdk 4.0.23 | 496afd048025bc9b28a01cc282cc465ead2acc3be4081c6f2cccf2b39cf62be5 |
 | `xash3d/libref_webgl2.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 325c1102d2865fed1028d8413f2b553e892ac6f18eaf5701990d81559e057f52 |
