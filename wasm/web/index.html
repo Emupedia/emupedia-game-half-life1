@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="none">
+	<meta name="description" content="Half-Life is a first-person shooter game developed by Valve and published by Sierra Studios for Windows in 1998.">
+	<title>Half-Life</title>
+	<link rel="icon" href="images/favicon.ico">
+	<link rel="apple-touch-icon" href="images/half-life-logo-180.png">
+	<link rel="stylesheet" href="style.css">
+	<script src="xash3d/raw.js"></script>
+</head>
+<body>
+	<main class="container">
+		<div class="logo"></div>
+		<ul class="menu"></ul>
+		<progress hidden></progress>
+		<p class="status" role="status"></p>
+		<p class="error" role="alert" hidden></p>
+	</main>
+	<div class="game" hidden><canvas id="canvas"></canvas></div>
+	<button class="fullscreen-button" type="button">Fullscreen</button>
+	<noscript>Half-Life needs JavaScript.</noscript>
+	<script type="module" src="app.js"></script>
+</body>
+</html>
