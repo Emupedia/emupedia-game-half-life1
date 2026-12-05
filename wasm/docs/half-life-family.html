@@ -42,7 +42,7 @@ review. The engine, its browser commits and the game libraries are other people'
 
 <h2 id="family">The family</h2>
 <div class="wide">
-<svg viewBox="0 0 940 630" width="940" role="img" aria-label="Family tree of the Half-Life browser port and of the old page it replaces">
+<svg viewBox="0 0 940 630" width="940" role="img" aria-label="Family tree of the Half-Life browser port">
 	<defs>
 		<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker>
 		<marker id="arrow-remake" viewBox="0 0 8 8" refX="6" refY="4" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="head remake-head" d="M0,0 L8,4 L0,8 z"/></marker>
@@ -79,7 +79,7 @@ review. The engine, its browser commits and the game libraries are other people'
 	<path d="M795,338 V378" marker-end="url(#arrow)"/>
 	<path d="M795,428 V478" marker-end="url(#arrow)"/>
 	<path class="borrowed" d="M795,528 V596 H492" marker-end="url(#arrow)"/>
-	<text class="small" x="642" y="589" text-anchor="middle">by way of the old page</text>
+	<text class="small" x="642" y="589" text-anchor="middle">the same four game data zips</text>
 	<path d="M145,444 V568" marker-end="url(#arrow)"/>
 	<path d="M475,444 V568" marker-end="url(#arrow)"/>
 </svg>
@@ -112,30 +112,28 @@ review. The engine, its browser commits and the game libraries are other people'
 	<tr><td>Game libraries</td><td>FWGS team, plus Roman Turchin, yohimik</td><td>hlsdk-portable <code>5fae1fb3</code> (25 September 2025) + 4 commits</td><td><code>8f97b6c9</code></td><td><a href="https://github.com/FWGS/hlsdk-portable">FWGS/hlsdk-portable</a>, by commit id only; submodule <code>wasm/hlsdk-portable</code></td></tr>
 	<tr><td>webxash3d-fwgs 1.2.2 (the browser project that pins both)</td><td>yohimik</td><td>the two above</td><td>tag <code>xash3d-fwgs@1.2.2</code> = <code>a2db71da</code></td><td>the original and the <code>daShao999</code> copy are gone from GitHub; <a href="https://github.com/theodorecharles/webxash3d-fwgs">theodorecharles/webxash3d-fwgs</a> is a fork (its refs not compared today); a local clone exists</td></tr>
 	<tr><td>Build recipe (<code>wasm/recipe/</code>)</td><td>Emupedia's 1.2.2 rebuild work</td><td>the Dockerfiles of 1.2.2</td><td>copied byte for byte</td><td>this branch; the <code>webxash3d-fwgs</code> mirror's <code>build-1.2.2/</code></td></tr>
-	<tr><td>Old Emupedia page</td><td>Emupedia</td><td>a fork of btarg's re-upload of mittorn's web port (<a href="#old">below</a>)</td><td><code>77dd4c9</code></td><td><a href="https://github.com/Emupedia/emupedia-game-half-life1-old">Emupedia/emupedia-game-half-life1-old</a></td></tr>
 </table>
 </div>
 
-<h2 id="old">Where the old asm.js page came from</h2>
-<p>The page this port replaces is the last of a chain, drawn down the right side of <a href="#family">the family tree</a> as far as btarg's re-upload. The first publication of the web build was a website, which is gone; the GitHub repositories after it carry its files.</p>
+<h2 id="asmjs">The asm.js web port before WebAssembly</h2>
+<p>Before WebAssembly, the engine ran in the browser as an asm.js build: the right side of <a href="#family">the family tree</a>. Its first publication was a website, which is gone; btarg's re-upload on GitHub carries its files.</p>
 <div class="wide">
 <table>
 	<tr><th>Stage</th><th>What it is and what it changed</th><th>Where to see it</th></tr>
 	<tr><td>Engine source</td><td>The Emscripten platform code is in <code>engine/platform/emscripten</code>, with notes in <code>ports/README.emscripten.md</code> that call for patched Emscripten toolchains. Commits by mittorn include <code>f4c9a7f5</code> (30 July 2017) and <code>8fdb40a1</code> (5 August 2017). The engine files report version 0.19.1. Which exact commit mittorn built is not known.</td><td><a href="https://github.com/FWGS/xash3d">FWGS/xash3d</a>; <a href="https://github.com/mittorn/xash3d">mittorn/xash3d</a>, branch <code>0.19.x</code></td></tr>
 	<tr><td>mittorn's web port</td><td>The original publication. The address did not answer on 5 December 2026. The Wayback Machine holds captures from July 2017 to May 2021.</td><td><a href="https://web.archive.org/web/20190818034001/http://mittorn.the-swank.pp.ua/xash-em/">Wayback capture of 18 August 2019</a></td></tr>
 	<tr><td>btarg's re-upload</td><td>First commit <code>49791fa</code> (19 May 2018), last <code>0c2f84f</code> (23 October 2019, "Updated to latest build"). Its README calls it a re-upload of mittorn's port, and lists its changes: a cleaned-up interface, a new intro page, unused files removed, a 404 page, favicon and README, a fixed title.</td><td><a href="https://github.com/btarg/Xash3D-Emscripten">btarg/Xash3D-Emscripten</a></td></tr>
-	<tr><td>Emupedia's fork</td><td>Created 20 December 2019. From <code>e0cb855</code> (January 2020) to <code>77dd4c9</code> (November 2021): engine files moved to <code>js/</code>, the pages replaced by Emupedia's own menu, a service worker added, game data moved to <code>emupedia-data-halflife1</code>.</td><td><a href="https://github.com/Emupedia/emupedia-game-half-life1-old">emupedia-game-half-life1-old</a></td></tr>
 </table>
 </div>
 
-<h3>Which engine files it ran</h3>
-<p>Compared by checksum with the Wayback Machine's index of mittorn's site (SHA-1 of each capture): the old page ran mittorn's compiled files, with two edits in one of them.</p>
+<h3>btarg's files against mittorn's</h3>
+<p>Compared by checksum with the Wayback Machine's index of mittorn's site (SHA-1 of each capture): by the last upload, btarg's engine files are mittorn's compiled files.</p>
 <div class="wide">
 <table>
-	<tr><th>File</th><th>btarg's first upload</th><th>btarg's last, and so Emupedia's start</th><th>Old Emupedia page at the end</th></tr>
-	<tr><td><code>xash.js</code></td><td>identical to mittorn's of 6 February 2018</td><td>identical to mittorn's of 28 May 2019</td><td>that file with two edits: the memory file is loaded from <code>js/</code>, and the multiplayer proxy uses <code>wss://</code> instead of <code>ws://</code></td></tr>
-	<tr><td><code>xash.html.mem</code></td><td>identical to mittorn's of 6 February 2018</td><td>identical to mittorn's of 30 September 2018</td><td>unchanged</td></tr>
-	<tr><td><code>server.js</code>, <code>client.js</code>, <code>menu.js</code></td><td>match no capture</td><td>identical to mittorn's of 12 December 2018</td><td>unchanged</td></tr>
+	<tr><th>File</th><th>btarg's first upload</th><th>btarg's last upload</th></tr>
+	<tr><td><code>xash.js</code></td><td>identical to mittorn's of 6 February 2018</td><td>identical to mittorn's of 28 May 2019</td></tr>
+	<tr><td><code>xash.html.mem</code></td><td>identical to mittorn's of 6 February 2018</td><td>identical to mittorn's of 30 September 2018</td></tr>
+	<tr><td><code>server.js</code>, <code>client.js</code>, <code>menu.js</code></td><td>match no capture</td><td>identical to mittorn's of 12 December 2018</td></tr>
 </table>
 </div>
 
@@ -186,10 +184,10 @@ review. The engine, its browser commits and the game libraries are other people'
 
 <h3>This port</h3>
 <ul>
-	<li>The web page: the old page's five-entry menu, intro films, loading bar and fullscreen button.</li>
-	<li>Data loading with a length-checked cache, and a <code>sw.js</code> that retires the old page's service worker.</li>
+	<li>The web page: a five-entry menu, intro films, loading bar and fullscreen button.</li>
+	<li>Data loading with a length-checked cache, and a <code>sw.js</code> that retires an earlier service worker at the same address.</li>
 	<li>Hazard Course starts: its zip has no <code>gfx.wad</code>, which this engine needs.</li>
-	<li>No cheats or developer mode: the old page started every game with <code>-dev 1 +sv_cheats 1</code>.</li>
+	<li>No cheats or developer mode.</li>
 	<li>No engine file is changed. This port's commits touch only <code>wasm/</code>, <code>docs/</code> and the <code>wasm/hlsdk-portable</code> submodule entry.</li>
 </ul>
 <p><strong>Not done:</strong> saved games, multiplayer, Counter-Strike, and moving the 25 commits onto newer upstream (this branch's engine is 1040 commits behind <code>master</code>).</p>
@@ -221,17 +219,17 @@ review. The engine, its browser commits and the game libraries are other people'
 <p>Every file in <code>docs/</code>, with where it was built or taken from, the tools and its SHA-256, is listed in <a href="published-files.md">published-files.md</a>, which the packing script writes.</p>
 <ul>
 	<li>The engine and game libraries come from the verified 1.2.2 rebuild (<code>browser-1.2.2/</code>), not from a build of this checkout. Its notes record that 26 of the engine's 27 files matched the published npm package byte for byte, and that the two Half-Life libraries matched the 1.2.1 build (recorded then, not re-run).</li>
-	<li><code>images/</code> (menu background, favicon, logo) is copied from the old Emupedia page. Emupedia added them there in <code>e0cb855</code>; they are not on mittorn's site or in btarg's re-upload, and who drew them was not checked.</li>
+	<li><code>images/</code> (menu background, favicon, logo) were added by Emupedia. They are not on mittorn's site or in btarg's re-upload, and who drew them was not checked.</li>
 </ul>
 
 <h2>Game data</h2>
-<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>, the same zips and intro films as the old page. <code>hc.zip</code> is byte for byte the one mittorn's site served (capture of 26 April 2019). The other zips and the films match no capture of that site, and where they came from was not checked.</p>
+<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>. <code>dayone.zip</code>, <code>hc.zip</code>, <code>hldm.zip</code> and <code>uplink.zip</code> are byte for byte the ones in <a href="https://github.com/btarg/Xash3D-Emscripten">btarg's re-upload</a> (same git object ids, compared on 5 December 2026). <code>hc.zip</code> is also the one mittorn's site served (capture of 26 April 2019); the other zips and the intro films match no capture of that site. Where <code>hl1.zip</code>, <code>hl1maps.zip</code> and the films came from was not checked.</p>
 <ul>
 	<li><code>hc-gfx.wad</code> (86,608 bytes) is <code>valve/gfx.wad</code> taken unchanged from <code>uplink.zip</code>. SHA-256 <code>6fd53d6ef8d704299734018e3069ec12551e7fb2065804a1d4e5c936ac4033bd</code>.</li>
 </ul>
 
 <h2>Checked on this branch</h2>
-<p>Hazard Course, Uplink, Day One and Retail were started from <code>docs/</code> in a browser and rendered their first map, and a stale zip cached by the old service worker was not used.
+<p>Hazard Course, Uplink, Day One and Retail were started from <code>docs/</code> in a browser and rendered their first map, and a stale zip cached by an earlier service worker was not used.
 Not checked: playing with keyboard and mouse, sound, saved games, level changes, multiplayer, speed, and browsers other than the Chromium-based one used.</p>
 
 </body>
