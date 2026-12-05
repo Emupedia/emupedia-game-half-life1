@@ -6,9 +6,9 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 |---|---|---|---|
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
-| `app.js` | wasm/web/app.js | copied | f99204071c75f1caf6d24411e0446a3035b60651f4d782be479cdcfce03e4469 |
+| `app.js` | wasm/web/app.js | copied | 22e87318b3be50e53316550c62d0b4f71b5d5d7ce02828acbdaf16725ffbeb0e |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
-| `engine.js` | wasm/web/engine.js | copied | fa3156298397457a873512adf79820ec24ba4f9bf6de3d81781a2d241738e5ba |
+| `engine.js` | wasm/web/engine.js | copied | 7d3c99fd5f80f8e42440fc1ecd9b5086d76e933d27ebbb9af791f5bdeab91e0c |
 | `games.js` | wasm/web/games.js | copied | 6d8346e6b075517560621d07b3c7b00e3bd15c368ae862c921108b2b0a84a4fa |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
@@ -20,6 +20,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `launcher.js` | wasm/web/launcher.js | copied | 8a54b3d71b9b72495f3e0b5095cda7c5645df88f97a1d0b475c5917454350ee3 |
 | `menu-text.js` | wasm/web/menu-text.js | copied | b73443782375f2cd27afec448b25ce05c8e527fa8a0e97bb973957fa8270b633 |
 | `saves.js` | wasm/web/saves.js | copied | cfbf8ca251a3f321b11a05452ff61c827f919dce587b41922e63bccfb3ad542a |
+| `settings.js` | wasm/web/settings.js | copied | f3a549bdaf87cb5ff3f280558ebf6d1012740cbb005dd5cb5affb519dd6ee29f |
 | `style.css` | wasm/web/style.css | copied | 7ee864d063fec2d90975171602e18b9ea00c3a85ce7a8fe8e48816c8b808fe66 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |

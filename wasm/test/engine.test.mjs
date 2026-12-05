@@ -220,6 +220,57 @@ test('the page is told the game stopped only after the saves are stored', async 
 	assert.equal(stops(), 1);
 });
 
+// a running game with stand-ins for its settings and for the engine's command function
+async function runningWithSettings() {
+	const engine = fakeEngine(), target = new EventTarget(), log = engine.calls;
+	const module = { FS: null, ccall: (name, type, argTypes, args) => log.push(['ccall', name, ...args]) };
+	const factory = (options) => {
+		engine.seen.options = options;
+		queueMicrotask(() => {
+			module.FS = { mkdirTree: () => {}, writeFile: (path) => log.push(['writeFile', path]), chdir: () => {}, mkdir: () => {} };
+			options.onRuntimeInitialized.call(module);
+		});
+		return Promise.resolve();
+	};
+	const settings = {
+		apply: (files) => { log.push(['apply']); files.set('valve/config.cfg', new Uint8Array(1)); },
+		keep: (FS) => log.push(['keep', FS === module.FS]),
+		changed: (FS) => log.push(['changed', FS === module.FS])
+	};
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, target, settings, onStop: () => log.push(['stopped']) });
+	const raise = (type, props) => target.dispatchEvent(Object.assign(new Event(type), props));
+	return { engine, log, raise };
+}
+const WRITE = ['ccall', 'Cmd_ExecuteString', 'host_writeconfig'];
+
+test('kept settings go in over the data\'s files before those are written', async () => {
+	const { log } = await runningWithSettings();
+	assert.deepEqual(log, [['apply'], ['writeFile', '/rodir/valve/config.cfg']]);
+});
+
+test('the settings are told when the engine changes a file', async () => {
+	const { engine, log } = await runningWithSettings();
+	log.length = 0;
+	engine.seen.options.callbacks.fsSyncRequired({ op: 'write', path: 'valve/config.cfg.new' });
+	assert.deepEqual(log, [['changed', true]]);
+});
+
+test('when the page is hidden or left, the engine writes its settings and they are kept', async () => {
+	const { log, raise } = await runningWithSettings();
+	log.length = 0;
+	raise('visibilitychange');
+	raise('pagehide');
+	assert.deepEqual(log, [WRITE, ['keep', true], WRITE, ['keep', true]]);
+});
+
+test('a game that has stopped has its settings kept once, and is not asked again', async () => {
+	const { log, raise } = await runningWithSettings();
+	log.length = 0;
+	raise('unhandledrejection', { reason: Infinity });
+	raise('pagehide');
+	assert.deepEqual(log, [['keep', true], ['stopped']]);
+});
+
 test('a damaged zip is dropped from the cache and named', async () => {
 	const forgotten = [], show = screen();
 	const launcher = createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => { throw new Error('the ZIP file is damaged'); }, start: async () => {}, forget: async (url) => { forgotten.push(url); }, show });
