@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { engineArguments, startEngine } from '../web/engine.js';
-import { createLauncher, hasWebGL2 } from '../web/launcher.js';
+import { canUnpack, createLauncher, hasWebGL2, whyNot } from '../web/launcher.js';
 import { GAMES } from '../web/games.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
@@ -35,13 +35,13 @@ test('the engine starts on the map, with no cheats or developer mode', () => {
 
 test('startEngine writes nested paths under /rodir and starts there', async () => {
 	const engine = fakeEngine();
-	await startEngine({ game: game('hc'), files: new Map([['valve/models/a.mdl', new Uint8Array(1)]]), canvas: {}, factory: engine.factory, onExit: () => {} });
+	await startEngine({ game: game('hc'), files: new Map([['valve/models/a.mdl', new Uint8Array(1)]]), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
 	assert.deepEqual(engine.calls, [['mkdirTree', '/rodir/valve/models'], ['writeFile', '/rodir/valve/models/a.mdl'], ['chdir', '/rodir'], ['mkdir', '/rwdir']]);
 });
 
 test('every library the engine asks for is found in the site', async () => {
 	const engine = fakeEngine();
-	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, onExit: () => {} });
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
 	const { dynamicLibraries, locateFile } = engine.seen.options;
 	assert.deepEqual([...dynamicLibraries, 'xash.wasm'].map(locateFile), [
 		'./xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
@@ -50,7 +50,7 @@ test('every library the engine asks for is found in the site', async () => {
 });
 
 test('startEngine fails when the engine cannot be started', async () => {
-	await assert.rejects(startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: () => Promise.reject(new Error('no wasm')), onExit: () => {} }), /no wasm/);
+	await assert.rejects(startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: () => Promise.reject(new Error('no wasm')), onStop: () => {}, target: new EventTarget() }), /no wasm/);
 });
 
 test('zip contents and plain files land where the game expects them', async () => {
@@ -120,4 +120,57 @@ test('a failed load shows the message and can be tried again', async () => {
 test('hasWebGL2 is false when no context is given', () => {
 	assert.equal(hasWebGL2({ createElement: () => ({ getContext: () => null }) }), false);
 	assert.equal(hasWebGL2({ createElement: () => ({ getContext: () => ({}) }) }), true);
+});
+
+// an engine that is up, plus a stand-in window whose events the test raises
+async function running() {
+	const engine = fakeEngine(), target = new EventTarget();
+	let stops = 0;
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, target, onStop: () => { stops++; } });
+	const raise = (type, props) => target.dispatchEvent(Object.assign(new Event(type), props));
+	return { engine, raise, stops: () => stops };
+}
+
+// Quit and fatal errors end the engine by throwing Infinity out of its main loop
+test('the page is told, once, when the game quits or dies', async () => {
+	const run = await running();
+	run.raise('unhandledrejection', { reason: Infinity });
+	run.raise('error', { error: Infinity });
+	assert.equal(run.stops(), 1);
+});
+
+test('other errors do not count as the game stopping', async () => {
+	const run = await running();
+	run.raise('unhandledrejection', { reason: new Error('WrongDocumentError') });
+	run.raise('error', { error: null });
+	assert.equal(run.stops(), 0);
+});
+
+test('an abort after the game is up also counts', async () => {
+	const run = await running();
+	run.engine.seen.options.onAbort('out of memory');
+	assert.equal(run.stops(), 1);
+});
+
+test('a damaged zip is dropped from the cache and named', async () => {
+	const forgotten = [], show = screen();
+	const launcher = createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => { throw new Error('the ZIP file is damaged'); }, start: async () => {}, forget: async (url) => { forgotten.push(url); }, show });
+	await launcher.start('uplink');
+	assert.deepEqual(forgotten, ['/emupedia-data-halflife1/uplink.zip']);
+	assert.deepEqual(show.log.filter(([what]) => what === 'error'), [['error', 'uplink.zip: the ZIP file is damaged']]);
+});
+
+test('canUnpack is false without a raw deflate stream', () => {
+	assert.equal(canUnpack({}), false);
+	assert.equal(canUnpack({ DecompressionStream: class { constructor() { throw new TypeError('unsupported format'); } } }), false);
+	assert.equal(canUnpack(globalThis), true);
+});
+
+test('the page says why the game cannot run here, before any download', () => {
+	const gl = (context) => ({ createElement: () => ({ getContext: () => context }) });
+	const fine = { document: gl({}), DecompressionStream: globalThis.DecompressionStream, Xash3D: () => {} };
+	assert.equal(whyNot(fine), null);
+	assert.match(whyNot({ ...fine, document: gl(null) }), /WebGL2/);
+	assert.match(whyNot({ ...fine, DecompressionStream: undefined }), /unpack/);
+	assert.match(whyNot({ ...fine, Xash3D: undefined }), /engine did not load/);
 });

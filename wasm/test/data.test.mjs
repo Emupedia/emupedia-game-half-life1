@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forgetOldPage, loadFile } from '../web/data.js';
+import { forgetFile, forgetOldPage, loadFile } from '../web/data.js';
 import { fakeCaches } from './cache-fixture.mjs';
 
 const URL_ = '/emupedia-data-halflife1/hc.zip';
@@ -72,4 +72,20 @@ test("forgetOldPage removes only this folder's cached files and service worker",
 test('forgetOldPage never throws', async () => {
 	await forgetOldPage({});
 	await forgetOldPage({ caches: { has: async () => { throw new Error('SecurityError'); } }, location: { href: 'https://a/b/' }, navigator: {} });
+});
+
+test('a download that stops sending is given up', async () => {
+	const stalled = async () => new Response(new ReadableStream({ start(c) { c.enqueue(bytes(4)); } }));
+	await assert.rejects(loadFile(URL_, 10, () => {}, { fetch: stalled, stallMs: 40 }), /Download failed: hc\.zip stalled/);
+});
+
+test('a server that never answers is given up', async () => {
+	await assert.rejects(loadFile(URL_, 10, () => {}, { fetch: () => new Promise(() => {}), stallMs: 40 }), /Download failed: hc\.zip stalled/);
+});
+
+test('forgetFile drops one file from the cache', async () => {
+	const caches = fakeCaches();
+	await loadFile(URL_, 10, () => {}, { fetch: server(10).fetch, caches });
+	await forgetFile(URL_, { caches });
+	assert.equal(caches.stores.get('hl1-data-v1').size, 0);
 });

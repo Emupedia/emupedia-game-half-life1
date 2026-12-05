@@ -60,6 +60,10 @@ function origin(file) {
 export function pack({ engine, out, report }) {
 	out = path.resolve(out);
 	if (contains(out, root) || contains(wasm, out) || path.dirname(out) === out) throw new Error(`refusing to empty ${out}: it is, or holds, the sources`);
+	// .nojekyll is the mark of a folder this script wrote: anything else that has files in it is someone's work
+	if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, '.nojekyll'))) {
+		throw new Error(`refusing to empty ${out}: it holds files and has no .nojekyll, so this script did not write it`);
+	}
 	checkedBuild(engine);
 
 	fs.rmSync(out, { recursive: true, force: true });
