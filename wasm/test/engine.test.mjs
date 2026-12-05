@@ -67,6 +67,20 @@ test('zip contents and plain files land where the game expects them', async () =
 	assert.equal(started.game.id, 'hl1');
 });
 
+test('the quick save keys are put back before the game starts', async () => {
+	const encode = (text) => new TextEncoder().encode(text);
+	let started;
+	const launcher = createLauncher({
+		games: GAMES,
+		load: async () => new Uint8Array(1),
+		unzip: async () => [{ path: 'valve/config.cfg', bytes: encode('unbindall\n') }],
+		start: async (x) => { started = x; },
+		show: screen()
+	});
+	await launcher.start('uplink');
+	assert.equal(new TextDecoder().decode(started.files.get('valve/config.cfg')), 'unbindall\n\nbind "F6" "save quick"\nbind "F7" "load quick"\n');
+});
+
 test('data is asked for from the data base, and a plain file keeps its target path', async () => {
 	const asked = [];
 	let started;
