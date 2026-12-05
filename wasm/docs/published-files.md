@@ -9,19 +9,20 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `app.js` | wasm/web/app.js | copied | 52666c904ddbafc7a432f45b73b079c05629b0f83a66de2b8a37d0800a33869a |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine.js` | wasm/web/engine.js | copied | 8a8e1d373cc648c2fbad99449a07624e05c34250ec996a5bbf11dc1875984162 |
-| `games.js` | wasm/web/games.js | copied | 5b76d709642ac61ecaf1cd51066a839507d5996b4ab4ecdfdd946042c75ccc5c |
+| `games.js` | wasm/web/games.js | copied | 6d8346e6b075517560621d07b3c7b00e3bd15c368ae862c921108b2b0a84a4fa |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
 | `images/bg.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | 41e8b444a6975cca4e3821709cca96387f923cb539d219d9597354a97a698cc1 |
 | `images/favicon.ico` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | a645fe12279264468639039f1503d6dc801e977547d53cd9122e6e3bbfb913a1 |
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
 | `index.html` | wasm/web/index.html | copied | 7d3161aab876ec34ea177219065eb636ecaa7adec88964afc9dcb3d7fbf2ddc9 |
-| `launcher.js` | wasm/web/launcher.js | copied | 38495115c4caca9ff54746aeb1c996b974e74f57f4927e385e39735ba2a1e118 |
+| `launcher.js` | wasm/web/launcher.js | copied | a4cc4a924645d6e8a6155c9cff32a6cf7a7e39ef67d36746bc074616d29888ff |
 | `style.css` | wasm/web/style.css | copied | 7ee864d063fec2d90975171602e18b9ea00c3a85ce7a8fe8e48816c8b808fe66 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |
 | `xash3d/libmenu.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits), menu from 3rdparty/mainui 0659b939 | emsdk 4.0.23 | 496afd048025bc9b28a01cc282cc465ead2acc3be4081c6f2cccf2b39cf62be5 |
 | `xash3d/libref_webgl2.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 325c1102d2865fed1028d8413f2b553e892ac6f18eaf5701990d81559e057f52 |
 | `xash3d/raw.js` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | c2da7cb17457d0165a412ee692958d23792ee818f06be9430916a0d332c3deee |
+| `xash3d/valve/extras.pk3` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits), fonts and menu pictures from 3rdparty/extras/xash-extras 0c83a63d | emsdk 4.0.23 | 80876298b26f979c1d73caa5257f4d4d3c0c663c28823ac5016eec21ef09b45f |
 | `xash3d/xash.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1066cca502a5659b668611bc3fe2a867301e30bbe7e3c923891318a66e5ae8f2 |
 | `zip.js` | wasm/web/zip.js | copied | bbbe2d35c2727eb6b93f5bd54caeca47a3338ad001264a71233773feff5379a8 |
