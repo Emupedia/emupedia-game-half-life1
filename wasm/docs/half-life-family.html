@@ -40,37 +40,58 @@ review. The engine, its browser commits and the game libraries are other people'
 
 <h2>The family</h2>
 <div class="wide">
-<svg viewBox="0 0 940 470" width="940" role="img" aria-label="Family chart of the sources of the Half-Life browser port">
+<svg viewBox="0 0 940 560" width="940" role="img" aria-label="Family chart of the sources of the Half-Life browser port">
 	<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker></defs>
 
-	<rect x="40" y="10" width="300" height="48" rx="6"/><text x="54" y="31">Half-Life (Valve, 1998)</text><text class="small" x="54" y="48">the game and its SDK</text>
-	<rect x="520" y="10" width="300" height="48" rx="6"/><text x="534" y="31">Xash3D engine (Unkle Mike)</text><text class="small" x="534" y="48">compatible with the Half-Life engine</text>
+	<rect x="280" y="10" width="300" height="48" rx="6"/><text x="294" y="31">Quake engines (id Software, from 1996)</text><text class="small" x="294" y="48">both engines below draw on this code</text>
 
-	<rect x="40" y="100" width="300" height="48" rx="6"/><text x="54" y="121">hlsdk-portable (FWGS)</text><text class="small" x="54" y="138">the SDK for GoldSource and Xash3D, with fixes</text>
-	<rect x="520" y="100" width="300" height="48" rx="6"/><text x="534" y="121">Xash3D FWGS (FWGS)</text><text class="small" x="534" y="138">master here: 364b08f1</text>
+	<rect x="40" y="100" width="300" height="48" rx="6"/><text x="54" y="121">Half-Life (Valve, 1998)</text><text class="small" x="54" y="138">its engine GoldSrc, and the game SDK</text>
+	<rect x="520" y="100" width="300" height="48" rx="6"/><text x="534" y="121">Xash3D engine (Unkle Mike)</text><text class="small" x="534" y="138">a separate engine that runs Half-Life</text>
 
-	<rect x="40" y="210" width="300" height="64" rx="6"/><text x="54" y="231">+ 4 browser commits</text><text class="small" x="54" y="248">Roman Turchin (3), yohimik (1)</text><text class="small" x="54" y="264">pinned at 8f97b6c9, on no branch</text>
-	<rect x="520" y="210" width="300" height="64" rx="6"/><text x="534" y="231">+ 25 browser commits on 7c588540</text><text class="small" x="534" y="248">Roman Turchin, yohimik, Luan Freitas</text><text class="small" x="534" y="264">at f85aa0c8, used by webxash3d-fwgs 1.2.2</text>
+	<rect x="40" y="190" width="300" height="48" rx="6"/><text x="54" y="211">hlsdk-portable (FWGS)</text><text class="small" x="54" y="228">the SDK for GoldSource and Xash3D, with fixes</text>
+	<rect x="520" y="190" width="300" height="48" rx="6"/><text x="534" y="211">Xash3D FWGS (FWGS)</text><text class="small" x="534" y="228">master here: 364b08f1</text>
 
-	<rect class="ours" x="280" y="350" width="340" height="52" rx="6"/><text x="294" y="372">This repository, branch wasm-port</text><text class="small" x="294" y="390">the engine at f85aa0c8, plus wasm/ and docs/</text>
+	<rect x="40" y="300" width="300" height="64" rx="6"/><text x="54" y="321">+ 4 browser commits</text><text class="small" x="54" y="338">Roman Turchin (3), yohimik (1)</text><text class="small" x="54" y="354">pinned at 8f97b6c9, on no branch</text>
+	<rect x="520" y="300" width="300" height="64" rx="6"/><text x="534" y="321">+ 25 browser commits on 7c588540</text><text class="small" x="534" y="338">Roman Turchin, yohimik, Luan Freitas</text><text class="small" x="534" y="354">at f85aa0c8, used by webxash3d-fwgs 1.2.2</text>
 
-	<rect x="20" y="420" width="250" height="42" rx="6"/><text x="32" y="438">Old Emupedia page (asm.js)</text><text class="small" x="32" y="454">menu, art, game list; family below</text>
+	<rect class="ours" x="280" y="440" width="340" height="52" rx="6"/><text x="294" y="462">This repository, branch wasm-port</text><text class="small" x="294" y="480">the engine at f85aa0c8, plus wasm/ and docs/</text>
 
-	<path d="M190,58 V98" marker-end="url(#arrow)"/>
-	<path d="M670,58 V98" marker-end="url(#arrow)"/>
-	<path d="M190,148 V208" marker-end="url(#arrow)"/>
-	<path d="M670,148 V208" marker-end="url(#arrow)"/>
-	<path d="M190,274 V376 H278" marker-end="url(#arrow)"/>
-	<path d="M670,274 V376 H622" marker-end="url(#arrow)"/>
-	<path class="borrowed" d="M270,440 H340 V404" marker-end="url(#arrow)"/>
+	<rect x="20" y="510" width="250" height="42" rx="6"/><text x="32" y="528">Old Emupedia page (asm.js)</text><text class="small" x="32" y="544">menu, art, game list; family below</text>
+
+	<path d="M280,34 H190 V98" marker-end="url(#arrow)"/>
+	<path d="M580,34 H670 V98" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M340,124 H518" marker-end="url(#arrow)"/><text class="small" x="430" y="117" text-anchor="middle">SDK headers</text>
+	<path d="M190,148 V188" marker-end="url(#arrow)"/>
+	<path d="M670,148 V188" marker-end="url(#arrow)"/>
+	<path d="M190,238 V298" marker-end="url(#arrow)"/>
+	<path d="M670,238 V298" marker-end="url(#arrow)"/>
+	<path d="M190,364 V466 H278" marker-end="url(#arrow)"/>
+	<path d="M670,364 V466 H622" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M270,530 H340 V494" marker-end="url(#arrow)"/>
 </svg>
 </div>
-<p class="muted">Solid lines: shared code history. Dashed lines: copied or reused, with no shared history.</p>
+<p class="muted">Solid lines: built from that code, wholly or in part. Dashed lines: only some files or pieces copied or reused.</p>
+
+<h3 id="xash3d">Is Xash3D descended from Half-Life's engine?</h3>
+<p>Not directly. Nothing read for this page says Xash3D was built from GoldSrc, Half-Life's engine; it is a separate engine written to run Half-Life. The two are related in other ways: both draw on Quake's code, and Xash3D carries headers from Valve's Half-Life SDK, so that game libraries made for Half-Life fit it.</p>
+<div class="wide">
+<table>
+	<tr><th>What shows it</th><th>Source</th></tr>
+	<tr><td>FWGS gives the aim as compatibility with the Half-Life engine, and calls its engine a fork of Unkle Mike's Xash3D.</td><td><code>README.md</code> of this repository</td></tr>
+	<tr><td>The older FWGS description calls Xash3D a Gold Source engine "rewritten from scratch". It does borrow code, from Quake (below).</td><td><a href="https://github.com/FWGS/xash3d#readme">FWGS/xash3d README</a></td></tr>
+	<tr><td>Quake code in the original: <code>engine/warpsin.h</code> is under id Software's copyright, and <code>engine/common/zone.c</code> comes from DarkPlaces, a Quake engine.</td><td>file headers in <a href="https://github.com/a1batross/Xash3D_original">a1batross/Xash3D_original</a></td></tr>
+	<tr><td>FWGS added more: <code>engine/keydefs.h</code> says it was taken from Quake II and changed for GoldSrc, and the software renderer in <code>ref/soft/</code> is under id Software's copyright.</td><td>file headers at <code>f85aa0c8</code></td></tr>
+	<tr><td>Valve's SDK: 39 headers in <code>common/</code>, <code>engine/</code> and <code>pm_shared/</code> carry Valve's copyright and SDK licence, which says the product contains technology licensed from id Software.</td><td>file headers at <code>f85aa0c8</code></td></tr>
+	<tr><td>GoldSrc is a heavily modified Quake engine, and Xash3D uses Quake code in part, with the Half-Life SDK, to recreate it.</td><td><a href="https://en.wikipedia.org/wiki/GoldSrc">Wikipedia, GoldSrc</a></td></tr>
+</table>
+</div>
+<p class="muted">Not checked: GoldSrc's source is not public (Valve publishes the SDK, not the engine), so the two engines were not compared line by line.</p>
 
 <h2>At a glance</h2>
 <div class="wide">
 <table>
 	<tr><th>Source</th><th>Who</th><th>Based on</th><th>Version used</th><th>Where to get it</th></tr>
+	<tr><td>Xash3D, the original</td><td>Unkle Mike</td><td>its own code, with parts from Quake and DarkPlaces and headers from Valve's SDK (<a href="#xash3d">below</a> the chart)</td><td>not used directly</td><td><a href="https://github.com/a1batross/Xash3D_original">a1batross/Xash3D_original</a> (a read-only copy)</td></tr>
 	<tr><td>Xash3D FWGS (<code>master</code>)</td><td>FWGS team</td><td>Xash3D by Unkle Mike</td><td><code>364b08f1</code> (not built; kept as upstream)</td><td><a href="https://github.com/FWGS/xash3d-fwgs">FWGS/xash3d-fwgs</a></td></tr>
 	<tr><td>Engine that is published</td><td>FWGS team, plus Roman Turchin, yohimik, Luan Freitas</td><td>FWGS <code>7c588540</code> (18 January 2026) + 25 commits</td><td><code>f85aa0c8</code></td><td>this branch; <a href="https://github.com/ludufre/xash3d-fwgs/commit/f85aa0c8f7d46c27191132b44d872c8e331308de">ludufre/xash3d-fwgs</a></td></tr>
 	<tr><td>Game libraries</td><td>FWGS team, plus Roman Turchin, yohimik</td><td>hlsdk-portable <code>5fae1fb3</code> (25 September 2025) + 4 commits</td><td><code>8f97b6c9</code></td><td><a href="https://github.com/FWGS/hlsdk-portable">FWGS/hlsdk-portable</a>, by commit id only; submodule <code>wasm/hlsdk-portable</code></td></tr>
