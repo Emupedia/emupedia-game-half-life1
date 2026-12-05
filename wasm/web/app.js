@@ -5,6 +5,7 @@ import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { startEngine } from './engine.js';
 import { createLauncher, whyNot } from './launcher.js';
+import { createSaves } from './saves.js';
 
 const $ = (selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
@@ -99,7 +100,7 @@ const launcher = createLauncher({
 		container.hidden = true;
 		view.hidden = false;
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew
-		return startEngine({ game, files, canvas, onStop: () => location.reload() });
+		return startEngine({ game, files, canvas, saves: createSaves(game.id), onStop: () => location.reload() });
 	},
 	show: {
 		busy: (busy) => {
