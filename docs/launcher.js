@@ -1,6 +1,6 @@
 // From a menu click to a running game: fetch the entry's files, unpack them, start the engine. No DOM here.
 
-import { DATA_BASE, totalBytes } from './games.js';
+import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
 
 export const hasWebGL2 = (doc) => Boolean(doc.createElement('canvas').getContext('webgl2'));
 
@@ -34,8 +34,11 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 			show.busy(true);
 
 			try {
-				const files = new Map(), total = totalBytes(game);
-				let done = 0;
+				const files = new Map(), total = ENGINE_EXTRAS.bytes + totalBytes(game);
+				show.status('Downloading…');
+				// first, so that a game whose data brings its own copy replaces it
+				files.set(ENGINE_EXTRAS.into, await load(ENGINE_EXTRAS.url, ENGINE_EXTRAS.bytes, (loaded) => show.progress(loaded, total)));
+				let done = ENGINE_EXTRAS.bytes;
 				for (const file of game.files) {
 					show.status('Downloading…');
 					const data = await load(DATA_BASE + file.url, file.bytes, (loaded) => show.progress(done + loaded, total));
