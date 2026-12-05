@@ -31,8 +31,10 @@ test('a binding in a comment does not count', () => {
 	assert.ok(text(files.get('valve/config.cfg')).endsWith(`${F6}\n${F7}\n`));
 });
 
-test('data without a config.cfg is left alone', () => {
+// Day One and Retail bring none, and bind the keys in words the menu does not recognise
+test('data without a config.cfg gets one that holds just the two keys', () => {
 	const files = new Map([['valve/default.cfg', bytes('unbindall\n')]]);
 	addQuickSaveKeys(files);
-	assert.deepEqual([...files.keys()], ['valve/default.cfg']);
+	assert.equal(text(files.get('valve/config.cfg')), `\n${F6}\n${F7}\n`);
+	assert.equal(text(files.get('valve/default.cfg')), 'unbindall\n');
 });

@@ -5,6 +5,7 @@ import { canUnpack, createLauncher, hasWebGL2, whyNot } from '../web/launcher.js
 import { GAMES } from '../web/games.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
+const ADDED = ['valve/config.cfg', 'valve/resource/gameui_english.txt']; // what the page puts in beside the game data
 
 // stands in for the engine's factory: keeps what it was given and records what is done to its file system
 function fakeEngine() {
@@ -63,7 +64,7 @@ test('zip contents and plain files land where the game expects them', async () =
 		show: screen()
 	});
 	await launcher.start('hl1');
-	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', 'valve/maps/c0a0.bsp']);
+	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', 'valve/maps/c0a0.bsp', ...ADDED]);
 	assert.equal(started.game.id, 'hl1');
 });
 
@@ -93,7 +94,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 	});
 	await launcher.start('hc');
 	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
-	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad']);
+	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', ...ADDED]);
 });
 
 test('a second start while one is loading does nothing', async () => {
