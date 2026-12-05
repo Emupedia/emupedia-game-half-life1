@@ -19,21 +19,36 @@ const restoreFirst = (saves) => (Module) => {
 
 /** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
- * saves (see saves.js) keeps the saved games; without it they last as long as the page. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis, saves }) {
+ * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
+ * as the page. */
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis, saves, settings }) {
 	return new Promise((resolve, reject) => {
-		let up = false, stopped = false;
+		let up = false, stopped = false, engine = null;
 		const stop = () => {
 			if (stopped) return;
 			stopped = true;
+			if (engine) settings?.keep(engine.FS); // quitting has just written them
 			if (saves) saves.flush().finally(onStop);
 			else onStop();
+		};
+		// The page may be about to close. Escape leaves a settings screen without writing anything, so the engine is asked to write now.
+		const writeSettings = () => {
+			if (stopped) return;
+			try {
+				engine.ccall('Cmd_ExecuteString', null, ['string'], ['host_writeconfig']);
+			} catch (error) {
+				console.warn(`The engine did not write its settings: ${error}`);
+			}
+			settings.keep(engine.FS);
 		};
 		// Quit and fatal errors leave the engine by throwing the number Infinity out of its main loop; no exit is reported for it.
 		// Only that value counts: other uncaught errors, a refused pointer lock for one, leave the game running.
 		const watch = () => {
 			target.addEventListener('error', (event) => { if (event.error === Infinity) stop(); });
 			target.addEventListener('unhandledrejection', (event) => { if (event.reason === Infinity) stop(); });
+			if (!settings) return;
+			target.addEventListener('visibilitychange', writeSettings);
+			target.addEventListener('pagehide', writeSettings);
 		};
 
 		const started = factory({
@@ -43,9 +58,16 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 			locateFile: (name) => LIBRARIES[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name),
 			preRun: saves ? [restoreFirst(saves)] : [],
 			// the engine's filesystem library calls this after writing or deleting a file
-			callbacks: { fsSyncRequired: () => saves?.changed() },
+			callbacks: {
+				fsSyncRequired: () => {
+					saves?.changed();
+					if (engine) settings?.changed(engine.FS);
+				}
+			},
 			onRuntimeInitialized() {
 				try {
+					engine = this;
+					settings?.apply(files); // the player's own over what the data brought
 					for (const [path, bytes] of files) {
 						const full = `/rodir/${path}`;
 						this.FS.mkdirTree(full.slice(0, full.lastIndexOf('/')));

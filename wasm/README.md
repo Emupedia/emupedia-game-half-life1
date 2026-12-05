@@ -33,7 +33,7 @@ node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-hal
 
 `pack-web.mjs` takes the engine from `../xash3d-fwgs-yohimik.git/browser-1.2.2` by default and refuses any file that does not match that folder's `SHA256SUMS`.
 
-## Saved games
+## Saved games and settings
 
 F6 saves quickly and F7 loads. The page binds both at the end of `valve/config.cfg` after unpacking, making that file where the data brings none (`web/keys.js`): the
 `hc.zip` and `uplink.zip` configs leave the keys unbound, and in the other two the in-game menu could not tell which they were. The data files are not changed.
@@ -41,9 +41,12 @@ F6 saves quickly and F7 loads. The page binds both at the end of `valve/config.c
 The in-game menu also expects Valve's `resource/gameui_english.txt` for much of its text. The page writes one with its own words, plus the chapter names that saved games are
 listed under, taken from the game's `titles.txt` (`web/menu-text.js`).
 
-Kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`. Only the save folder is kept: key
-bindings and settings are not. Clearing the site's data, which on emupedia.net covers every page there, removes them. With two tabs on the same entry, the one that saves last
-decides what is stored.
+Saved games are kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`.
+
+Key bindings and settings are kept per entry too, in localStorage under `emupedia-half-life-settings/<entry>`; see `web/settings.js`. They are copies of the engine's
+`config.cfg` and `opengl.cfg`, taken when a settings screen is confirmed, when the game quits, and when the tab is hidden or closed. Screen size and window mode are not kept.
+
+Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
 
 ## Game data
 
