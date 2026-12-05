@@ -24,4 +24,4 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `xash3d/libref_webgl2.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 325c1102d2865fed1028d8413f2b553e892ac6f18eaf5701990d81559e057f52 |
 | `xash3d/raw.js` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | c2da7cb17457d0165a412ee692958d23792ee818f06be9430916a0d332c3deee |
 | `xash3d/xash.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1066cca502a5659b668611bc3fe2a867301e30bbe7e3c923891318a66e5ae8f2 |
-| `zip.js` | wasm/web/zip.js, adapted from emupedia-game-raptor 1916937 | copied | bbbe2d35c2727eb6b93f5bd54caeca47a3338ad001264a71233773feff5379a8 |
+| `zip.js` | wasm/web/zip.js | copied | bbbe2d35c2727eb6b93f5bd54caeca47a3338ad001264a71233773feff5379a8 |

@@ -51,6 +51,14 @@ test('published-files lists every file in the output with its checksum', () => {
 	}
 });
 
+// the owner's choice: the lineage documents leave the Raptor port out
+test('neither the lineage page nor the published list mentions the Raptor port', () => {
+	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
+	pack({ engine: fakeBuild(), out, report });
+	assert.doesNotMatch(fs.readFileSync(report, 'utf8'), /raptor/i);
+	assert.doesNotMatch(fs.readFileSync(path.join(wasm, 'docs', 'half-life-family.html'), 'utf8'), /raptor/i);
+});
+
 test('a changed binary stops the pack and leaves the output alone', () => {
 	const engine = fakeBuild(), out = temp();
 	fs.writeFileSync(path.join(out, 'keep.txt'), 'old site');
