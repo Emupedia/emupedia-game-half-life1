@@ -1,0 +1,78 @@
+// Keeps saved games across reloads. The engine writes them to valve/save, so that folder is made to point at one kept in IndexedDB by
+// Emscripten's IDBFS, a database per menu entry: every entry runs the same game folder, and one must not list another's saves.
+// IDBFS compares and copies the folder as a whole, which matters here: the engine rotates quick saves by renaming and does not report it.
+
+const SAVE_DIR = '/rodir/valve/save';
+
+// IDBFS names its database after the mount point, and every page of emupedia.net shares the browser's storage
+export const saveStore = (id) => `/emupedia-half-life-saves/${id}`;
+
+// rejects if the promise has not settled in time
+const within = (promise, ms) => new Promise((resolve, reject) => {
+	const timer = setTimeout(() => reject(new Error('the browser storage did not answer')), ms);
+	promise.then(resolve, reject).finally(() => clearTimeout(timer));
+});
+
+/** restore(FS) before the engine runs, changed() whenever it writes or deletes a file, flush() before leaving the page.
+ * None of the three rejects: a game whose saves cannot be kept still runs. */
+export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later = (task) => setTimeout(task, 0) } = {}) {
+	let fs = null, queued = false, storing = null, again = false;
+
+	const sync = (from, populate) => new Promise((resolve, reject) => from.syncfs(populate, (error) => error ? reject(error) : resolve()));
+
+	// one pass at a time; a change made during a pass gets one more
+	function store() {
+		if (storing) {
+			again = true;
+			return storing;
+		}
+		storing = (async () => {
+			do {
+				again = false;
+				try {
+					await sync(fs, false);
+				} catch (error) {
+					warn(`Saved games were not stored: ${error.message}`);
+				}
+			} while (again);
+			storing = null;
+		})();
+		return storing;
+	}
+
+	return {
+		async restore(FS) {
+			try {
+				const folder = saveStore(id);
+				FS.mkdirTree(folder);
+				FS.mount(FS.filesystems.IDBFS, {}, folder);
+				FS.mkdirTree(SAVE_DIR.slice(0, SAVE_DIR.lastIndexOf('/')));
+				FS.symlink(folder, SAVE_DIR);
+				await within(sync(FS, true), timeoutMs);
+				// only now: storing makes the database match the folder, so after a failed read it would delete what is stored
+				fs = FS;
+			} catch (error) {
+				warn(`Saved games will not be kept: ${error.message}`);
+			}
+		},
+
+		changed() {
+			if (!fs || queued) return;
+			queued = true;
+			// after the engine has finished what it is doing: one save writes several files
+			later(() => {
+				queued = false;
+				store();
+			});
+		},
+
+		async flush() {
+			if (!fs) return;
+			try {
+				await within(store(), timeoutMs);
+			} catch (error) {
+				warn(`Saved games were not stored: ${error.message}`);
+			}
+		}
+	};
+}

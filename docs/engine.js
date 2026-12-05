@@ -11,15 +11,23 @@ const LIBRARIES = {
 
 export const engineArguments = (game) => ['-windowed', '-ref', 'webgl2', '+map', game.map];
 
+// holds the engine back until the stored saves are in its file system
+const restoreFirst = (saves) => (Module) => {
+	Module.addRunDependency('saves');
+	saves.restore(Module.FS).finally(() => Module.removeRunDependency('saves'));
+};
+
 /** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up.
- * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis }) {
+ * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
+ * saves (see saves.js) keeps the saved games; without it they last as long as the page. */
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis, saves }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false;
 		const stop = () => {
 			if (stopped) return;
 			stopped = true;
-			onStop();
+			if (saves) saves.flush().finally(onStop);
+			else onStop();
 		};
 		// Quit and fatal errors leave the engine by throwing the number Infinity out of its main loop; no exit is reported for it.
 		// Only that value counts: other uncaught errors, a refused pointer lock for one, leave the game running.
@@ -33,6 +41,9 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 			canvas,
 			dynamicLibraries: Object.keys(LIBRARIES),
 			locateFile: (name) => LIBRARIES[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name),
+			preRun: saves ? [restoreFirst(saves)] : [],
+			// the engine's filesystem library calls this after writing or deleting a file
+			callbacks: { fsSyncRequired: () => saves?.changed() },
 			onRuntimeInitialized() {
 				try {
 					for (const [path, bytes] of files) {
