@@ -6,9 +6,9 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 |---|---|---|---|
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
-| `app.js` | wasm/web/app.js | copied | 57a8eb1df1347253abc34a289f0fd4d2a664ca84693489f04909fa60b75a2780 |
-| `data.js` | wasm/web/data.js | copied | 107422f483494cfb8f948236cf419f39468fe2f82b4c712cefc3080573b6d881 |
-| `engine.js` | wasm/web/engine.js | copied | a9937e66addfd063fe082468006f0c9d0d499a1c7ad7492d1a058d0f646901cb |
+| `app.js` | wasm/web/app.js | copied | 52666c904ddbafc7a432f45b73b079c05629b0f83a66de2b8a37d0800a33869a |
+| `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
+| `engine.js` | wasm/web/engine.js | copied | 8a8e1d373cc648c2fbad99449a07624e05c34250ec996a5bbf11dc1875984162 |
 | `games.js` | wasm/web/games.js | copied | 5b76d709642ac61ecaf1cd51066a839507d5996b4ab4ecdfdd946042c75ccc5c |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
@@ -16,7 +16,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `images/favicon.ico` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | a645fe12279264468639039f1503d6dc801e977547d53cd9122e6e3bbfb913a1 |
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
 | `index.html` | wasm/web/index.html | copied | 7d3161aab876ec34ea177219065eb636ecaa7adec88964afc9dcb3d7fbf2ddc9 |
-| `launcher.js` | wasm/web/launcher.js | copied | 82c1293df3e482877da0ac6dc8dfcc72833d352d31631c1e0461d08b902e182a |
+| `launcher.js` | wasm/web/launcher.js | copied | 38495115c4caca9ff54746aeb1c996b974e74f57f4927e385e39735ba2a1e118 |
 | `style.css` | wasm/web/style.css | copied | 7ee864d063fec2d90975171602e18b9ea00c3a85ce7a8fe8e48816c8b808fe66 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |

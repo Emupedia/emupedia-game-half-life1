@@ -11,9 +11,23 @@ const LIBRARIES = {
 
 export const engineArguments = (game) => ['-windowed', '-ref', 'webgl2', '+map', game.map];
 
-/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onExit }) {
+/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up.
+ * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors. */
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis }) {
 	return new Promise((resolve, reject) => {
+		let up = false, stopped = false;
+		const stop = () => {
+			if (stopped) return;
+			stopped = true;
+			onStop();
+		};
+		// Quit and fatal errors leave the engine by throwing the number Infinity out of its main loop; no exit is reported for it.
+		// Only that value counts: other uncaught errors, a refused pointer lock for one, leave the game running.
+		const watch = () => {
+			target.addEventListener('error', (event) => { if (event.error === Infinity) stop(); });
+			target.addEventListener('unhandledrejection', (event) => { if (event.reason === Infinity) stop(); });
+		};
+
 		const started = factory({
 			arguments: engineArguments(game),
 			canvas,
@@ -29,14 +43,19 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					}
 					this.FS.chdir('/rodir');
 					this.FS.mkdir('/rwdir');
+					up = true;
+					watch();
 					resolve();
 				} catch (error) {
 					reject(error);
 				}
 			},
-			onAbort: (reason) => reject(new Error(`The game stopped: ${reason}`)),
-			onExit
+			onAbort: (reason) => up ? stop() : reject(new Error(`The game stopped: ${reason}`)),
+			onExit: () => stop()
 		});
-		Promise.resolve(started).catch(reject);
+		Promise.resolve(started).catch((error) => {
+			if (error === Infinity) stop();
+			reject(error);
+		});
 	});
 }

@@ -62,9 +62,10 @@ test('neither the lineage page nor the published list mentions the Raptor port',
 test('a changed binary stops the pack and leaves the output alone', () => {
 	const engine = fakeBuild(), out = temp();
 	fs.writeFileSync(path.join(out, 'keep.txt'), 'old site');
+	fs.writeFileSync(path.join(out, '.nojekyll'), '');
 	fs.writeFileSync(path.join(engine, 'xash3d/xash.wasm'), 'tampered');
 	assert.throws(() => pack({ engine, out, report: path.join(temp(), 'r.md') }), /xash3d\/xash\.wasm does not match/);
-	assert.deepEqual(filesUnder(out), ['keep.txt']);
+	assert.deepEqual(filesUnder(out), ['.nojekyll', 'keep.txt']);
 });
 
 test('it refuses to empty the repository or the sources', () => {
@@ -100,4 +101,16 @@ test('the local server serves the site and the data, and nothing outside them', 
 	} finally {
 		server.close();
 	}
+});
+
+test('it only replaces a folder it wrote before', () => {
+	const engine = fakeBuild(), report = path.join(temp(), 'r.md'), other = temp();
+	fs.writeFileSync(path.join(other, 'keep.txt'), 'not a site');
+	assert.throws(() => pack({ engine, out: other, report }), /refusing to empty/);
+	assert.deepEqual(filesUnder(other), ['keep.txt']);
+
+	const out = path.join(temp(), 'docs');
+	pack({ engine, out, report });
+	pack({ engine, out, report });
+	assert.ok(filesUnder(out).includes('index.html'));
 });
