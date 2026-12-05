@@ -4,8 +4,26 @@ import { DATA_BASE, totalBytes } from './games.js';
 
 export const hasWebGL2 = (doc) => Boolean(doc.createElement('canvas').getContext('webgl2'));
 
+/** Whether the browser can inflate what is in a ZIP file. */
+export function canUnpack(env) {
+	try {
+		new env.DecompressionStream('deflate-raw');
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Why the game cannot run here, or null. Asked before anything is downloaded. */
+export function whyNot(env) {
+	if (!hasWebGL2(env.document)) return 'This browser does not support WebGL2, which the game needs.';
+	if (!canUnpack(env)) return 'This browser cannot unpack the game files. A newer version of it is needed.';
+	if (typeof env.Xash3D !== 'function') return 'The game engine did not load. Reload the page to try again.';
+	return null;
+}
+
 /** show is how the page is told what happens: progress(loaded, total), status(text), error(message), busy(boolean). */
-export function createLauncher({ games, load, unzip, start, show }) {
+export function createLauncher({ games, load, unzip, start, show, forget = async () => {} }) {
 	let busy = false;
 
 	return {
@@ -25,7 +43,14 @@ export function createLauncher({ games, load, unzip, start, show }) {
 
 					if (file.zip) {
 						show.status('Unpacking…');
-						for (const entry of await unzip(data)) files.set(file.into + entry.path, entry.bytes);
+						let entries;
+						try {
+							entries = await unzip(data);
+						} catch (error) {
+							await forget(DATA_BASE + file.url); // the right length but the wrong bytes: fetch it again next time
+							throw new Error(`${file.url}: ${error.message}`);
+						}
+						for (const entry of entries) files.set(file.into + entry.path, entry.bytes);
 					} else {
 						files.set(file.into, data);
 					}
