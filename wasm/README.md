@@ -35,8 +35,11 @@ node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-hal
 
 ## Saved games
 
-F6 saves quickly and F7 loads. The `hc.zip` and `uplink.zip` configs leave both unbound, so the page binds them at the end of `valve/config.cfg` after unpacking
-(`web/keys.js`); the data files are not changed.
+F6 saves quickly and F7 loads. The page binds both at the end of `valve/config.cfg` after unpacking, making that file where the data brings none (`web/keys.js`): the
+`hc.zip` and `uplink.zip` configs leave the keys unbound, and in the other two the in-game menu could not tell which they were. The data files are not changed.
+
+The in-game menu also expects Valve's `resource/gameui_english.txt` for much of its text. The page writes one with its own words, plus the chapter names that saved games are
+listed under, taken from the game's `titles.txt` (`web/menu-text.js`).
 
 Kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`. Only the save folder is kept: key
 bindings and settings are not. Clearing the site's data, which on emupedia.net covers every page there, removes them. With two tabs on the same entry, the one that saves last
