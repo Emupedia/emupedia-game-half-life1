@@ -61,6 +61,7 @@ review. The engine, its browser commits and the game libraries are other people'
 	<rect x="340" y="490" width="270" height="64" rx="6"/><text x="352" y="511">webxash3d-fwgs (yohimik)</text><text class="small" x="352" y="528">browser project from May 2025, first on</text><text class="small" x="352" y="544">its own engine changes, then on Roman's</text>
 	<rect x="660" y="490" width="270" height="48" rx="6"/><text x="672" y="511">btarg/Xash3D-Emscripten</text><text class="small" x="672" y="528">the website's files on GitHub, 2018-19</text>
 	<rect x="340" y="590" width="270" height="64" rx="6"/><text x="352" y="611">f85aa0c8, release 1.2.2 (January 2026)</text><text class="small" x="352" y="628">25 commits: Roman 14, yohimik 8, Luan 3</text><text class="small" x="352" y="644">rebased by Luan Freitas onto 7c588540</text>
+	<rect x="660" y="590" width="270" height="64" rx="6"/><text x="672" y="611">Luan's later branches, January 2026</text><text class="small" x="672" y="628">eagain, fastdl: game files fetched</text><text class="small" x="672" y="644">as needed; not in this port</text>
 	<rect class="ours" x="130" y="700" width="360" height="52" rx="6"/><text x="142" y="721">This repository, branch wasm-port</text><text class="small" x="142" y="738">the engine at f85aa0c8, plus wasm/ and docs/</text>
 
 	<path d="M475,58 V88" marker-end="url(#arrow)"/>
@@ -84,6 +85,7 @@ review. The engine, its browser commits and the game libraries are other people'
 	<path d="M475,554 V588" marker-end="url(#arrow)"/>
 	<path d="M145,454 V698" marker-end="url(#arrow)"/>
 	<path d="M475,654 V698" marker-end="url(#arrow)"/>
+	<path d="M610,622 H658" marker-end="url(#arrow)"/>
 </svg>
 </div>
 <p class="muted">Solid line: carries on from the one above, code or files and all. Thick blue line: a reimplementation, written anew to do what the one above does. Dashed line: only some files or pieces taken.</p>
@@ -105,8 +107,29 @@ review. The engine, its browser commits and the game libraries are other people'
 	<tr><td>22 to 27 July 2025</td><td>Roman Turchin (GitHub: ololoken) updates that build and adds a WebGL renderer, with an online demo. Offered to FWGS, not merged.</td><td><a href="https://github.com/FWGS/xash3d-fwgs/pull/2242">pull request 2242</a>, <a href="https://github.com/FWGS/xash3d-fwgs/pull/2233">2233</a></td></tr>
 	<tr><td>By 19 September 2025</td><td>yohimik's project builds on Roman's commits, no longer on its first engine commits. Its README credits ololoken for graphics and WebGL2.</td><td>the project's engine pin of that day; README of the 1.2.2 tag</td></tr>
 	<tr><td>October 2025</td><td>yohimik adds commits on top.</td><td>the 25 commits, listed below</td></tr>
-	<tr><td>January 2026</td><td>Luan Freitas (ludufre) rebases the commits onto FWGS <code>7c588540</code>; the result, <code>f85aa0c8</code>, is released as 1.2.2.</td><td>commit dates; tag <code>xash3d-fwgs@1.2.2</code></td></tr>
+	<tr><td>December 2025</td><td>Luan Freitas (GitHub: ludufre) joins the browser project, adding AMX Mod X with Metamod and Docker server images.</td><td>the project's history from 15 December; its README</td></tr>
+	<tr><td>18 and 19 January 2026</td><td>Luan rebases the browser commits onto FWGS <code>7c588540</code>, adds three, has them merged into yohimik's engine, and points the browser project at the result, <code>f85aa0c8</code>.</td><td>commit dates; pull requests 5 and 7 named in the merge commits; <code>67bf08f</code> in the project</td></tr>
+	<tr><td>20 January 2026</td><td>yohimik tags release 1.2.2.</td><td>tag <code>xash3d-fwgs@1.2.2</code></td></tr>
+	<tr><td>21 to 24 January 2026</td><td>Past the release, Luan works on fetching game files as needed, fast download and bots.</td><td><a href="#luan">Luan's forks</a></td></tr>
+	<tr><td>2 August 2026</td><td>Luan's server admin panel is merged into the browser project.</td><td><code>51f9153</code> in the project</td></tr>
 	<tr><td>December 2026</td><td>This port: a new page around the 1.2.2 build.</td><td>branch <code>wasm-port</code></td></tr>
+</table>
+</div>
+
+<h3 id="luan">Luan Freitas's forks</h3>
+<p>yohimik's own repositories are gone from GitHub. Luan's forks still hold the engine history under branch names, including the exact commit this port runs. Read on 5 December 2026.</p>
+<div class="wide">
+<table>
+	<tr><th>Fork and branch</th><th>What is in it</th></tr>
+	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/merged">xash3d-fwgs, <code>merged</code></a></td><td>Exactly <code>f85aa0c8</code>, the engine this port runs: FWGS <code>7c588540</code> (the fork's <code>master</code>) and 25 commits.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/em">xash3d-fwgs, <code>em</code></a></td><td>The browser branch before the rebase, ending <code>6935f41a</code> (19 October 2025): Roman's 14 commits and 6 of yohimik's. The browser project used it until January 2026.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/go">xash3d-fwgs, <code>go</code></a></td><td>yohimik's other engine changes, June to October 2025, for running servers from Go. Not part of this port.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/eagain">xash3d-fwgs, <code>eagain</code></a></td><td>One commit past <code>f85aa0c8</code> (<code>0428da58</code>, 21 January 2026): a first way to download game files on demand.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/fastdl">xash3d-fwgs, <code>fastdl</code></a></td><td>One commit past <code>f85aa0c8</code> (<code>1ce8f275</code>, 22 January 2026): network changes for fast download.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/webxash3d-fwgs">webxash3d-fwgs</a></td><td>A fork of a mirror of the browser project. Server work: AMX Mod X images, a Half-Life deathmatch image, and branches for an admin panel (with translations), on-demand files, fast download, bots, a new client and STUN (December 2025 to July 2026).</td></tr>
+	<tr><td><a href="https://github.com/ludufre/mainui_cpp/tree/em-cs">mainui_cpp, <code>em-cs</code></a></td><td>The menu library: a fix for a black main menu after fullscreen, December 2025.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/goxash3d-fwgs">goxash3d-fwgs</a></td><td>The Go wrapper for servers: engine updates and AMX Mod X hook fixes, January 2026.</td></tr>
+	<tr><td><a href="https://github.com/ludufre/amxmodx">amxmodx</a> and <a href="https://github.com/ludufre/metamod-p">metamod-p</a></td><td>Metamod and AMX Mod X, the server plugin software, built with Docker. metamod-p is forked from mittorn's adaptation of Metamod to Xash3D.</td></tr>
 </table>
 </div>
 
@@ -132,9 +155,9 @@ review. The engine, its browser commits and the game libraries are other people'
 	<tr><th>Source</th><th>Who</th><th>Based on</th><th>Version used</th><th>Where to get it</th></tr>
 	<tr><td>Xash3D, the original</td><td>Unkle Mike</td><td>a reimplementation of GoldSrc, with parts from Quake and DarkPlaces and headers from Valve's SDK (<a href="#xash3d">below</a> the chart)</td><td>not used directly</td><td><a href="https://github.com/a1batross/Xash3D_original">a1batross/Xash3D_original</a> (a read-only copy)</td></tr>
 	<tr><td>Xash3D FWGS (<code>master</code>)</td><td>FWGS team</td><td>Xash3D by Unkle Mike</td><td><code>364b08f1</code> (not built; kept as upstream)</td><td><a href="https://github.com/FWGS/xash3d-fwgs">FWGS/xash3d-fwgs</a></td></tr>
-	<tr><td>Engine that is published</td><td>FWGS team, plus Roman Turchin, yohimik, Luan Freitas</td><td>FWGS <code>7c588540</code> (18 January 2026) + 25 commits</td><td><code>f85aa0c8</code></td><td>this branch; <a href="https://github.com/ludufre/xash3d-fwgs/commit/f85aa0c8f7d46c27191132b44d872c8e331308de">ludufre/xash3d-fwgs</a></td></tr>
+	<tr><td>Engine that is published</td><td>FWGS team, plus Roman Turchin, yohimik, Luan Freitas</td><td>FWGS <code>7c588540</code> (18 January 2026) + 25 commits</td><td><code>f85aa0c8</code></td><td>this branch; <a href="https://github.com/ludufre/xash3d-fwgs/commit/f85aa0c8f7d46c27191132b44d872c8e331308de">ludufre/xash3d-fwgs</a>, branch <code>merged</code></td></tr>
 	<tr><td>Game libraries</td><td>FWGS team, plus Roman Turchin, yohimik</td><td>hlsdk-portable <code>5fae1fb3</code> (25 September 2025) + 4 commits</td><td><code>8f97b6c9</code></td><td><a href="https://github.com/FWGS/hlsdk-portable">FWGS/hlsdk-portable</a>, by commit id only; submodule <code>wasm/hlsdk-portable</code></td></tr>
-	<tr><td>webxash3d-fwgs 1.2.2 (the browser project that pins both)</td><td>yohimik</td><td>the two above</td><td>tag <code>xash3d-fwgs@1.2.2</code> = <code>a2db71da</code></td><td>the original and the <code>daShao999</code> copy are gone from GitHub; <a href="https://github.com/theodorecharles/webxash3d-fwgs">theodorecharles/webxash3d-fwgs</a> is a fork (its refs not compared today); a local clone exists</td></tr>
+	<tr><td>webxash3d-fwgs 1.2.2 (the browser project that pins both)</td><td>yohimik</td><td>the two above</td><td>tag <code>xash3d-fwgs@1.2.2</code> = <code>a2db71da</code></td><td>the original and the <code>daShao999</code> copy are gone from GitHub; <a href="https://github.com/theodorecharles/webxash3d-fwgs">theodorecharles/webxash3d-fwgs</a> and <a href="https://github.com/ludufre/webxash3d-fwgs">ludufre/webxash3d-fwgs</a> are forks; a local clone exists</td></tr>
 	<tr><td>Build recipe (<code>wasm/recipe/</code>)</td><td>Emupedia's 1.2.2 rebuild work</td><td>the Dockerfiles of 1.2.2</td><td>copied byte for byte</td><td>this branch; the <code>webxash3d-fwgs</code> mirror's <code>build-1.2.2/</code></td></tr>
 </table>
 </div>
