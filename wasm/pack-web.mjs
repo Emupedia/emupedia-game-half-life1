@@ -25,6 +25,7 @@ export const ENGINE_FILES = [
 	{ from: 'xash3d/filesystem_stdio.wasm', to: 'xash3d/filesystem_stdio.wasm', ...engineBuild },
 	{ from: 'xash3d/libref_webgl2.wasm', to: 'xash3d/libref_webgl2.wasm', ...engineBuild },
 	{ from: 'xash3d/libmenu.wasm', to: 'xash3d/libmenu.wasm', ...engineBuild, source: `${engineBuild.source}, menu from 3rdparty/mainui 0659b939` },
+	{ from: 'xash3d/valve/extras.pk3', to: 'xash3d/valve/extras.pk3', ...engineBuild, source: `${engineBuild.source}, fonts and menu pictures from 3rdparty/extras/xash-extras 0c83a63d` },
 	{ from: 'hlsdk/valve/dlls/hl_emscripten_wasm32.wasm', to: 'hlsdk/dlls/hl_emscripten_wasm32.wasm', ...gameBuild },
 	{ from: 'hlsdk/valve/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm', ...gameBuild }
 ];

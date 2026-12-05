@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENGINE_FILES, pack } from '../pack-web.mjs';
+import { ENGINE_EXTRAS } from '../web/games.js';
 import { createServer } from '../serve.mjs';
 
 const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,7 +35,7 @@ test('the pack puts the page, the engine and the game libraries into the output'
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
 	pack({ engine: fakeBuild(), out, report });
 	const files = filesUnder(out);
-	for (const expected of ['index.html', 'app.js', 'sw.js', 'images/bg.png', '.nojekyll', 'xash3d/raw.js', 'xash3d/xash.wasm', 'xash3d/libmenu.wasm', 'hlsdk/dlls/hl_emscripten_wasm32.wasm', 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm']) {
+	for (const expected of ['index.html', 'app.js', 'sw.js', 'images/bg.png', '.nojekyll', 'xash3d/raw.js', 'xash3d/xash.wasm', 'xash3d/libmenu.wasm', 'xash3d/valve/extras.pk3', 'hlsdk/dlls/hl_emscripten_wasm32.wasm', 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm']) {
 		assert.ok(files.includes(expected), expected);
 	}
 	assert.match(fs.readFileSync(path.join(out, '.gitattributes'), 'utf8'), /\* -text/);
@@ -113,4 +114,8 @@ test('it only replaces a folder it wrote before', () => {
 	pack({ engine, out, report });
 	pack({ engine, out, report });
 	assert.ok(filesUnder(out).includes('index.html'));
+});
+
+test('the published extras.pk3 is the size the page asks for', () => {
+	assert.equal(fs.statSync(path.resolve(wasm, '../docs', ENGINE_EXTRAS.url)).size, ENGINE_EXTRAS.bytes);
 });
