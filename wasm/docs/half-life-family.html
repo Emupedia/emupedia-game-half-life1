@@ -61,7 +61,6 @@ review. The engine, its browser commits and the game libraries are other people'
 	<rect x="340" y="490" width="270" height="64" rx="6"/><text x="352" y="511">webxash3d-fwgs (yohimik)</text><text class="small" x="352" y="528">browser project from May 2025, first on</text><text class="small" x="352" y="544">its own engine changes, then on Roman's</text>
 	<rect x="660" y="490" width="270" height="48" rx="6"/><text x="672" y="511">btarg/Xash3D-Emscripten</text><text class="small" x="672" y="528">the website's files on GitHub, 2018-19</text>
 	<rect x="340" y="590" width="270" height="64" rx="6"/><text x="352" y="611">f85aa0c8, release 1.2.2 (January 2026)</text><text class="small" x="352" y="628">25 commits: Roman 14, yohimik 8, Luan 3</text><text class="small" x="352" y="644">rebased by Luan Freitas onto 7c588540</text>
-	<rect x="660" y="590" width="270" height="64" rx="6"/><text x="672" y="611">Game data (emupedia-data-halflife1)</text><text class="small" x="672" y="628">hc, uplink, dayone, hldm: as btarg's</text><text class="small" x="672" y="644">hl1, hl1maps: origin not known</text>
 	<rect class="ours" x="130" y="700" width="360" height="52" rx="6"/><text x="142" y="721">This repository, branch wasm-port</text><text class="small" x="142" y="738">the engine at f85aa0c8, plus wasm/ and docs/</text>
 
 	<path d="M475,58 V88" marker-end="url(#arrow)"/>
@@ -83,18 +82,14 @@ review. The engine, its browser commits and the game libraries are other people'
 	<path d="M475,454 V488" marker-end="url(#arrow)"/>
 	<path d="M795,438 V488" marker-end="url(#arrow)"/>
 	<path d="M475,554 V588" marker-end="url(#arrow)"/>
-	<path class="borrowed" d="M795,538 V588" marker-end="url(#arrow)"/>
-	<text class="small" x="805" y="569">four zips</text>
 	<path d="M145,454 V698" marker-end="url(#arrow)"/>
 	<path d="M475,654 V698" marker-end="url(#arrow)"/>
-	<path class="borrowed" d="M795,654 V726 H492" marker-end="url(#arrow)"/>
-	<text class="small" x="642" y="719" text-anchor="middle">loaded while playing</text>
 </svg>
 </div>
 <p class="muted">Solid line: carries on from the one above, code or files and all. Thick blue line: a reimplementation, written anew to do what the one above does. Dashed line: only some files or pieces taken.</p>
 
 <h3 id="browser-history">How it came to run in a browser</h3>
-<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine, by Roman Turchin, yohimik and Luan Freitas. From the first to the second pass some Emscripten code carried over in 2018 and the game data files; the new renderer also stands on <code>gl2_shim</code>, which mittorn co-wrote later.</p>
+<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine, by Roman Turchin, yohimik and Luan Freitas. Some Emscripten code was carried over from the older engine to the newer one in 2018, and the new renderer stands on <code>gl2_shim</code>, which mittorn co-wrote later.</p>
 <div class="wide">
 <table>
 	<tr><th>When</th><th>What happened</th><th>Source</th></tr>
@@ -252,7 +247,7 @@ review. The engine, its browser commits and the game libraries are other people'
 </ul>
 
 <h2>Game data</h2>
-<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>. <code>dayone.zip</code>, <code>hc.zip</code>, <code>hldm.zip</code> and <code>uplink.zip</code> are byte for byte the ones in <a href="https://github.com/btarg/Xash3D-Emscripten">btarg's re-upload</a> (same git object ids, compared on 5 December 2026). <code>hc.zip</code> is also the one mittorn's site served (capture of 26 April 2019). It is the only zip the Wayback Machine archived from that site, so the other three cannot be compared with mittorn's. Where <code>hl1.zip</code>, <code>hl1maps.zip</code> and the intro films came from was not checked.</p>
+<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>.</p>
 <ul>
 	<li><code>hc-gfx.wad</code> (86,608 bytes) is <code>valve/gfx.wad</code> taken unchanged from <code>uplink.zip</code>. SHA-256 <code>6fd53d6ef8d704299734018e3069ec12551e7fb2065804a1d4e5c936ac4033bd</code>.</li>
 </ul>
