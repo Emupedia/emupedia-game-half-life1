@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addMenuText } from '../web/menu-text.js';
+
+const PATH = 'valve/resource/gameui_english.txt';
+
+// every name the menu library asks for by L("...") and has no English of its own for: 3rdparty/mainui at 0659b939
+const ASKED = `Action Alternate Apply Audio AutoAim AutoaimLabel Brightness Cancel ChangeGame Console Disconnected Easy ElapsedTime EnableVoice
+EstablishingConnection ForceGameRestart Game GameMenu_CreateServer GameMenu_Customize GameMenu_Disconnect GameMenu_Quit GameMenu_ResumeGame
+Gamma HEVSuitVolume Hard HighModels Joystick JoystickLabel KeyButton KeyboardSettingsText Load LoadGame LoadGameHelp MP3Volume Map MaxPlayers
+Medium MouseFilter MouseFilterLabel MouseLook MouseLookLabel MouseSensitivity Multiplayer MultiplayerAdvanced NewGame OK Options
+ParseServerInfo Password PasswordPrompt PlayGame_Alt PlayerName PrecachingResources QuitConfirmationText RandomMap RawInput RawInputLabel
+Renderer Resolution ReverseMouse ReverseMouseLabel Save SaveGame SaveGameHelp SaveGame_Current SaveGame_New SaveGame_NewSavedGame ServerName
+SoundEffectVolume StartingServer Time TrainingRoom Type UseDefaults VSync Video VoiceReceiveVolume VoiceTransmitVolume`.split(/\s+/).map((name) => `GameUI_${name}`)
+	.concat('Blue Brown Dkgray Green Ltblue Ltgray Orange Red Yellow'.split(' ').map((name) => `Valve_${name}`));
+
+// reads the file the way the menu does: quoted words and braces, "lang" { "Language" <name> "Tokens" { <key> <value> ... } }
+function parse(bytes) {
+	const words = [...new TextDecoder().decode(bytes).matchAll(/"([^"]*)"|([{}])/g)].map((match) => match[1] ?? match[2]);
+	assert.deepEqual([words[0], words[1], words[2], words[4], words[5]], ['lang', '{', 'Language', 'Tokens', '{']);
+	assert.deepEqual(words.slice(-2), ['}', '}']);
+	const pairs = words.slice(6, -2);
+	assert.equal(pairs.length % 2, 0);
+	return new Map(Array.from({ length: pairs.length / 2 }, (_, i) => [pairs[2 * i], pairs[2 * i + 1]]));
+}
+
+test('every name the menu asks for has words', () => {
+	const files = new Map();
+	addMenuText(files);
+	const text = parse(files.get(PATH));
+	assert.deepEqual(ASKED.filter((name) => !text.get(name)), []);
+	assert.equal(text.get('GameUI_Time'), 'Time');
+	assert.equal(text.get('GameUI_QuitConfirmationText'), 'Quit and return to the game list?');
+});
+
+// a saved game is named by a chapter name such as #C0A0TITLE, which the menu looks up like any other text
+test('chapter names for saved games come from the game\'s own titles.txt', () => {
+	const titles = ['$position -1 0.7', '// a comment', 'C0A0TITLE', '{', 'BLACK MESA INBOUND', '}', '', 'T0A0TITLE', '{', '}', '',
+		'C2A4TITLE1', '{', 'QUESTIONABLE "ETHICS"', '}', 'HINTNAME', '{', 'not a chapter', '}', ''].join('\r\n');
+	const files = new Map([['valve/titles.txt', new TextEncoder().encode(titles)]]);
+	addMenuText(files);
+	const text = parse(files.get(PATH));
+	assert.equal(text.get('C0A0TITLE'), 'BLACK MESA INBOUND');
+	assert.equal(text.get('C2A4TITLE1'), 'QUESTIONABLE \'ETHICS\'');
+	assert.equal(text.has('T0A0TITLE'), false);
+	assert.equal(text.has('HINTNAME'), false);
+	assert.equal(text.get('GameUI_Time'), 'Time');
+});
+
+test('game data that brings its own menu text keeps it', () => {
+	const own = new Uint8Array([1, 2, 3]), files = new Map([[PATH, own]]);
+	addMenuText(files);
+	assert.equal(files.get(PATH), own);
+});
