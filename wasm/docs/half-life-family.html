@@ -42,7 +42,7 @@ review. The engine, its browser commits and the game libraries are other people'
 
 <h2 id="family">The family</h2>
 <div class="wide">
-<svg viewBox="0 0 940 630" width="940" role="img" aria-label="Family tree of the Half-Life browser port">
+<svg viewBox="0 0 940 762" width="940" role="img" aria-label="Family tree of the Half-Life browser port">
 	<defs>
 		<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker>
 		<marker id="arrow-remake" viewBox="0 0 8 8" refX="6" refY="4" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="head remake-head" d="M0,0 L8,4 L0,8 z"/></marker>
@@ -52,14 +52,17 @@ review. The engine, its browser commits and the game libraries are other people'
 	<rect x="340" y="90" width="270" height="48" rx="6"/><text x="352" y="111">GoldSrc (Valve): Half-Life, 1998</text><text class="small" x="352" y="128">the original engine; source not public</text>
 	<rect x="10" y="190" width="270" height="48" rx="6"/><text x="22" y="211">Half-Life SDK (Valve)</text><text class="small" x="22" y="228">game code and engine headers</text>
 	<rect x="340" y="190" width="270" height="48" rx="6"/><text x="352" y="211">Xash3D (Unkle Mike)</text><text class="small" x="352" y="228">open-source reimplementation of GoldSrc</text>
-	<rect x="10" y="290" width="270" height="48" rx="6"/><text x="22" y="311">hlsdk-portable (FWGS)</text><text class="small" x="22" y="328">the SDK with fixes, for both engines</text>
-	<rect x="340" y="290" width="270" height="48" rx="6"/><text x="352" y="311">xash3d-fwgs (FWGS), the newer engine</text><text class="small" x="352" y="328">master here: 364b08f1</text>
-	<rect x="660" y="290" width="270" height="48" rx="6"/><text x="672" y="311">FWGS/xash3d, the older engine</text><text class="small" x="672" y="328">browser support by mittorn, 2017</text>
-	<rect x="10" y="380" width="270" height="64" rx="6"/><text x="22" y="401">+ 4 browser commits</text><text class="small" x="22" y="418">Roman Turchin (3), yohimik (1)</text><text class="small" x="22" y="434">pinned at 8f97b6c9, on no branch</text>
-	<rect x="340" y="380" width="270" height="64" rx="6"/><text x="352" y="401">+ 25 browser commits on 7c588540</text><text class="small" x="352" y="418">Roman Turchin, yohimik, Luan Freitas</text><text class="small" x="352" y="434">f85aa0c8, in webxash3d-fwgs 1.2.2</text>
-	<rect x="660" y="380" width="270" height="48" rx="6"/><text x="672" y="401">mittorn's web port (asm.js)</text><text class="small" x="672" y="418">a website, 2017 to 2021; now gone</text>
-	<rect x="660" y="480" width="270" height="48" rx="6"/><text x="672" y="501">btarg/Xash3D-Emscripten</text><text class="small" x="672" y="518">its files put on GitHub, 2018 to 2019</text>
-	<rect class="ours" x="130" y="570" width="360" height="52" rx="6"/><text x="142" y="591">This repository, branch wasm-port</text><text class="small" x="142" y="608">the engine at f85aa0c8, plus wasm/ and docs/</text>
+	<rect x="10" y="290" width="270" height="64" rx="6"/><text x="22" y="311">hlsdk-portable (FWGS)</text><text class="small" x="22" y="328">the SDK with fixes, for both engines</text><text class="small" x="22" y="344">first uploaded by mittorn, 2016</text>
+	<rect x="340" y="290" width="270" height="64" rx="6"/><text x="352" y="311">xash3d-fwgs (FWGS), the newer engine</text><text class="small" x="352" y="328">takes over browser code, 2018</text><text class="small" x="352" y="344">its browser build refreshed, June 2025</text>
+	<rect x="660" y="290" width="270" height="64" rx="6"/><text x="672" y="311">FWGS/xash3d, the older engine</text><text class="small" x="672" y="328">mittorn makes it run in a browser,</text><text class="small" x="672" y="344">from March 2017</text>
+	<rect x="10" y="390" width="270" height="64" rx="6"/><text x="22" y="411">+ 4 browser commits</text><text class="small" x="22" y="428">Roman Turchin (3), yohimik (1)</text><text class="small" x="22" y="444">July to October 2025</text>
+	<rect x="340" y="390" width="270" height="64" rx="6"/><text x="352" y="411">Roman Turchin (ololoken), July 2025</text><text class="small" x="352" y="428">WebAssembly build and WebGL renderer;</text><text class="small" x="352" y="444">offered to FWGS, not merged</text>
+	<rect x="660" y="390" width="270" height="48" rx="6"/><text x="672" y="411">mittorn's website (asm.js)</text><text class="small" x="672" y="428">July 2017 to May 2021; now gone</text>
+	<rect x="340" y="490" width="270" height="64" rx="6"/><text x="352" y="511">webxash3d-fwgs (yohimik)</text><text class="small" x="352" y="528">browser project from May 2025, first on</text><text class="small" x="352" y="544">its own engine changes, then on Roman's</text>
+	<rect x="660" y="490" width="270" height="48" rx="6"/><text x="672" y="511">btarg/Xash3D-Emscripten</text><text class="small" x="672" y="528">the website's files on GitHub, 2018-19</text>
+	<rect x="340" y="590" width="270" height="64" rx="6"/><text x="352" y="611">f85aa0c8, release 1.2.2 (January 2026)</text><text class="small" x="352" y="628">25 commits: Roman 14, yohimik 8, Luan 3</text><text class="small" x="352" y="644">rebased by Luan Freitas onto 7c588540</text>
+	<rect x="660" y="590" width="270" height="64" rx="6"/><text x="672" y="611">Game data (emupedia-data-halflife1)</text><text class="small" x="672" y="628">hc, uplink, dayone, hldm: as btarg's</text><text class="small" x="672" y="644">hl1, hl1maps: origin not known</text>
+	<rect class="ours" x="130" y="700" width="360" height="52" rx="6"/><text x="142" y="721">This repository, branch wasm-port</text><text class="small" x="142" y="738">the engine at f85aa0c8, plus wasm/ and docs/</text>
 
 	<path d="M475,58 V88" marker-end="url(#arrow)"/>
 	<path d="M340,114 H145 V188" marker-end="url(#arrow)"/>
@@ -72,19 +75,45 @@ review. The engine, its browser commits and the game libraries are other people'
 	<path d="M145,238 V288" marker-end="url(#arrow)"/>
 	<path d="M475,238 V288" marker-end="url(#arrow)"/>
 	<path d="M610,226 H795 V288" marker-end="url(#arrow)"/>
-	<path class="borrowed" d="M660,314 H612" marker-end="url(#arrow)"/>
-	<text class="small" x="635" y="307" text-anchor="middle">ported</text>
-	<path d="M145,338 V378" marker-end="url(#arrow)"/>
-	<path d="M475,338 V378" marker-end="url(#arrow)"/>
-	<path d="M795,338 V378" marker-end="url(#arrow)"/>
-	<path d="M795,428 V478" marker-end="url(#arrow)"/>
-	<path class="borrowed" d="M795,528 V596 H492" marker-end="url(#arrow)"/>
-	<text class="small" x="642" y="589" text-anchor="middle">the same four game data zips</text>
-	<path d="M145,444 V568" marker-end="url(#arrow)"/>
-	<path d="M475,444 V568" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M660,322 H612" marker-end="url(#arrow)"/>
+	<text class="small" x="635" y="315" text-anchor="middle">ported</text>
+	<path d="M145,354 V388" marker-end="url(#arrow)"/>
+	<path d="M475,354 V388" marker-end="url(#arrow)"/>
+	<path d="M795,354 V388" marker-end="url(#arrow)"/>
+	<path d="M475,454 V488" marker-end="url(#arrow)"/>
+	<path d="M795,438 V488" marker-end="url(#arrow)"/>
+	<path d="M475,554 V588" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M795,538 V588" marker-end="url(#arrow)"/>
+	<text class="small" x="805" y="569">four zips</text>
+	<path d="M145,454 V698" marker-end="url(#arrow)"/>
+	<path d="M475,654 V698" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M795,654 V726 H492" marker-end="url(#arrow)"/>
+	<text class="small" x="642" y="719" text-anchor="middle">loaded while playing</text>
 </svg>
 </div>
 <p class="muted">Solid line: carries on from the one above, code or files and all. Thick blue line: a reimplementation, written anew to do what the one above does. Dashed line: only some files or pieces taken.</p>
+
+<h3 id="browser-history">How it came to run in a browser</h3>
+<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine, by Roman Turchin, yohimik and Luan Freitas. From the first to the second pass some Emscripten code carried over in 2018 and the game data files; the new renderer also stands on <code>gl2_shim</code>, which mittorn co-wrote later.</p>
+<div class="wide">
+<table>
+	<tr><th>When</th><th>What happened</th><th>Source</th></tr>
+	<tr><td>February 2016</td><td>mittorn uploads the first version of hlsdk-portable, the game libraries used here.</td><td><a href="https://github.com/FWGS/hlsdk-portable">hlsdk-portable</a> history, first commits</td></tr>
+	<tr><td>19 March 2017</td><td>mittorn's first commits that make the older engine, FWGS/xash3d, build with Emscripten for the browser.</td><td><a href="https://github.com/FWGS/xash3d/commit/9adfb677"><code>9adfb677</code></a> and the commits around it</td></tr>
+	<tr><td>July 2017 to May 2021</td><td>mittorn's website serves the asm.js build. Nothing older than 16 July 2017 is archived, and no announcement was found.</td><td><a href="https://web.archive.org/web/2017*/mittorn.the-swank.pp.ua/xash-em/xash.html">Wayback Machine</a></td></tr>
+	<tr><td>May 2018 to October 2019</td><td>btarg puts the website's files on GitHub.</td><td><a href="https://github.com/btarg/Xash3D-Emscripten">btarg/Xash3D-Emscripten</a></td></tr>
+	<tr><td>May 2018</td><td>Emscripten code appears in xash3d-fwgs, the newer engine. FWGS later wrote that some of the old code was carried over and was probably long broken.</td><td><code>415e5171</code>; a1batross in <a href="https://github.com/FWGS/xash3d-fwgs/issues/1226">issue 1226</a></td></tr>
+	<tr><td>October 2023</td><td>mittorn and fgsfds add <code>gl2_shim</code>, the OpenGL layer the browser renderer is later built on.</td><td><code>a9ea3976</code>; header of <code>ref/gl/gl2_shim/gl2_shim.c</code></td></tr>
+	<tr><td>April 2025</td><td>FWGS files okhmanyuk-ev's separate Emscripten port as a pull request, to preserve it. It is not merged and is not part of this port's history.</td><td><a href="https://github.com/FWGS/xash3d-fwgs/pull/2131">pull request 2131</a></td></tr>
+	<tr><td>12 May 2025</td><td>yohimik starts a WebAssembly port with commits of their own; the webxash3d-fwgs project follows on 22 May and is announced to FWGS on 1 June.</td><td><code>5b141996</code>; <a href="https://github.com/FWGS/xash3d-fwgs/issues/1226">issue 1226</a>; <a href="https://github.com/FWGS/xash3d-fwgs/pull/2198">pull request 2198</a> (not merged)</td></tr>
+	<tr><td>14 to 19 June 2025</td><td>a1batross refreshes xash3d-fwgs's own Emscripten build.</td><td><code>e22dadc3</code> to <code>45dd15b0</code></td></tr>
+	<tr><td>22 to 27 July 2025</td><td>Roman Turchin (GitHub: ololoken) updates that build and adds a WebGL renderer, with an online demo. Offered to FWGS, not merged.</td><td><a href="https://github.com/FWGS/xash3d-fwgs/pull/2242">pull request 2242</a>, <a href="https://github.com/FWGS/xash3d-fwgs/pull/2233">2233</a></td></tr>
+	<tr><td>By 19 September 2025</td><td>yohimik's project builds on Roman's commits, no longer on its first engine commits. Its README credits ololoken for graphics and WebGL2.</td><td>the project's engine pin of that day; README of the 1.2.2 tag</td></tr>
+	<tr><td>October 2025</td><td>yohimik adds commits on top.</td><td>the 25 commits, listed below</td></tr>
+	<tr><td>January 2026</td><td>Luan Freitas (ludufre) rebases the commits onto FWGS <code>7c588540</code>; the result, <code>f85aa0c8</code>, is released as 1.2.2.</td><td>commit dates; tag <code>xash3d-fwgs@1.2.2</code></td></tr>
+	<tr><td>December 2026</td><td>This port: a new page around the 1.2.2 build.</td><td>branch <code>wasm-port</code></td></tr>
+</table>
+</div>
 
 <h3 id="xash3d">How Xash3D descends from Half-Life's engine</h3>
 <p>Xash3D is an open-source reimplementation of GoldSrc, the engine of Half-Life: it was written to do what GoldSrc does and to run its games and mods. That makes it GoldSrc's direct successor by design, which the thick line shows. It is not a copy of GoldSrc, as far as the sources read here say: the code it takes from others comes from Quake and from the headers of Valve's Half-Life SDK.</p>
@@ -120,7 +149,7 @@ review. The engine, its browser commits and the game libraries are other people'
 <div class="wide">
 <table>
 	<tr><th>Stage</th><th>What it is and what it changed</th><th>Where to see it</th></tr>
-	<tr><td>Engine source</td><td>The Emscripten platform code is in <code>engine/platform/emscripten</code>, with notes in <code>ports/README.emscripten.md</code> that call for patched Emscripten toolchains. Commits by mittorn include <code>f4c9a7f5</code> (30 July 2017) and <code>8fdb40a1</code> (5 August 2017). The engine files report version 0.19.1. Which exact commit mittorn built is not known.</td><td><a href="https://github.com/FWGS/xash3d">FWGS/xash3d</a>; <a href="https://github.com/mittorn/xash3d">mittorn/xash3d</a>, branch <code>0.19.x</code></td></tr>
+	<tr><td>Engine source</td><td>The Emscripten platform code is in <code>engine/platform/emscripten</code>, with notes in <code>ports/README.emscripten.md</code> that call for patched Emscripten toolchains. mittorn's Emscripten commits begin on 19 March 2017 (<code>9adfb677</code>) and include <code>f4c9a7f5</code> (30 July 2017) and <code>8fdb40a1</code> (5 August 2017). The engine files report version 0.19.1. Which exact commit mittorn built is not known.</td><td><a href="https://github.com/FWGS/xash3d">FWGS/xash3d</a>; <a href="https://github.com/mittorn/xash3d">mittorn/xash3d</a>, branch <code>0.19.x</code></td></tr>
 	<tr><td>mittorn's web port</td><td>The original publication. The address did not answer on 5 December 2026. The Wayback Machine holds captures from July 2017 to May 2021.</td><td><a href="https://web.archive.org/web/20190818034001/http://mittorn.the-swank.pp.ua/xash-em/">Wayback capture of 18 August 2019</a></td></tr>
 	<tr><td>btarg's re-upload</td><td>First commit <code>49791fa</code> (19 May 2018), last <code>0c2f84f</code> (23 October 2019, "Updated to latest build"). Its README calls it a re-upload of mittorn's port, and lists its changes: a cleaned-up interface, a new intro page, unused files removed, a 404 page, favicon and README, a fixed title.</td><td><a href="https://github.com/btarg/Xash3D-Emscripten">btarg/Xash3D-Emscripten</a></td></tr>
 </table>
@@ -223,7 +252,7 @@ review. The engine, its browser commits and the game libraries are other people'
 </ul>
 
 <h2>Game data</h2>
-<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>. <code>dayone.zip</code>, <code>hc.zip</code>, <code>hldm.zip</code> and <code>uplink.zip</code> are byte for byte the ones in <a href="https://github.com/btarg/Xash3D-Emscripten">btarg's re-upload</a> (same git object ids, compared on 5 December 2026). <code>hc.zip</code> is also the one mittorn's site served (capture of 26 April 2019); the other zips and the intro films match no capture of that site. Where <code>hl1.zip</code>, <code>hl1maps.zip</code> and the films came from was not checked.</p>
+<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>. <code>dayone.zip</code>, <code>hc.zip</code>, <code>hldm.zip</code> and <code>uplink.zip</code> are byte for byte the ones in <a href="https://github.com/btarg/Xash3D-Emscripten">btarg's re-upload</a> (same git object ids, compared on 5 December 2026). <code>hc.zip</code> is also the one mittorn's site served (capture of 26 April 2019). It is the only zip the Wayback Machine archived from that site, so the other three cannot be compared with mittorn's. Where <code>hl1.zip</code>, <code>hl1maps.zip</code> and the intro films came from was not checked.</p>
 <ul>
 	<li><code>hc-gfx.wad</code> (86,608 bytes) is <code>valve/gfx.wad</code> taken unchanged from <code>uplink.zip</code>. SHA-256 <code>6fd53d6ef8d704299734018e3069ec12551e7fb2065804a1d4e5c936ac4033bd</code>.</li>
 </ul>
