@@ -82,6 +82,13 @@ test('the quick save keys are put back before the game starts', async () => {
 	assert.equal(new TextDecoder().decode(started.files.get('valve/config.cfg')), 'unbindall\n\nbind "F6" "save quick"\nbind "F7" "load quick"\n');
 });
 
+test('a training map the data does not have is dropped before the game starts', async () => {
+	let started;
+	const unzip = async () => [{ path: 'valve/gameinfo.txt', bytes: new TextEncoder().encode('startmap "c0a0"\ntrainmap "t0a0"\n') }];
+	await createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip, start: async (x) => { started = x; }, show: screen() }).start('dayone');
+	assert.equal(new TextDecoder().decode(started.files.get('valve/gameinfo.txt')), 'startmap "c0a0"\n');
+});
+
 test('data is asked for from the data base, and a plain file keeps its target path', async () => {
 	const asked = [];
 	let started;
