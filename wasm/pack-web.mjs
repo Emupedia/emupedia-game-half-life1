@@ -53,7 +53,6 @@ function origin(file) {
 	const built = ENGINE_FILES.find((f) => f.to === file);
 	if (built) return [built.source, built.tools];
 	if (file.startsWith('images/')) return ['the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9)', 'copied'];
-	if (file === 'zip.js') return ['wasm/web/zip.js, adapted from emupedia-game-raptor 1916937', 'copied'];
 	if (file.startsWith('.')) return ['wasm/pack-web.mjs', 'written'];
 	return [`wasm/web/${file}`, 'copied'];
 }
