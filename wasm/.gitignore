@@ -1,0 +1,2 @@
+# the upstream .gitignore skips build-*, which would drop the recipe script
+!recipe/build-wasm.sh

@@ -1,0 +1,78 @@
+# Reproducible WASM build: webxash3d-fwgs 1.2.2
+
+Builds the three WASM packages of webxash3d-fwgs 1.2.2 from the sources in `../1.2.2-source`: `xash3d-fwgs` (engine WASM and TypeScript wrapper), `hlsdk-portable`, and `cs16-client`. The scripts are copies of the 1.2.1 ones in `../build`, with `BUILD-INFO.txt` reporting only the packages each run builds.
+
+## Sources
+
+`../1.2.2-source` is the monorepo at tag `xash3d-fwgs@1.2.2`, with every submodule at its pinned commit. No `.git` directories are included.
+
+| Component | Path in the tree | Pin | Origin |
+|---|---|---|---|
+| Monorepo | `/` | tag `xash3d-fwgs@1.2.2` = `a2db71da` (tree `cbb31278`, 186 files) | Tag archive of `yohimik/webxash3d-fwgs`. The repo is now 404 on GitHub; Software Heritage has it. |
+| Engine | `packages/xash3d-fwgs/xash3d-fwgs` | `f85aa0c8` (tree `fb1bdcc2`) | `ludufre/xash3d-fwgs`, branch `merged`: "Merge pull request #5 from ludufre/go-symbols" (2026-01-19). The monorepo's `.gitmodules` names `yohimik/xash3d-fwgs`, which is now deleted. |
+| Engine submodules (15) | `packages/xash3d-fwgs/xash3d-fwgs/3rdparty/...` | Gitlinks of `f85aa0c8` | Each upstream repo, at its pinned commit. URLs as in the engine's `.gitmodules`. |
+| Engine nested submodules (3) | `3rdparty/bzip2/bzip2/tests/input/bzip2-testfiles`, `3rdparty/mainui/miniutl`, `3rdparty/vgui_support/vgui-dev` | `35405e1f`, `5cdeff6c`, `93573075` | `gitlab.com/bzip2/bzip2-testfiles`, `FWGS/miniutl`, `FWGS/vgui-dev` |
+| cs16-client | `packages/cs16-client/cs16-client` | `2490c5e9` (tree `1a95da80`) | `Velaron/cs16-client`, commit "feat: modules update" (2025-10-19). The monorepo's `.gitmodules` names `yohimik/cs16-client`, which is now deleted. |
+| cs16-client nested | `3rdparty/ReGameDLL_CS` `1bffd442`; `3rdparty/ReGameDLL_CS/regamedll/extra/cssdk` `a09ee092`; `3rdparty/mainui_cpp` `e6d8da7e`; `3rdparty/mainui_cpp/miniutl` `66bb8ce9`; `3rdparty/miniutl` `66bb8ce9`; `3rdparty/yapb` `34772be5`; `3rdparty/yapb/ext/crlib` `b5f7ccc2`; `3rdparty/yapb/ext/linkage` `a21540a5` | Gitlinks of the cs16-client commit and of each nested commit | `s1lentq/ReGameDLL_CS`, `s1lentq/CSSDK`, `FWGS/mainui_cpp`, `FWGS/MiniUTL`, `yapb/yapb`, `yapb/crlib`, `yapb/linkage`. The `.gitmodules` files name `yohimik/ReGameDLL_CS` and `yohimik/mainui_cpp`, which are deleted. |
+| hlsdk-portable | `packages/hlsdk-portable/hlsdk-portable` | `8f97b6c9` (tree `e49709e7`) | `FWGS/hlsdk-portable`, commit "feat: minify" (2025-10-19). The monorepo's `.gitmodules` names `yohimik/hlsdk-portable`, which is now deleted. |
+| hlsdk-portable nested | `vgui_support` `99108598`; `vgui_support/vgui-dev` `93573075` | Gitlinks of the hlsdk-portable commit and of vgui_support | `FWGS/vgui_support`, `FWGS/vgui-dev` |
+
+Engine submodule pins that changed from 1.2.1: `3rdparty/mainui` `68f60ee4` → `0659b939`, `3rdparty/maintui` `abe56ff6` → `e5f143ee`, and `3rdparty/library_suffix` is new (`73569f7c`). The other 12 are unchanged. cs16-client and hlsdk-portable keep the 1.2.1 pins.
+
+How the tree was assembled:
+
+1. Extract the tag archive into the monorepo folder (186 files).
+2. For the engine, cs16-client, hlsdk-portable, and every nested submodule: `git init`, `git remote add origin <url>`, `git fetch --depth 1 origin <sha>`, then `git -c core.autocrlf=false -c core.eol=lf checkout FETCH_HEAD`. Fetching by SHA checks each object against its hash.
+3. Copy each working tree into place without `.git`, placing each nested submodule at its path in its parent.
+
+This is a normal git checkout, so files whose `.gitattributes` says `eol=crlf` have CRLF in the working tree, as they would on any platform. Examples: the C and C++ sources of ReGameDLL_CS, and the Visual Studio files of opus and opusfile. On Windows, bzip2, opus and opusfile set `* text=auto`, so their checkout needs `core.eol=lf`, or every text file gets CRLF.
+
+The 1.2.1 copy of cs16-client was not this checkout: its ReGameDLL_CS C and C++ files were LF, and its `regamedll/extra/cssdk` folder was empty. The 1.2.1 build compiled that copy. Building cs16-client from this tree gives byte-identical output at the same timestamp (see Results), so the difference did not change the build.
+
+Verification (2026-10-11): each checkout was re-hashed through git's own index: `read-tree <commit>`, `add -A`, `write-tree`. The result matched the commit's tree id for the engine, its 15 submodules and 3 nested submodules, cs16-client and its 8 nested submodules, and hlsdk-portable with vgui_support and vgui-dev. The `write-tree` step normalizes line endings the way git does, so it confirms the content of every file. The monorepo's 186 files were checked blob by blob against the tree in Software Heritage's copy of tag 1.2.2 (`cbb31278`).
+
+## Pins (`versions.env`)
+
+| Input | Pin | Why |
+|---|---|---|
+| Compiler container, xash3d-fwgs | `emscripten/emsdk:4.0.23`, by digest `sha256:86537645…bcde62` | The image `packages/xash3d-fwgs/Dockerfile` uses at 1.2.2. |
+| Compiler container, hlsdk-portable and cs16-client | `emscripten/emsdk:4.0.17`, by digest `sha256:10ee8f47…7825` | Their 1.2.2 Dockerfiles still use 4.0.17, as in 1.2.1. |
+| `SOURCE_DATE_EPOCH` | 1768858129 (2026-01-19 21:28:49 UTC) | Committer time of `a2db71da`. Sets file times, `__DATE__`/`__TIME__`, and the cs16-client build date. A value already set in the environment overrides it. |
+| YaPB graphs | `yapb/graph@49c16b38`, 25 files vendored under `vendor/yapb-graph` | Copied into the cs16-client build, so its CMake step does not download the moving `master` branch. Same as 1.2.1. |
+| Node / pnpm | 22.23.3 / 10.34.6 | Same as the 1.2.1 build. |
+
+Changes from the upstream Dockerfiles are the same as in 1.2.1. All three pin the base image by digest and copy in `build-date.h`, and `EMCC_CFLAGS` gains `-Wno-builtin-macro-redefined -include /build/build-date.h`. cs16-client also takes `SOURCE_DATE_EPOCH` as a build argument for its patch (`patches/cs16-client-appversion-source-date-epoch.patch`, which stamps the build date from it) and copies in the YaPB graphs. The engine keeps `-s USE_SDL=2`.
+
+## Build
+
+```bash
+PACKAGES="xash3d-fwgs hlsdk-portable cs16-client" build-1.2.2/build-wasm.sh <1.2.2-source> <work-dir> <out-dir>
+build-1.2.2/verify.sh <out-dir>
+build-1.2.2/compare-npm.sh <out-dir> 1.2.2
+```
+
+`compare-npm.sh` checks the engine only, against the published npm package. To compare cs16-client or hlsdk-portable with the 1.2.1 build at the 1.2.1 timestamp:
+
+```bash
+SOURCE_DATE_EPOCH=1761161253 PACKAGES=cs16-client build-1.2.2/build-wasm.sh <1.2.2-source> <work-dir> <out-dir>
+build-1.2.2/verify.sh <out-dir> ../build/out/final-a
+```
+
+Timing: the cs16-client container step took about 8 minutes (482 s), and the engine build took about 5 minutes, after the emsdk images were pulled. Both need Docker with Linux containers (Docker Desktop on Windows) and Git Bash.
+
+## Results (2026-10-11)
+
+Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs16-client at the 1.2.2 timestamp), and `out/cs16-epoch121` (cs16-client at the 1.2.1 timestamp).
+
+- **xash3d-fwgs.** `verify.sh` passes (27 files). Against the published `xash3d-fwgs@1.2.2` npm package, 26 of 27 files are byte-identical. That includes `xash.wasm` (3,923,825 bytes), `raw.js`, `libref_webgl2.wasm`, `libref_soft.wasm`, `libmenu.wasm`, `filesystem_stdio.wasm`, and every `.js` and `.d.ts`.
+- **xash3d-fwgs, the one difference.** `valve/extras.pk3` has the same 118 entries in the same order, with the same CRCs and sizes. Only the timestamps differ. npm's copy has 2026-01-19 21:30:12, the publishing machine's clock. This build has 21:28:48, which is `SOURCE_DATE_EPOCH` rounded to the zip format's 2-second resolution. The 1.2.1 build showed the same difference. So the engine recreated at `f85aa0c8` compiles to the same `xash.wasm` as the published 1.2.2 package.
+- **hlsdk-portable** (`valve/cl_dlls/client_emscripten_wasm32.wasm`, `valve/dlls/hl_emscripten_wasm32.wasm`). Both files are byte-identical to the 1.2.1 build. That holds even though `SOURCE_DATE_EPOCH` changed, because these binaries embed no build date.
+- **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
+- The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
+
+## Limits
+
+- No published 1.2.2 copy of hlsdk-portable or cs16-client exists to compare against. Their only cross-check is the 1.2.1 build (above). Their checksums are in each package's `SHA256SUMS`.
+- The cs16-client outputs embed the build date and time, so their checksums change with `SOURCE_DATE_EPOCH`. They are reproducible for a given timestamp, and the default is the 1.2.2 tag time.
+- The engine build records no git commit (`build_vcs` reads "not found") because the tree has no `.git`. The published package has the same property.
+- The yohimik repositories named in the monorepo's `.gitmodules` are gone from GitHub. The same commits are on the upstream repositories listed above.
