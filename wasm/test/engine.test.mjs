@@ -63,7 +63,7 @@ test('zip contents and plain files land where the game expects them', async () =
 		show: screen()
 	});
 	await launcher.start('hl1');
-	assert.deepEqual([...started.files.keys()], ['valve/gfx.wad', 'valve/maps/c0a0.bsp']);
+	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', 'valve/maps/c0a0.bsp']);
 	assert.equal(started.game.id, 'hl1');
 });
 
@@ -78,19 +78,20 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
-	assert.deepEqual([...started.files.keys()], ['valve/gfx.wad']);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
+	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad']);
 });
 
 test('a second start while one is loading does nothing', async () => {
-	let loads = 0, release;
+	const asked = [];
+	let release;
 	const held = new Promise((resolve) => { release = resolve; });
-	const launcher = createLauncher({ games: GAMES, load: async () => { loads++; await held; return new Uint8Array(1); }, unzip: async () => [], start: async () => {}, show: screen() });
+	const launcher = createLauncher({ games: GAMES, load: async (url) => { asked.push(url.split('/').pop()); await held; return new Uint8Array(1); }, unzip: async () => [], start: async () => {}, show: screen() });
 	const first = launcher.start('uplink');
 	await launcher.start('dayone');
 	release();
 	await first;
-	assert.equal(loads, 1);
+	assert.deepEqual(asked, ['extras.pk3', 'uplink.zip']);
 });
 
 test('a disabled entry cannot be started', async () => {
@@ -173,4 +174,17 @@ test('the page says why the game cannot run here, before any download', () => {
 	assert.match(whyNot({ ...fine, document: gl(null) }), /WebGL2/);
 	assert.match(whyNot({ ...fine, DecompressionStream: undefined }), /unpack/);
 	assert.match(whyNot({ ...fine, Xash3D: undefined }), /engine did not load/);
+});
+
+// without the engine's own fonts and menu pictures the in-game menu draws nothing
+test('every game gets extras.pk3 from the site, counted in the progress', async () => {
+	for (const { id } of GAMES.filter((g) => !g.disabled)) {
+		let started;
+		const show = screen();
+		const load = async (url, bytes, onProgress) => { onProgress(bytes); return new TextEncoder().encode(url); };
+		await createLauncher({ games: GAMES, load, unzip: async () => [], start: async (x) => { started = x; }, show }).start(id);
+		assert.equal(new TextDecoder().decode(started.files.get('valve/extras.pk3')), './xash3d/valve/extras.pk3', id);
+		const [, loaded, total] = show.log.filter(([what]) => what === 'progress').at(-1);
+		assert.equal(loaded, total, id);
+	}
 });
