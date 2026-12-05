@@ -1,0 +1,50 @@
+# Half-Life in the browser
+
+> [!IMPORTANT]
+> ## Slopcoded with AI
+>
+> The web page, the packing script, the local server, the tests and the documents in this folder were written by an AI (Claude, through Claude Code), with a human giving
+> the directions. It was not written by hand and has had no human code review. The engine and game code are other people's work: see
+> [`docs/half-life-family.html`](docs/half-life-family.html).
+
+Half-Life on Xash3D FWGS, compiled to WebAssembly with a WebGL2 renderer. The published site is `docs/` at the root of the repository.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `web/` | The page: menu, data loading, engine start, the `sw.js` that retires the old service worker |
+| `pack-web.mjs` | Writes `../docs/` from `web/` and the verified engine build |
+| `serve.mjs` | Local server for `../docs/` and the game data |
+| `test/` | Tests |
+| `recipe/` | The webxash3d-fwgs 1.2.2 build recipe, copied unchanged |
+| `hlsdk-portable/` | The game libraries' source (submodule) |
+| `docs/` | Design, plan, lineage page and the list of published files |
+
+The root `docs/` is the website; `wasm/docs/` is about the project.
+
+## Use
+
+```bash
+node --test "wasm/test/*.test.mjs"     # tests (Node 24); the data repository must sit next to this one
+node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
+node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
+```
+
+`pack-web.mjs` takes the engine from `../xash3d-fwgs-yohimik.git/browser-1.2.2` by default and refuses any file that does not match that folder's `SHA256SUMS`.
+
+## Game data
+
+None belongs here. The page loads `/emupedia-data-halflife1/`, which needs `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `hc-gfx.wad` and `media/`. The sizes in
+`web/games.js` must equal the files: change both together, or the page rejects the download.
+
+## Publishing
+
+1. Push `wasm-port`.
+2. On GitHub: Settings, Pages, Deploy from a branch, `wasm-port`, folder `/docs`.
+3. Make sure `hc-gfx.wad` is published in the data repository.
+
+## Building the engine
+
+`recipe/` is a byte-for-byte copy of the scripts that produced the published binaries. It expects the layout of the webxash3d-fwgs 1.2.2 monorepo, not of this repository, and has
+**not** been run from here. It needs Docker.

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the Half-Life browser port comes from</title>
+<style>
+	:root { --bg: #fbfaf7; --fg: #26251f; --muted: #66645c; --line: #dcd9cf; --card: #ffffff; --edge: #8a877d; --link: #185fa5; --ours: #fff1df; }
+	@media (prefers-color-scheme: dark) {
+		:root { --bg: #1c1b18; --fg: #e9e6dc; --muted: #a8a497; --line: #3a382f; --card: #25241f; --edge: #8a877d; --link: #7ab8f0; --ours: #3a2c18; }
+	}
+	body { margin: 0 auto; max-width: 1000px; padding: 24px; background: var(--bg); color: var(--fg); font: 15px/1.55 'Segoe UI', system-ui, sans-serif; }
+	h1 { font-size: 26px; margin: 0 0 8px; }
+	h2 { font-size: 19px; margin: 32px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+	a { color: var(--link); }
+	code { font-family: Consolas, ui-monospace, monospace; font-size: .92em; }
+	.note { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 10px 14px; }
+	.muted { color: var(--muted); }
+	.wide { overflow-x: auto; }
+	table { border-collapse: collapse; width: 100%; background: var(--card); }
+	th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+	svg { max-width: 100%; height: auto; }
+	svg text { fill: var(--fg); font: 13px 'Segoe UI', system-ui, sans-serif; }
+	svg text.small { fill: var(--muted); font-size: 12.5px; }
+	svg rect { fill: var(--card); stroke: var(--edge); }
+	svg rect.ours { fill: var(--ours); }
+	svg path { fill: none; stroke: var(--edge); stroke-width: 1.4; }
+	svg path.borrowed { stroke-dasharray: 5 4; }
+	svg .head { fill: var(--edge); stroke: none; }
+</style>
+</head>
+<body>
+
+<h1>Where the Half-Life browser port comes from</h1>
+<p>What each part of the <code>wasm-port</code> branch and of the published <code>docs/</code> folder is, who made it, and the exact version used. Checked on 5 December 2026 unless a line says otherwise.</p>
+
+<p class="note"><strong>Slopcoded with AI.</strong> The web page in <code>wasm/web/</code>, the packing script, the local server, the tests, this page and the other
+documents in <code>wasm/</code> were written by an AI (Claude, through Claude Code), with a human giving the directions. They were not written by hand and have had no human code
+review. The engine, its browser commits and the game libraries are other people's work, listed below: do not take this port for their work, or theirs for this port's.</p>
+
+<h2>The family</h2>
+<div class="wide">
+<svg viewBox="0 0 940 470" width="940" role="img" aria-label="Family chart of the sources of the Half-Life browser port">
+	<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+
+	<rect x="40" y="10" width="300" height="48" rx="6"/><text x="54" y="31">Half-Life (Valve, 1998)</text><text class="small" x="54" y="48">the game and its SDK</text>
+	<rect x="520" y="10" width="300" height="48" rx="6"/><text x="534" y="31">Xash3D engine (Unkle Mike)</text><text class="small" x="534" y="48">compatible with the Half-Life engine</text>
+
+	<rect x="40" y="100" width="300" height="48" rx="6"/><text x="54" y="121">hlsdk-portable (FWGS)</text><text class="small" x="54" y="138">the SDK for GoldSource and Xash3D, with fixes</text>
+	<rect x="520" y="100" width="300" height="48" rx="6"/><text x="534" y="121">Xash3D FWGS (FWGS)</text><text class="small" x="534" y="138">master here: 364b08f1</text>
+
+	<rect x="40" y="210" width="300" height="64" rx="6"/><text x="54" y="231">+ 4 browser commits</text><text class="small" x="54" y="248">Roman Turchin (3), yohimik (1)</text><text class="small" x="54" y="264">pinned at 8f97b6c9, on no branch</text>
+	<rect x="520" y="210" width="300" height="64" rx="6"/><text x="534" y="231">+ 25 browser commits on 7c588540</text><text class="small" x="534" y="248">Roman Turchin, yohimik, Luan Freitas</text><text class="small" x="534" y="264">at f85aa0c8, used by webxash3d-fwgs 1.2.2</text>
+
+	<rect class="ours" x="280" y="350" width="340" height="52" rx="6"/><text x="294" y="372">This repository, branch wasm-port</text><text class="small" x="294" y="390">the engine at f85aa0c8, plus wasm/ and docs/</text>
+
+	<rect x="20" y="420" width="250" height="42" rx="6"/><text x="32" y="438">Old Emupedia page (asm.js)</text><text class="small" x="32" y="454">menu, art, game list</text>
+	<rect x="670" y="420" width="250" height="42" rx="6"/><text x="682" y="438">Emupedia Raptor port</text><text class="small" x="682" y="454">the zip reader</text>
+
+	<path d="M190,58 V98" marker-end="url(#arrow)"/>
+	<path d="M670,58 V98" marker-end="url(#arrow)"/>
+	<path d="M190,148 V208" marker-end="url(#arrow)"/>
+	<path d="M670,148 V208" marker-end="url(#arrow)"/>
+	<path d="M190,274 V376 H278" marker-end="url(#arrow)"/>
+	<path d="M670,274 V376 H622" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M270,440 H340 V404" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M670,440 H560 V404" marker-end="url(#arrow)"/>
+</svg>
+</div>
+<p class="muted">Solid lines: shared code history. Dashed lines: copied or reused, with no shared history.</p>
+
+<h2>At a glance</h2>
+<div class="wide">
+<table>
+	<tr><th>Source</th><th>Who</th><th>Based on</th><th>Version used</th><th>Where to get it</th></tr>
+	<tr><td>Xash3D FWGS (<code>master</code>)</td><td>FWGS team</td><td>Xash3D by Unkle Mike</td><td><code>364b08f1</code> (not built; kept as upstream)</td><td><a href="https://github.com/FWGS/xash3d-fwgs">FWGS/xash3d-fwgs</a></td></tr>
+	<tr><td>Engine that is published</td><td>FWGS team, plus Roman Turchin, yohimik, Luan Freitas</td><td>FWGS <code>7c588540</code> (18 January 2026) + 25 commits</td><td><code>f85aa0c8</code></td><td>this branch; <a href="https://github.com/ludufre/xash3d-fwgs/commit/f85aa0c8f7d46c27191132b44d872c8e331308de">ludufre/xash3d-fwgs</a></td></tr>
+	<tr><td>Game libraries</td><td>FWGS team, plus Roman Turchin, yohimik</td><td>hlsdk-portable <code>5fae1fb3</code> (25 September 2025) + 4 commits</td><td><code>8f97b6c9</code></td><td><a href="https://github.com/FWGS/hlsdk-portable">FWGS/hlsdk-portable</a>, by commit id only; submodule <code>wasm/hlsdk-portable</code></td></tr>
+	<tr><td>webxash3d-fwgs 1.2.2 (the browser project that pins both)</td><td>yohimik</td><td>the two above</td><td>tag <code>xash3d-fwgs@1.2.2</code> = <code>a2db71da</code></td><td>the original and the <code>daShao999</code> copy are gone from GitHub; <a href="https://github.com/theodorecharles/webxash3d-fwgs">theodorecharles/webxash3d-fwgs</a> is a fork (its refs not compared today); a local clone exists</td></tr>
+	<tr><td>Build recipe (<code>wasm/recipe/</code>)</td><td>Emupedia's 1.2.2 rebuild work</td><td>the Dockerfiles of 1.2.2</td><td>copied byte for byte</td><td>this branch; the <code>webxash3d-fwgs</code> mirror's <code>build-1.2.2/</code></td></tr>
+	<tr><td>Old Emupedia page</td><td>iCrazyBlaze (first commit, 2018), then Emupedia</td><td>an asm.js build of Xash3D FWGS</td><td><code>77dd4c9</code></td><td><a href="https://github.com/Emupedia/emupedia-game-half-life1-old">Emupedia/emupedia-game-half-life1-old</a></td></tr>
+	<tr><td>Zip reader</td><td>Emupedia's Raptor port (AI written)</td><td>-</td><td><code>1916937</code></td><td><a href="https://github.com/Emupedia/emupedia-game-raptor/tree/wasm-port">Emupedia/emupedia-game-raptor</a>, <code>wasm/web/zip.js</code></td></tr>
+</table>
+</div>
+
+<h2>What each layer added</h2>
+<h3>The 25 engine commits</h3>
+<p>A browser build of the engine: the Emscripten platform code (loading libraries, file system sync, a networking layer bound to JavaScript), a WebGL renderer built on gl2_shim, build script changes and a forked menu library.</p>
+<div class="wide">
+<table>
+	<tr><th>Commit</th><th>Author</th><th>Date</th><th>Subject</th></tr>
+	<tr><td><code>a862e044</code></td><td>Roman Turchin</td><td>2025-07-22</td><td>emscripten: update emscripten build; add webgl renderer based on gl2_shim</td></tr>
+	<tr><td><code>32631d02</code></td><td>Roman Turchin</td><td>2025-07-29</td><td>emscripten: refactor fsSyncRequired callback logic</td></tr>
+	<tr><td><code>74c8a807</code></td><td>Roman Turchin</td><td>2025-07-29</td><td>emscripten: fs sync: provide filepath</td></tr>
+	<tr><td><code>d7ecf52d</code></td><td>Roman Turchin</td><td>2025-07-29</td><td>emscripten: move dladdr workaround to platform dependent code folder</td></tr>
+	<tr><td><code>ad4d5834</code></td><td>Roman Turchin</td><td>2025-07-30</td><td>emscripten: net: js binding posix socket ops</td></tr>
+	<tr><td><code>f478e512</code></td><td>Roman Turchin</td><td>2025-08-01</td><td>emscripten: net: override getaddrinfo</td></tr>
+	<tr><td><code>b245886d</code></td><td>Roman Turchin</td><td>2025-08-02</td><td>scripts: waifulib: keep emscripten from using c++ suffix for CXX toolchain path</td></tr>
+	<tr><td><code>c897e353</code></td><td>Roman Turchin</td><td>2025-08-04</td><td>emscripten: dladdr remove ref to global Module; remove for exports from main module</td></tr>
+	<tr><td><code>fc0c8f07</code></td><td>Roman Turchin</td><td>2025-08-05</td><td>emscripten: use handle in GetFuncName</td></tr>
+	<tr><td><code>c91993e5</code></td><td>Roman Turchin</td><td>2025-08-10</td><td>emscripten: use forked mainui lib</td></tr>
+	<tr><td><code>52683523</code></td><td>Roman Turchin</td><td>2025-08-18</td><td>emscripten: add optional callback when game is ready</td></tr>
+	<tr><td><code>cf1b9a4a</code></td><td>Roman Turchin</td><td>2025-08-25</td><td>emscripten: fix EMSCRIPTEN_GetFuncName not to use global instance ref</td></tr>
+	<tr><td><code>8396fb9b</code></td><td>Roman Turchin</td><td>2025-10-11</td><td>emscripten: detect os lib ext</td></tr>
+	<tr><td><code>ffe93970</code></td><td>Roman Turchin</td><td>2025-10-12</td><td>[emscripten] revert some stuff to keep support wasm build</td></tr>
+	<tr><td><code>ed3f997b</code></td><td>yohimik</td><td>2025-10-19</td><td>fix: merge</td></tr>
+	<tr><td><code>8d973c8f</code></td><td>yohimik</td><td>2025-10-19</td><td>fix: set current directory</td></tr>
+	<tr><td><code>f69f5074</code></td><td>yohimik</td><td>2025-10-19</td><td>feat: minify</td></tr>
+	<tr><td><code>2373c7f3</code></td><td>yohimik</td><td>2025-10-19</td><td>feat: mainui update</td></tr>
+	<tr><td><code>871c47c4</code></td><td>yohimik</td><td>2025-10-20</td><td>feat: export ccal</td></tr>
+	<tr><td><code>7f550ac4</code></td><td>yohimik</td><td>2025-10-20</td><td>feat: send batch</td></tr>
+	<tr><td><code>5a1b2c52</code></td><td>Luan Freitas</td><td>2026-01-18</td><td>fix: merge</td></tr>
+	<tr><td><code>d0d2e095</code></td><td>Luan Freitas</td><td>2026-01-18</td><td>fix: submodule</td></tr>
+	<tr><td><code>6b29f070</code></td><td>semyon_f (yohimik)</td><td>2026-01-18</td><td>Merge pull request #7 from ludufre/merge2</td></tr>
+	<tr><td><code>b2ff5121</code></td><td>Luan Freitas</td><td>2026-01-19</td><td>@ludufre feat: export symbols conditionally</td></tr>
+	<tr><td><code>f85aa0c8</code></td><td>semyon_f (yohimik)</td><td>2026-01-19</td><td>Merge pull request #5 from ludufre/go-symbols</td></tr>
+</table>
+</div>
+
+<h3>The 4 game library commits</h3>
+<div class="wide">
+<table>
+	<tr><th>Commit</th><th>Author</th><th>Date</th><th>Subject</th></tr>
+	<tr><td><code>62478c33</code></td><td>Roman Turchin</td><td>2025-07-22</td><td>emscripten: force llvm keep exports</td></tr>
+	<tr><td><code>15dca038</code></td><td>Roman Turchin</td><td>2025-08-02</td><td>scripts: waifulib: keep emsdk from using c++ suffix for CXX toolchain path</td></tr>
+	<tr><td><code>52d795b6</code></td><td>Roman Turchin</td><td>2025-08-14</td><td>emscripten: bots</td></tr>
+	<tr><td><code>8f97b6c9</code></td><td>yohimik</td><td>2025-10-19</td><td>feat: minify</td></tr>
+</table>
+</div>
+
+<h3>This port</h3>
+<ul>
+	<li>The web page: the old page's five-entry menu, intro films, loading bar and fullscreen button.</li>
+	<li>Data loading with a length-checked cache, and a <code>sw.js</code> that retires the old page's service worker.</li>
+	<li>Hazard Course starts: its zip has no <code>gfx.wad</code>, which this engine needs.</li>
+	<li>No cheats or developer mode: the old page started every game with <code>-dev 1 +sv_cheats 1</code>.</li>
+	<li>No engine file is changed. This port's commits touch only <code>wasm/</code>, <code>docs/</code> and the <code>wasm/hlsdk-portable</code> submodule entry.</li>
+</ul>
+<p><strong>Not done:</strong> saved games, multiplayer, Counter-Strike, and moving the 25 commits onto newer upstream (this branch's engine is 1040 commits behind <code>master</code>).</p>
+
+<h2>Engine submodules at <code>f85aa0c8</code></h2>
+<div class="wide">
+<table>
+	<tr><th>Folder in <code>3rdparty/</code></th><th>Commit</th><th>From</th></tr>
+	<tr><td>MultiEmulator</td><td><code>11ff077c</code></td><td>FWGS/MultiEmulator</td></tr>
+	<tr><td>bzip2/bzip2</td><td><code>66c46b8c</code></td><td>gitlab.com/bzip2/bzip2</td></tr>
+	<tr><td>extras/xash-extras</td><td><code>0c83a63d</code></td><td>FWGS/xash-extras</td></tr>
+	<tr><td>gl-wes-v2</td><td><code>5e5a7192</code></td><td>FWGS/gl-wes-v2</td></tr>
+	<tr><td>gl4es/gl4es</td><td><code>a744af14</code></td><td>ptitSeb/gl4es</td></tr>
+	<tr><td>libbacktrace/libbacktrace</td><td><code>79392187</code></td><td>ianlancetaylor/libbacktrace</td></tr>
+	<tr><td>libogg/libogg</td><td><code>7cf42ea1</code></td><td>xiph/ogg</td></tr>
+	<tr><td>library_suffix</td><td><code>73569f7c</code></td><td><a href="https://github.com/ololoken/library-suffix">ololoken/library-suffix</a> (not FWGS's)</td></tr>
+	<tr><td>maintui</td><td><code>e5f143ee</code></td><td>FWGS/xash3d-maintui</td></tr>
+	<tr><td>mainui</td><td><code>0659b939</code></td><td>FWGS/mainui_cpp</td></tr>
+	<tr><td>nanogl</td><td><code>c75f1326</code></td><td>FWGS/nanogl</td></tr>
+	<tr><td>opus/opus</td><td><code>82ac57d9</code></td><td>xiph/opus</td></tr>
+	<tr><td>opusfile/opusfile</td><td><code>3ecc22aa</code></td><td>xiph/opusfile</td></tr>
+	<tr><td>vgui_support</td><td><code>36219aed</code></td><td>FWGS/vgui_support</td></tr>
+	<tr><td>vorbis/vorbis-src</td><td><code>bb4047de</code></td><td>xiph/vorbis</td></tr>
+</table>
+</div>
+<p class="muted">They are not checked out on this branch: the published binaries were not built from this checkout. The local copies used by the 1.2.2 build were at exactly these commits.</p>
+
+<h2>The published files</h2>
+<p>Every file in <code>docs/</code>, with where it was built or taken from, the tools and its SHA-256, is listed in <a href="published-files.md">published-files.md</a>, which the packing script writes.</p>
+<ul>
+	<li>The engine and game libraries come from the verified 1.2.2 rebuild (<code>browser-1.2.2/</code>), not from a build of this checkout. Its notes record that 26 of the engine's 27 files matched the published npm package byte for byte, and that the two Half-Life libraries matched the 1.2.1 build (recorded then, not re-run).</li>
+	<li><code>images/</code> (menu background, favicon, logo) is copied from the old Emupedia page.</li>
+</ul>
+
+<h2>Game data</h2>
+<p>None is in this repository. The page loads it from <code>/emupedia-data-halflife1/</code>, the same zips and intro films as the old page; where those files first came from was not checked.</p>
+<ul>
+	<li><code>hc-gfx.wad</code> (86,608 bytes) is <code>valve/gfx.wad</code> taken unchanged from <code>uplink.zip</code>. SHA-256 <code>6fd53d6ef8d704299734018e3069ec12551e7fb2065804a1d4e5c936ac4033bd</code>.</li>
+</ul>
+
+<h2>Checked on this branch</h2>
+<p>Hazard Course, Uplink, Day One and Retail were started from <code>docs/</code> in a browser and rendered their first map, and a stale zip cached by the old service worker was not used.
+Not checked: playing with keyboard and mouse, sound, saved games, level changes, multiplayer, speed, and browsers other than the Chromium-based one used.</p>
+
+</body>
+</html>
