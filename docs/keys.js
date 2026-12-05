@@ -1,0 +1,27 @@
+// The Hazard Course and Uplink data bring a config.cfg that clears every key and leaves quick save and quick load unbound, and their
+// valve.rc never runs default.cfg, which binds them. They are bound again at the end of config.cfg.
+
+// worded exactly as the in-game menu looks them up, so that its Save/load screen can name the keys
+const KEYS = { F6: 'save quick', F7: 'load quick' };
+
+// the line of a config file that binds a key; a comment does not start with "bind"
+const binding = (key) => new RegExp(`^[ \\t]*bind[ \\t]+"?${key}"?[ \\t]`, 'im');
+
+/** files maps path -> bytes and is changed in place. Only keys the config leaves unbound are added. */
+export function addQuickSaveKeys(files) {
+	const config = files.get('valve/config.cfg');
+	if (!config) return;
+
+	const current = new TextDecoder().decode(config);
+	const lines = Object.entries(KEYS)
+		.filter(([key]) => !binding(key).test(current))
+		.map(([key, command]) => `bind "${key}" "${command}"`);
+	if (!lines.length) return;
+
+	// appended as bytes, so that what was there stays exactly as it was
+	const added = new TextEncoder().encode(`\n${lines.join('\n')}\n`);
+	const patched = new Uint8Array(config.length + added.length);
+	patched.set(config);
+	patched.set(added, config.length);
+	files.set('valve/config.cfg', patched);
+}
