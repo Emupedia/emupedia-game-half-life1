@@ -42,7 +42,7 @@ review. The engine, its browser commits and the game libraries are other people'
 
 <h2 id="family">The family</h2>
 <div class="wide">
-<svg viewBox="0 0 940 762" width="940" role="img" aria-label="Family tree of the Half-Life browser port">
+<svg viewBox="0 0 940 772" width="940" role="img" aria-label="Family tree of the Half-Life browser port">
 	<defs>
 		<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker>
 		<marker id="arrow-remake" viewBox="0 0 8 8" refX="6" refY="4" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="head remake-head" d="M0,0 L8,4 L0,8 z"/></marker>
@@ -61,7 +61,8 @@ review. The engine, its browser commits and the game libraries are other people'
 	<rect x="340" y="490" width="270" height="64" rx="6"/><text x="352" y="511">webxash3d-fwgs (yohimik)</text><text class="small" x="352" y="528">browser project from May 2025, first on</text><text class="small" x="352" y="544">its own engine changes, then on Roman's</text>
 	<rect x="660" y="490" width="270" height="48" rx="6"/><text x="672" y="511">btarg/Xash3D-Emscripten</text><text class="small" x="672" y="528">the website's files on GitHub, 2018-19</text>
 	<rect x="340" y="590" width="270" height="64" rx="6"/><text x="352" y="611">f85aa0c8, release 1.2.2 (January 2026)</text><text class="small" x="352" y="628">25 commits: Roman 14, yohimik 8, Luan 3</text><text class="small" x="352" y="644">rebased by Luan Freitas onto 7c588540</text>
-	<rect x="660" y="590" width="270" height="64" rx="6"/><text x="672" y="611">Luan's later branches, January 2026</text><text class="small" x="672" y="628">eagain, fastdl: game files fetched</text><text class="small" x="672" y="644">as needed; not in this port</text>
+	<rect x="660" y="590" width="270" height="64" rx="6"/><text x="672" y="611">Other copies of mittorn's files</text><text class="small" x="672" y="628">Pixelsuft/hl, 2021; webXash, 2023,</text><text class="small" x="672" y="644">which moves to yohimik's port, 2025</text>
+	<rect x="660" y="700" width="270" height="64" rx="6"/><text x="672" y="721">Built on the same f85aa0c8</text><text class="small" x="672" y="738">Luan's eagain and fastdl branches;</text><text class="small" x="672" y="754">theodorecharles/wasm-games, 2026</text>
 	<rect class="ours" x="130" y="700" width="360" height="52" rx="6"/><text x="142" y="721">This repository, branch wasm-port</text><text class="small" x="142" y="738">the engine at f85aa0c8, plus wasm/ and docs/</text>
 
 	<path d="M475,58 V88" marker-end="url(#arrow)"/>
@@ -85,33 +86,43 @@ review. The engine, its browser commits and the game libraries are other people'
 	<path d="M475,554 V588" marker-end="url(#arrow)"/>
 	<path d="M145,454 V698" marker-end="url(#arrow)"/>
 	<path d="M475,654 V698" marker-end="url(#arrow)"/>
-	<path d="M610,622 H658" marker-end="url(#arrow)"/>
+	<path d="M610,640 H635 V732 H658" marker-end="url(#arrow)"/>
+	<path d="M795,538 V588" marker-end="url(#arrow)"/>
+	<path class="borrowed" d="M610,522 H648 V622 H658" marker-end="url(#arrow)"/>
 </svg>
 </div>
 <p class="muted">Solid line: carries on from the one above, code or files and all. Thick blue line: a reimplementation, written anew to do what the one above does. Dashed line: only some files or pieces taken.</p>
 
 <h3 id="browser-history">How it came to run in a browser</h3>
-<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine, by Roman Turchin, yohimik and Luan Freitas. Some Emscripten code was carried over from the older engine to the newer one in 2018, and the new renderer stands on <code>gl2_shim</code>, which mittorn co-wrote later.</p>
+<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine, by Roman Turchin, yohimik and Luan Freitas. Some Emscripten code was carried over from the older engine to the newer one in 2018, and the new renderer stands on <code>gl2_shim</code>, which mittorn co-wrote later. One front end, webXash, moved from the first line to the second in 2025.</p>
 <div class="wide">
 <table>
 	<tr><th>When</th><th>What happened</th><th>Source</th></tr>
 	<tr><td>February 2016</td><td>mittorn uploads the first version of hlsdk-portable, the game libraries used here.</td><td><a href="https://github.com/FWGS/hlsdk-portable">hlsdk-portable</a> history, first commits</td></tr>
+	<tr><td>11 March 2017</td><td>mittorn adapts noVNC's websockify into a WebSocket-to-UDP proxy, for multiplayer from the browser.</td><td><a href="https://github.com/mittorn/websockify-c/tree/udp">mittorn/websockify-c</a>, <a href="https://github.com/FWGS/wsproxy">FWGS/wsproxy</a>; named in the older engine's Emscripten notes</td></tr>
 	<tr><td>19 March 2017</td><td>mittorn's first commits that make the older engine, FWGS/xash3d, build with Emscripten for the browser.</td><td><a href="https://github.com/FWGS/xash3d/commit/9adfb677"><code>9adfb677</code></a> and the commits around it</td></tr>
 	<tr><td>July 2017 to May 2021</td><td>mittorn's website serves the asm.js build. Nothing older than 16 July 2017 is archived, and no announcement was found.</td><td><a href="https://web.archive.org/web/2017*/mittorn.the-swank.pp.ua/xash-em/xash.html">Wayback Machine</a></td></tr>
 	<tr><td>May 2018 to October 2019</td><td>btarg puts the website's files on GitHub.</td><td><a href="https://github.com/btarg/Xash3D-Emscripten">btarg/Xash3D-Emscripten</a></td></tr>
 	<tr><td>May 2018</td><td>Emscripten code appears in xash3d-fwgs, the newer engine. FWGS later wrote that some of the old code was carried over and was probably long broken.</td><td><code>415e5171</code>; a1batross in <a href="https://github.com/FWGS/xash3d-fwgs/issues/1226">issue 1226</a></td></tr>
+	<tr><td>June 2021</td><td>Pixelsuft/hl puts up the same compiled files as mittorn's and btarg's, with Opposing Force added.</td><td><a href="https://github.com/Pixelsuft/hl">Pixelsuft/hl</a></td></tr>
+	<tr><td>February 2023</td><td>webXash, a new browser front end, starts out on those same compiled files.</td><td><a href="https://github.com/x8BitRain/webXash">x8BitRain/webXash</a>, branch <code>gh-pages</code></td></tr>
 	<tr><td>October 2023</td><td>mittorn and fgsfds add <code>gl2_shim</code>, the OpenGL layer the browser renderer is later built on.</td><td><code>a9ea3976</code>; header of <code>ref/gl/gl2_shim/gl2_shim.c</code></td></tr>
 	<tr><td>April 2025</td><td>FWGS files okhmanyuk-ev's separate Emscripten port as a pull request, to preserve it. It is not merged and is not part of this port's history.</td><td><a href="https://github.com/FWGS/xash3d-fwgs/pull/2131">pull request 2131</a></td></tr>
 	<tr><td>12 May 2025</td><td>yohimik starts a WebAssembly port with commits of their own; the webxash3d-fwgs project follows on 22 May and is announced to FWGS on 1 June.</td><td><code>5b141996</code>; <a href="https://github.com/FWGS/xash3d-fwgs/issues/1226">issue 1226</a>; <a href="https://github.com/FWGS/xash3d-fwgs/pull/2198">pull request 2198</a> (not merged)</td></tr>
 	<tr><td>14 to 19 June 2025</td><td>a1batross refreshes xash3d-fwgs's own Emscripten build.</td><td><code>e22dadc3</code> to <code>45dd15b0</code></td></tr>
+	<tr><td>15 and 16 June 2025</td><td>swtkiptr's fork of the browser project builds mittorn's 2017 proxy in for Counter-Strike multiplayer, then switches to a Node.js one.</td><td><a href="https://github.com/swtkiptr/webxash3d-fwgs">swtkiptr/webxash3d-fwgs</a>, branch <code>websocket-proxy-support</code></td></tr>
+	<tr><td>19 June 2025</td><td>webXash is rebuilt on yohimik's WebAssembly port: one project crosses from the first line to the second.</td><td><code>385332e</code> in webXash</td></tr>
 	<tr><td>22 to 27 July 2025</td><td>Roman Turchin (GitHub: ololoken) updates that build and adds a WebGL renderer, with an online demo. Offered to FWGS, not merged.</td><td><a href="https://github.com/FWGS/xash3d-fwgs/pull/2242">pull request 2242</a>, <a href="https://github.com/FWGS/xash3d-fwgs/pull/2233">2233</a></td></tr>
 	<tr><td>By 19 September 2025</td><td>yohimik's project builds on Roman's commits, no longer on its first engine commits. Its README credits ololoken for graphics and WebGL2.</td><td>the project's engine pin of that day; README of the 1.2.2 tag</td></tr>
 	<tr><td>October 2025</td><td>yohimik adds commits on top.</td><td>the 25 commits, listed below</td></tr>
 	<tr><td>December 2025</td><td>Luan Freitas (GitHub: ludufre) joins the browser project, adding AMX Mod X with Metamod and Docker server images.</td><td>the project's history from 15 December; its README</td></tr>
+	<tr><td>16 to 18 January 2026</td><td>Chris Bednarczyk adds socket and DNS hooks to the browser project.</td><td>the project's history</td></tr>
 	<tr><td>18 and 19 January 2026</td><td>Luan rebases the browser commits onto FWGS <code>7c588540</code>, adds three, has them merged into yohimik's engine, and points the browser project at the result, <code>f85aa0c8</code>.</td><td>commit dates; pull requests 5 and 7 named in the merge commits; <code>67bf08f</code> in the project</td></tr>
 	<tr><td>20 January 2026</td><td>yohimik tags release 1.2.2.</td><td>tag <code>xash3d-fwgs@1.2.2</code></td></tr>
 	<tr><td>21 to 24 January 2026</td><td>Past the release, Luan works on fetching game files as needed, fast download and bots.</td><td><a href="#luan">Luan's forks</a></td></tr>
+	<tr><td>June 2026</td><td>cs16-web runs Counter-Strike 1.6 for LAN parties on yohimik's port.</td><td><a href="https://github.com/Elkhan-Isayev/cs16-web">Elkhan-Isayev/cs16-web</a></td></tr>
 	<tr><td>2 August 2026</td><td>Luan's server admin panel is merged into the browser project.</td><td><code>51f9153</code> in the project</td></tr>
+	<tr><td>August and September 2026</td><td>theodorecharles's games collection builds Half-Life, Blue Shift, Opposing Force and Counter-Strike from the same three commits as this port.</td><td><a href="https://github.com/theodorecharles/wasm-games">theodorecharles/wasm-games</a>, <code>goldsource-wasm/games/*/sources.json</code></td></tr>
 	<tr><td>December 2026</td><td>This port: a new page around the 1.2.2 build.</td><td>branch <code>wasm-port</code></td></tr>
 </table>
 </div>
@@ -130,6 +141,22 @@ review. The engine, its browser commits and the game libraries are other people'
 	<tr><td><a href="https://github.com/ludufre/mainui_cpp/tree/em-cs">mainui_cpp, <code>em-cs</code></a></td><td>The menu library: a fix for a black main menu after fullscreen, December 2025.</td></tr>
 	<tr><td><a href="https://github.com/ludufre/goxash3d-fwgs">goxash3d-fwgs</a></td><td>The Go wrapper for servers: engine updates and AMX Mod X hook fixes, January 2026.</td></tr>
 	<tr><td><a href="https://github.com/ludufre/amxmodx">amxmodx</a> and <a href="https://github.com/ludufre/metamod-p">metamod-p</a></td><td>Metamod and AMX Mod X, the server plugin software, built with Docker. metamod-p is forked from mittorn's adaptation of Metamod to Xash3D.</td></tr>
+</table>
+</div>
+
+<h3 id="others">Other forks, copies and users</h3>
+<div class="wide">
+<table>
+	<tr><th>Project</th><th>What it is</th><th>When</th></tr>
+	<tr><td><a href="https://github.com/Pixelsuft/hl">Pixelsuft/hl</a></td><td>mittorn's compiled files (identical to btarg's; which of the two they were copied from is not known), with Opposing Force.</td><td>June 2021</td></tr>
+	<tr><td><a href="https://github.com/x8BitRain/webXash">x8BitRain/webXash</a></td><td>A front end. The same compiled files first, yohimik's port since June 2025.</td><td>February 2023 to January 2026</td></tr>
+	<tr><td>3kh0's game site assets</td><td>A copy of webXash's asm.js build, inside a games website.</td><td>as of May 2024</td></tr>
+	<tr><td><a href="https://github.com/mittorn/websockify-c/tree/udp">mittorn/websockify-c</a></td><td>The multiplayer proxy.</td><td>March 2017 to June 2018</td></tr>
+	<tr><td><a href="https://github.com/swtkiptr/webxash3d-fwgs">swtkiptr/webxash3d-fwgs</a></td><td>An early fork of the browser project, with the proxy experiment.</td><td>June 2025</td></tr>
+	<tr><td><a href="https://github.com/theodorecharles/webxash3d-fwgs">theodorecharles/webxash3d-fwgs</a></td><td>The most up-to-date copy of the browser project found.</td><td>to August 2026</td></tr>
+	<tr><td>daShao999/WebXash3D-Fwgs-yohimik</td><td>A copy of the browser project, now gone from GitHub; a local clone survives.</td><td>to June 2026</td></tr>
+	<tr><td><a href="https://github.com/theodorecharles/wasm-games">theodorecharles/wasm-games</a></td><td>A games collection using the same engine, library and project commits as this port.</td><td>August and September 2026</td></tr>
+	<tr><td><a href="https://github.com/Elkhan-Isayev/cs16-web">Elkhan-Isayev/cs16-web</a></td><td>A Counter-Strike server for the browser on yohimik's port.</td><td>June 2026</td></tr>
 </table>
 </div>
 
