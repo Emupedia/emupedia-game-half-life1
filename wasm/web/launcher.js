@@ -1,6 +1,7 @@
 // From a menu click to a running game: fetch the entry's files, unpack them, start the engine. No DOM here.
 
 import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
+import { addQuickSaveKeys } from './keys.js';
 
 export const hasWebGL2 = (doc) => Boolean(doc.createElement('canvas').getContext('webgl2'));
 
@@ -58,6 +59,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 						files.set(file.into, data);
 					}
 				}
+				addQuickSaveKeys(files);
 				show.status('Starting…');
 				await start({ game, files });
 				// the game is running now: stay busy, the page belongs to it

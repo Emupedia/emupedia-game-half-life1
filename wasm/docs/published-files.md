@@ -16,7 +16,8 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `images/favicon.ico` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | a645fe12279264468639039f1503d6dc801e977547d53cd9122e6e3bbfb913a1 |
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
 | `index.html` | wasm/web/index.html | copied | 7d3161aab876ec34ea177219065eb636ecaa7adec88964afc9dcb3d7fbf2ddc9 |
-| `launcher.js` | wasm/web/launcher.js | copied | a4cc4a924645d6e8a6155c9cff32a6cf7a7e39ef67d36746bc074616d29888ff |
+| `keys.js` | wasm/web/keys.js | copied | 6e733b4f4541d38e22102b29f22657f191c4572c983076e72c2a23abe101e73f |
+| `launcher.js` | wasm/web/launcher.js | copied | 4ba6a22febbe295adec0b8e7c107429027dcad54d4bd7f338597b8c713d2becb |
 | `saves.js` | wasm/web/saves.js | copied | cfbf8ca251a3f321b11a05452ff61c827f919dce587b41922e63bccfb3ad542a |
 | `style.css` | wasm/web/style.css | copied | 7ee864d063fec2d90975171602e18b9ea00c3a85ce7a8fe8e48816c8b808fe66 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
