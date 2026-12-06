@@ -7,8 +7,12 @@ import { startEngine } from './engine.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
 import { createSettings } from './settings.js';
+import { widenOutputBuffers } from './audio.js';
 
-const $ = (selector) => document.querySelector(selector);
+// the engine opens its sound device when the game starts; its buffers must be wide by then (see audio.js)
+for (const name of ['AudioContext', 'webkitAudioContext']) widenOutputBuffers(globalThis[name]);
+
+const $ =(selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
 const view = $('.game'), canvas = $('#canvas');
 
