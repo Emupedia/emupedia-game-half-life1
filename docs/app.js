@@ -8,9 +8,12 @@ import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
 import { createSettings } from './settings.js';
 import { widenOutputBuffers } from './audio.js';
+import { requestRawMouseMovement } from './mouse.js';
 
 // the engine opens its sound device when the game starts; its buffers must be wide by then (see audio.js)
 for (const name of ['AudioContext', 'webkitAudioContext']) widenOutputBuffers(globalThis[name]);
+// and it asks for the mouse lock then too (see mouse.js)
+requestRawMouseMovement(globalThis.Element);
 
 const $ =(selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');

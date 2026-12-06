@@ -14,17 +14,22 @@ const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hl-pack-'));
 
-// a stand-in for the verified build folder: the same file names, tiny contents, and a SHA256SUMS in its format
-function fakeBuild() {
+// a stand-in for a build folder: the same file names, tiny contents, and a SHA256SUMS in its format
+function fakeFolder(files, content) {
 	const dir = temp(), sums = [];
-	for (const { from } of ENGINE_FILES) {
+	for (const { from } of files) {
 		fs.mkdirSync(path.dirname(path.join(dir, from)), { recursive: true });
-		fs.writeFileSync(path.join(dir, from), `content of ${from}`);
-		sums.push(`${sha(`content of ${from}`)} *./${from}`);
+		fs.writeFileSync(path.join(dir, from), content(from));
+		sums.push(`${sha(content(from))} *./${from}`);
 	}
 	fs.writeFileSync(path.join(dir, 'SHA256SUMS'), sums.join('\n') + '\n');
 	return dir;
 }
+
+// the verified 1.2.2 build, and the engine rebuilt here with the sound smoothing restored (raw.js and xash.wasm)
+const fakeBuild = () => fakeFolder(ENGINE_FILES.filter((f) => !f.rebuilt), (from) => `content of ${from}`);
+const fakeRebuilt = () => fakeFolder(ENGINE_FILES.filter((f) => f.rebuilt), (from) => `rebuilt ${from}`);
+const build = () => ({ engine: fakeBuild(), rebuilt: fakeRebuilt() });
 
 const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
 	.filter((e) => e.isFile())
@@ -33,7 +38,7 @@ const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes
 
 test('the pack puts the page, the engine and the game libraries into the output', () => {
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
-	pack({ engine: fakeBuild(), out, report });
+	pack({ ...build(), out, report });
 	const files = filesUnder(out);
 	for (const expected of ['index.html', 'app.js', 'sw.js', 'images/bg.png', '.nojekyll', 'xash3d/raw.js', 'xash3d/xash.wasm', 'xash3d/libmenu.wasm', 'xash3d/valve/extras.pk3', 'hlsdk/dlls/hl_emscripten_wasm32.wasm', 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm']) {
 		assert.ok(files.includes(expected), expected);
@@ -43,7 +48,7 @@ test('the pack puts the page, the engine and the game libraries into the output'
 
 test('published-files lists every file in the output with its checksum', () => {
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
-	pack({ engine: fakeBuild(), out, report });
+	pack({ ...build(), out, report });
 	const text = fs.readFileSync(report, 'utf8');
 	for (const file of filesUnder(out)) {
 		const row = text.split('\n').find((line) => line.startsWith(`| \`${file}\` |`));
@@ -55,24 +60,46 @@ test('published-files lists every file in the output with its checksum', () => {
 // the owner's choice: the lineage documents leave the Raptor port out
 test('neither the lineage page nor the published list mentions the Raptor port', () => {
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
-	pack({ engine: fakeBuild(), out, report });
+	pack({ ...build(), out, report });
 	assert.doesNotMatch(fs.readFileSync(report, 'utf8'), /raptor/i);
 	assert.doesNotMatch(fs.readFileSync(path.join(wasm, 'docs', 'half-life-family.html'), 'utf8'), /raptor/i);
 });
 
+test('raw.js and xash.wasm come from the rebuilt engine, the other engine files from the verified build', () => {
+	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
+	pack({ ...build(), out, report });
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/xash.wasm'), 'utf8'), 'rebuilt xash.wasm');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/raw.js'), 'utf8'), 'rebuilt raw.js');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libmenu.wasm'), 'utf8'), 'content of xash3d/libmenu.wasm');
+	const rows = fs.readFileSync(report, 'utf8').split('\n');
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
+	assert.doesNotMatch(rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |')), /sound smoothing/);
+});
+
 test('a changed binary stops the pack and leaves the output alone', () => {
-	const engine = fakeBuild(), out = temp();
+	const out = temp();
 	fs.writeFileSync(path.join(out, 'keep.txt'), 'old site');
 	fs.writeFileSync(path.join(out, '.nojekyll'), '');
-	fs.writeFileSync(path.join(engine, 'xash3d/xash.wasm'), 'tampered');
-	assert.throws(() => pack({ engine, out, report: path.join(temp(), 'r.md') }), /xash3d\/xash\.wasm does not match/);
+
+	const verified = build();
+	fs.writeFileSync(path.join(verified.engine, 'xash3d/filesystem_stdio.wasm'), 'tampered');
+	assert.throws(() => pack({ ...verified, out, report: path.join(temp(), 'r.md') }), /xash3d\/filesystem_stdio\.wasm does not match/);
+
+	const rebuilt = build();
+	fs.writeFileSync(path.join(rebuilt.rebuilt, 'xash.wasm'), 'tampered');
+	assert.throws(() => pack({ ...rebuilt, out, report: path.join(temp(), 'r.md') }), /xash\.wasm does not match/);
 	assert.deepEqual(filesUnder(out), ['.nojekyll', 'keep.txt']);
 });
 
+test('a missing rebuilt engine stops the pack', () => {
+	const missing = path.join(temp(), 'nothing');
+	assert.throws(() => pack({ engine: fakeBuild(), rebuilt: missing, out: path.join(temp(), 'docs'), report: path.join(temp(), 'r.md') }), /SHA256SUMS|ENOENT/);
+});
+
 test('it refuses to empty the repository or the sources', () => {
-	const engine = fakeBuild(), report = path.join(temp(), 'r.md');
+	const builds = build(), report = path.join(temp(), 'r.md');
 	for (const out of [path.resolve(wasm, '..'), wasm, path.join(wasm, 'web'), path.resolve(wasm, '../..')]) {
-		assert.throws(() => pack({ engine, out, report }), /refusing to empty/, out);
+		assert.throws(() => pack({ ...builds, out, report }), /refusing to empty/, out);
 	}
 	assert.ok(fs.existsSync(path.join(wasm, 'web', 'index.html')));
 });
@@ -105,14 +132,14 @@ test('the local server serves the site and the data, and nothing outside them', 
 });
 
 test('it only replaces a folder it wrote before', () => {
-	const engine = fakeBuild(), report = path.join(temp(), 'r.md'), other = temp();
+	const builds = build(), report = path.join(temp(), 'r.md'), other = temp();
 	fs.writeFileSync(path.join(other, 'keep.txt'), 'not a site');
-	assert.throws(() => pack({ engine, out: other, report }), /refusing to empty/);
+	assert.throws(() => pack({ ...builds, out: other, report }), /refusing to empty/);
 	assert.deepEqual(filesUnder(other), ['keep.txt']);
 
 	const out = path.join(temp(), 'docs');
-	pack({ engine, out, report });
-	pack({ engine, out, report });
+	pack({ ...builds, out, report });
+	pack({ ...builds, out, report });
 	assert.ok(filesUnder(out).includes('index.html'));
 });
 
