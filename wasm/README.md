@@ -48,6 +48,12 @@ Key bindings and settings are kept per entry too, in localStorage under `emupedi
 
 Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
 
+The engine's sound goes through a ScriptProcessorNode (Emscripten's SDL2) whose buffers the browser asks the page's main thread to fill; a buffer that arrives late is played as
+silence, a click, and the sound then runs that much behind. The page has the node ask for buffers of 2048 frames and gives the engine them in the two pieces of 1024 it asks for
+(`web/audio.js`). Measured with a recorder on the node's output, in Chrome on a Quadro K5100M and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged
+before and 4 after; with the page busy for 20 ms, 70 before and none after. The cost is one more piece of delay, 23 ms. What is left of the roughness of the voices is in the
+sound files and the engine: they are 8-bit at 11025 Hz, and the engine upsamples them by repeating samples (upstream removed its linear and cubic upsampling in `7217c7f1`).
+
 Day One's `gameinfo.txt` names a training map that `dayone.zip` does not have, and choosing "Hazard course" in the in-game menu then never loaded. The page drops that line
 after unpacking when the map is missing (`web/training.js`). Hazard Course has its own entry on the page.
 

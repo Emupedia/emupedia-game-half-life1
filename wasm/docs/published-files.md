@@ -6,7 +6,8 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 |---|---|---|---|
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
-| `app.js` | wasm/web/app.js | copied | 22e87318b3be50e53316550c62d0b4f71b5d5d7ce02828acbdaf16725ffbeb0e |
+| `app.js` | wasm/web/app.js | copied | e35426295bf9fa65063986e0268313bf9aac62793ab3612ca649ee4f20d4417f |
+| `audio.js` | wasm/web/audio.js | copied | 4e6aaa4d0b006762a5dd7f5898351047b5039c2c9778e1bba1b3b14cffd5ceee |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine.js` | wasm/web/engine.js | copied | 7d3c99fd5f80f8e42440fc1ecd9b5086d76e933d27ebbb9af791f5bdeab91e0c |
 | `games.js` | wasm/web/games.js | copied | 6d8346e6b075517560621d07b3c7b00e3bd15c368ae862c921108b2b0a84a4fa |
