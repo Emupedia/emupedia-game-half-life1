@@ -70,6 +70,37 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
+## Engine with the sound smoothing (`build-engine.sh`)
+
+The site's `xash.wasm` and `raw.js` are not the published 1.2.2 files: they are the engine rebuilt with `patches/engine-sound-smoothing.patch`, which puts back the linear and
+cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
+
+Why upstream removed it. The PR says it was "to put upsampling filters out of scope in upcoming mixer rewrite", to get rid of "around 200 lines of code of dubious origin", and that
+"it doesn't mean the feature won't come back". The two developers the maintainer asked had never used it, and a third said he had only seen it in tutorials. `s_lerping` was
+off by default, so for everyone who had not turned it on the engine plays what it played before. Issue 2469 (February 2026, a build after the mixer rewrite) reports
+crackle with `s_lerping 1`; the reporter says GoldSource and earlier Xash3D builds with interpolation did not crackle. The code restored here is from before that rewrite. The same
+issue notes that the oldest sounds, 8-bit at 11025 Hz and many of them under `sound/ambience`, sound poor with or without interpolation: that is what the Hazard Course voice lines are.
+
+```bash
+build-engine.sh <engine-source> <work-dir>               # patched: <work-dir>/patched/dist
+build-engine.sh <engine-source> <work-dir> --unpatched   # the same without the patch, to check the toolchain
+```
+
+`<engine-source>` is `packages/xash3d-fwgs/xash3d-fwgs` of the 1.2.2 tree; it is copied, without its `.git`, and never written to. The script is the xash3d-fwgs step of
+`build-wasm.sh`: the same container, Dockerfile, build date and file times. `raw.js` has to come from the same build as `xash.wasm`, because it names the places in the module where
+the engine's inline JavaScript is.
+
+Results (2026-12-06, Docker Desktop, Windows):
+
+- **Unpatched.** All seven files of the container's output (`raw.js`, `xash.wasm`, `filesystem_stdio.wasm`, `libmenu.wasm`, `libref_webgl2.wasm`, `libref_soft.wasm`,
+  `valve/extras.pk3`) are byte-identical to `xash3d/` of the verified 1.2.2 build, so the copy of the source and this machine reproduce the published engine.
+- **Patched.** `xash.wasm` (3,923,825 bytes before, 3,924,876 after) and `raw.js` differ; the other five files are byte-identical to the unpatched build. `raw.js` has the same size
+  and differs only in the 24 numbers that name where the module's inline JavaScript is, each 16 higher.
+- **What it does to the sound.** The Hazard Course tutorial walked for 40 s in Chrome, with a recorder on what the engine hands to the browser. Relative to the content of the voice
+  lines (0.1 to 5 kHz), what lies between 5.8 and 10.5 kHz went from -18.2 dB to -27.6 dB, and what lies between 10.5 and 16 kHz from -21.1 dB to -43.8 dB. Nothing in an 11025 Hz
+  sound has any business up there: it is what repeated samples add. The peak stayed at 22907 and nothing reached full scale. Hazard Course, Uplink, Day One and Retail start with
+  the sound running and no error.
+
 ## Limits
 
 - No published 1.2.2 copy of hlsdk-portable or cs16-client exists to compare against. Their only cross-check is the 1.2.1 build (above). Their checksums are in each package's `SHA256SUMS`.

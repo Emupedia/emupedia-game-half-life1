@@ -48,11 +48,25 @@ Key bindings and settings are kept per entry too, in localStorage under `emupedi
 
 Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
 
+Copies kept before the sound smoothing came back (version 2 of the stored copy, below) hold `s_lerping "0"`: the engine wrote its default into every config.cfg while the setting did
+nothing. The first visit after the change drops that line from the copy once, so the engine's default applies; what a player sets from then on is kept like any other setting.
+
+The mouse. In Chrome on Windows the browser's pointer lock works out how far the mouse moved from the cursor, which it keeps putting back in the middle of the window, and a quick move
+arrives as single events of hundreds of pixels. A console check on this page (a listener for `mousemove`, with the mouse locked) saw events of 490, 670 and 150 to 290 pixels in
+both directions; the game turns the view 0.066 degrees for each pixel, so one of 490 is a jump of 32 degrees. `web/mouse.js` makes the page's lock requests ask for
+`unadjustedMovement`, which has the browser read the mouse itself, and asks again the ordinary way where the platform cannot do that.
+
 The engine's sound goes through a ScriptProcessorNode (Emscripten's SDL2) whose buffers the browser asks the page's main thread to fill; a buffer that arrives late is played as
 silence, a click, and the sound then runs that much behind. The page has the node ask for buffers of 2048 frames and gives the engine them in the two pieces of 1024 it asks for
 (`web/audio.js`). Measured with a recorder on the node's output, in Chrome on a Quadro K5100M and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged
-before and 4 after; with the page busy for 20 ms, 70 before and none after. The cost is one more piece of delay, 23 ms. What is left of the roughness of the voices is in the
-sound files and the engine: they are 8-bit at 11025 Hz, and the engine upsamples them by repeating samples (upstream removed its linear and cubic upsampling in `7217c7f1`).
+before and 4 after; with the page busy for 20 ms, 70 before and none after. The cost is one more piece of delay, 23 ms.
+
+The voices are rough in themselves: the Hazard Course lines are 8-bit at 11025 Hz and hold sharp spikes, about three a second. The engine mixes such sounds up to 44100 Hz by
+doubling the rate twice, and upstream's engine repeats each sample unless `s_lerping` asks for smoothing (1 linear, 2 cubic; default 0), code it removed in `7217c7f1`. Repeated samples add
+tones above half the original rate, 5.5 kHz, that no 11025 Hz sound has. The engine of this page is that code put back, with cubic as the default: `raw.js` and `xash.wasm` are
+rebuilt from this repository's engine with `recipe/patches/engine-sound-smoothing.patch` by `recipe/build-engine.sh`, and checked by `pack-web.mjs` against their own SHA256SUMS.
+Measured on the tutorial's voice lines: what lies between 5.8 and 10.5 kHz fell from -18 to -28 dB relative to the voice, and between 10.5 and 16 kHz from -21 to -44 dB. Why upstream
+removed it, and how the rebuild was checked, are in `recipe/README.md`. `s_lerping 0` in the console brings the old sound back.
 
 Day One's `gameinfo.txt` names a training map that `dayone.zip` does not have, and choosing "Hazard course" in the in-game menu then never loaded. The page drops that line
 after unpacking when the map is missing (`web/training.js`). Hazard Course has its own entry on the page.
