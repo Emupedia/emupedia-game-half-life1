@@ -6,7 +6,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 |---|---|---|---|
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
-| `app.js` | wasm/web/app.js | copied | a907ecec7d1d38dc95b513374028f14265efd9ab208468187ec6cb1a05dd0cdd |
+| `app.js` | wasm/web/app.js | copied | f0db0ff31c023a0350da038014a68d1a7f1509dcfcfa531824faccba244ea98a |
 | `audio.js` | wasm/web/audio.js | copied | 4e6aaa4d0b006762a5dd7f5898351047b5039c2c9778e1bba1b3b14cffd5ceee |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine.js` | wasm/web/engine.js | copied | 7d3c99fd5f80f8e42440fc1ecd9b5086d76e933d27ebbb9af791f5bdeab91e0c |
@@ -17,6 +17,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `images/favicon.ico` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | a645fe12279264468639039f1503d6dc801e977547d53cd9122e6e3bbfb913a1 |
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
 | `index.html` | wasm/web/index.html | copied | 7d3161aab876ec34ea177219065eb636ecaa7adec88964afc9dcb3d7fbf2ddc9 |
+| `keyboard.js` | wasm/web/keyboard.js | copied | d12da5e9dee785092b77168a57d093410369826e94dae94647a9f9540f655eca |
 | `keys.js` | wasm/web/keys.js | copied | dbe80148bc3ae9d4e5cc0d4209413291486b1080ab774ed72f3f0bfb288e4318 |
 | `launcher.js` | wasm/web/launcher.js | copied | c1eac43c47a34ef624d64c6f8ee0231ad6bb1c8bc46817f461040668543d5078 |
 | `menu-text.js` | wasm/web/menu-text.js | copied | b73443782375f2cd27afec448b25ce05c8e527fa8a0e97bb973957fa8270b633 |

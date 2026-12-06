@@ -56,6 +56,12 @@ arrives as single events of hundreds of pixels. A console check on this page (a 
 both directions; the game turns the view 0.066 degrees for each pixel, so one of 490 is a jump of 32 degrees. `web/mouse.js` makes the page's lock requests ask for
 `unadjustedMovement`, which has the browser read the mouse itself, and asks again the ordinary way where the platform cannot do that.
 
+Ctrl+W. Half-Life ducks with Ctrl and walks forward with W, and Ctrl+W is also the browser's "close tab", which a page cannot cancel. `web/keyboard.js` does two things. In fullscreen,
+which the page's Fullscreen button starts, it asks Chrome's Keyboard Lock for W, T and N: Chrome and Edge only, only while the page is fullscreen, and only for keys the system lets go
+of (neither the specification nor Chrome's guide says outright that the close-tab shortcut is among them, and this has not been tested with a real Ctrl+W). And while a game runs
+the page has the browser ask "Leave site?" before the tab is closed or reloaded, which also covers a normal window and other browsers; the question is switched off before the page
+reloads itself after Quit.
+
 The engine's sound goes through a ScriptProcessorNode (Emscripten's SDL2) whose buffers the browser asks the page's main thread to fill; a buffer that arrives late is played as
 silence, a click, and the sound then runs that much behind. The page has the node ask for buffers of 2048 frames and gives the engine them in the two pieces of 1024 it asks for
 (`web/audio.js`). Measured with a recorder on the node's output, in Chrome on a Quadro K5100M and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged

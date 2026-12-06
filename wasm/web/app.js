@@ -9,13 +9,17 @@ import { createSaves } from './saves.js';
 import { createSettings } from './settings.js';
 import { widenOutputBuffers } from './audio.js';
 import { requestRawMouseMovement } from './mouse.js';
+import { createLeaveGuard, lockKeysInFullscreen } from './keyboard.js';
 
 // the engine opens its sound device when the game starts; its buffers must be wide by then (see audio.js)
 for (const name of ['AudioContext', 'webkitAudioContext']) widenOutputBuffers(globalThis[name]);
 // and it asks for the mouse lock then too (see mouse.js)
 requestRawMouseMovement(globalThis.Element);
+// Ctrl+W, duck and forward, is also the browser's "close tab": the page can have the key in fullscreen, and asks before it closes otherwise (see keyboard.js)
+lockKeysInFullscreen();
+const leaving = createLeaveGuard();
 
-const $ =(selector) => document.querySelector(selector);
+const $ = (selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
 const view = $('.game'), canvas = $('#canvas');
 
@@ -107,8 +111,22 @@ const launcher = createLauncher({
 		stopFilms();
 		container.hidden = true;
 		view.hidden = false;
-		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew
-		return startEngine({ game, files, canvas, saves: createSaves(game.id), settings: createSettings(game.id), onStop: () => location.reload() });
+		leaving.on();
+		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
+		return startEngine({
+			game,
+			files,
+			canvas,
+			saves: createSaves(game.id),
+			settings: createSettings(game.id),
+			onStop: () => {
+				leaving.off();
+				location.reload();
+			}
+		}).catch((error) => {
+			leaving.off();
+			throw error;
+		});
 	},
 	show: {
 		busy: (busy) => {
