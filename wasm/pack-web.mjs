@@ -2,10 +2,11 @@
 // Writes the published site into docs/ at the root of the repository, the folder GitHub Pages serves, and records where every file came
 // from in wasm/docs/published-files.md. The folder is replaced as a whole.
 //
-//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--out=docs]
+//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--out=docs]
 //
-// The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), and every one of them is
-// checked against that build's SHA256SUMS before anything is touched.
+// The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js and xash.wasm,
+// which are the engine rebuilt with the sound smoothing restored (wasm/recipe/build-engine.sh). Every one of them is checked against the
+// SHA256SUMS of its build before anything is touched.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -17,11 +18,16 @@ const root = path.resolve(wasm, '..');
 const web = path.join(wasm, 'web');
 
 const engineBuild = { source: 'this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits)', tools: 'emsdk 4.0.23' };
-const gameBuild = { source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };
+const rebuiltEngine = {
+	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch)',
+	tools: 'emsdk 4.0.23, wasm/recipe/build-engine.sh'
+};
+const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };
 
 export const ENGINE_FILES = [
-	{ from: 'xash3d/raw.js', to: 'xash3d/raw.js', ...engineBuild },
-	{ from: 'xash3d/xash.wasm', to: 'xash3d/xash.wasm', ...engineBuild },
+	// raw.js belongs to xash.wasm: it names the places in it where the engine's inline JavaScript is
+	{ from: 'raw.js', to: 'xash3d/raw.js', rebuilt: true, ...rebuiltEngine },
+	{ from: 'xash.wasm', to: 'xash3d/xash.wasm', rebuilt: true, ...rebuiltEngine },
 	{ from: 'xash3d/filesystem_stdio.wasm', to: 'xash3d/filesystem_stdio.wasm', ...engineBuild },
 	{ from: 'xash3d/libref_webgl2.wasm', to: 'xash3d/libref_webgl2.wasm', ...engineBuild },
 	{ from: 'xash3d/libmenu.wasm', to: 'xash3d/libmenu.wasm', ...engineBuild, source: `${engineBuild.source}, menu from 3rdparty/mainui 0659b939` },
@@ -36,12 +42,12 @@ const contains = (folder, other) => {
 	return r === '' || (!r.startsWith('..') && !path.isAbsolute(r));
 };
 
-function checkedBuild(engine) {
-	const sums = new Map(fs.readFileSync(path.join(engine, 'SHA256SUMS'), 'utf8').split('\n').filter(Boolean)
+function checkedBuild(folder, files) {
+	const sums = new Map(fs.readFileSync(path.join(folder, 'SHA256SUMS'), 'utf8').split('\n').filter(Boolean)
 		.map((line) => [line.slice(66).trim().replace(/^\*?(\.\/)?/, ''), line.slice(0, 64)]));
-	for (const { from } of ENGINE_FILES) {
-		const file = path.join(engine, from);
-		if (!fs.existsSync(file) || sha256(file) !== sums.get(from)) throw new Error(`${from} does not match SHA256SUMS in ${engine}`);
+	for (const { from } of files) {
+		const file = path.join(folder, from);
+		if (!fs.existsSync(file) || sha256(file) !== sums.get(from)) throw new Error(`${from} does not match SHA256SUMS in ${folder}`);
 	}
 }
 
@@ -58,20 +64,21 @@ function origin(file) {
 	return [`wasm/web/${file}`, 'copied'];
 }
 
-export function pack({ engine, out, report }) {
+export function pack({ engine, rebuilt, out, report }) {
 	out = path.resolve(out);
 	if (contains(out, root) || contains(wasm, out) || path.dirname(out) === out) throw new Error(`refusing to empty ${out}: it is, or holds, the sources`);
 	// .nojekyll is the mark of a folder this script wrote: anything else that has files in it is someone's work
 	if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, '.nojekyll'))) {
 		throw new Error(`refusing to empty ${out}: it holds files and has no .nojekyll, so this script did not write it`);
 	}
-	checkedBuild(engine);
+	checkedBuild(engine, ENGINE_FILES.filter((f) => !f.rebuilt));
+	checkedBuild(rebuilt, ENGINE_FILES.filter((f) => f.rebuilt));
 
 	fs.rmSync(out, { recursive: true, force: true });
 	fs.cpSync(web, out, { recursive: true });
-	for (const { from, to } of ENGINE_FILES) {
+	for (const { from, to, rebuilt: isRebuilt } of ENGINE_FILES) {
 		fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
-		fs.copyFileSync(path.join(engine, from), path.join(out, to));
+		fs.copyFileSync(path.join(isRebuilt ? rebuilt : engine, from), path.join(out, to));
 	}
 	// without .nojekyll GitHub Pages runs Jekyll over the folder; and git must not change a byte of what was checked
 	fs.writeFileSync(path.join(out, '.nojekyll'), '');
@@ -97,9 +104,10 @@ export function pack({ engine, out, report }) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 	const engine = path.resolve(option('engine', path.join(root, '..', 'xash3d-fwgs-yohimik.git', 'browser-1.2.2')));
+	const rebuilt = path.resolve(option('rebuilt', path.join(root, '..', 'hl1-engine-build', 'patched', 'dist')));
 	const out = path.resolve(option('out', path.join(root, 'docs')));
 	try {
-		const count = pack({ engine, out, report: path.join(wasm, 'docs', 'published-files.md') });
+		const count = pack({ engine, rebuilt, out, report: path.join(wasm, 'docs', 'published-files.md') });
 		console.log(`wrote ${count} files to ${out}`);
 	} catch (error) {
 		console.error(error.message);
