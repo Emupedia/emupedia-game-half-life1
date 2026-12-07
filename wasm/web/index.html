@@ -8,19 +8,21 @@
 	<title>Half-Life</title>
 	<link rel="icon" href="images/favicon.ico">
 	<link rel="apple-touch-icon" href="images/half-life-logo-180.png">
+	<!-- the shell's style sheet first: the page's own comes after it and wins where both say something -->
+	<link rel="stylesheet" href="shell/style.css">
 	<link rel="stylesheet" href="style.css">
 	<script src="xash3d/raw.js"></script>
 </head>
 <body>
-	<main class="container">
+	<div class="container">
 		<div class="logo"></div>
 		<ul class="menu"></ul>
 		<progress hidden></progress>
 		<p class="status" role="status"></p>
 		<p class="error" role="alert" hidden></p>
-	</main>
-	<div class="game" hidden><canvas id="canvas"></canvas></div>
-	<button class="fullscreen-button" type="button">Fullscreen</button>
+	</div>
+	<!-- where the shell puts its stage (the game's canvas, the game bar, the settings panel) once a game starts; the canvas is moved into it -->
+	<div id="shell-mount" hidden><canvas id="canvas"></canvas></div>
 	<noscript>Half-Life needs JavaScript.</noscript>
 	<script type="module" src="app.js"></script>
 </body>

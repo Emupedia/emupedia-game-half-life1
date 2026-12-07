@@ -17,7 +17,7 @@ const restoreFirst = (saves) => (Module) => {
 	saves.restore(Module.FS).finally(() => Module.removeRunDependency('saves'));
 };
 
-/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up.
+/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), FS }: a console command typed into the running engine, and its file system.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
@@ -32,10 +32,11 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 			else onStop();
 		};
 		// The page may be about to close. Escape leaves a settings screen without writing anything, so the engine is asked to write now.
+		const command = (text) => engine.ccall('Cmd_ExecuteString', null, ['string'], [text]);
 		const writeSettings = () => {
 			if (stopped) return;
 			try {
-				engine.ccall('Cmd_ExecuteString', null, ['string'], ['host_writeconfig']);
+				command('host_writeconfig');
 			} catch (error) {
 				console.warn(`The engine did not write its settings: ${error}`);
 			}
@@ -78,7 +79,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					this.FS.mkdir('/rwdir');
 					up = true;
 					watch();
-					resolve();
+					resolve({ command, FS: this.FS });
 				} catch (error) {
 					reject(error);
 				}
