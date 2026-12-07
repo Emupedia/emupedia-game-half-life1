@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the engine of the webxash3d-fwgs 1.2.2 build (xash.wasm, raw.js and the libraries beside them) with the sound smoothing
-# restored: patches/engine-sound-smoothing.patch is applied to a copy of the engine source before it is compiled. It is the
+# restored and a function to read a key's binding: every patch of patches/ (engine-sound-smoothing.patch, engine-key-binding-export.patch)
+# is applied to a copy of the engine source before it is compiled. It is the
 # xash3d-fwgs step of build-wasm.sh and nothing else: the same pinned container, Dockerfile and build date, from the same source
 # without a .git, so that, unpatched, it gives the files of the published 1.2.2 package again (see README.md).
 #
@@ -43,8 +44,11 @@ cp -r "$SRC" "$CTX/xash3d-fwgs"
 find "$CTX" -name .git -prune -exec rm -rf {} +
 
 if [ "$NAME" = patched ]; then
-  printf '\n== apply patches/engine-sound-smoothing.patch\n'
-  (cd "$CTX/xash3d-fwgs" && git apply -p1 "$(winpath "$HERE/patches/engine-sound-smoothing.patch")")
+  # every patch of the folder, in the order of their names (they touch different files)
+  for patch in "$HERE"/patches/*.patch; do
+    printf '\n== apply patches/%s\n' "$(basename "$patch")"
+    (cd "$CTX/xash3d-fwgs" && git apply -p1 "$(winpath "$patch")")
+  done
 fi
 
 find "$CTX" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +

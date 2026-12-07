@@ -244,9 +244,9 @@ async function runningWithSettings() {
 		keep: (FS) => log.push(['keep', FS === module.FS]),
 		changed: (FS) => log.push(['changed', FS === module.FS])
 	};
-	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, target, settings, onStop: () => log.push(['stopped']) });
+	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, target, settings, onStop: () => log.push(['stopped']) });
 	const raise = (type, props) => target.dispatchEvent(Object.assign(new Event(type), props));
-	return { engine, log, raise };
+	return { engine, log, raise, running };
 }
 const WRITE = ['ccall', 'Cmd_ExecuteString', 'host_writeconfig'];
 
@@ -326,4 +326,24 @@ test('startEngine answers with a way to type a command into the engine', async (
 	running.command('volume 0.5');
 	running.command('MP3Volume 1');
 	assert.deepEqual(sent, [['Cmd_ExecuteString', null, ['string'], ['volume 0.5']], ['Cmd_ExecuteString', null, ['string'], ['MP3Volume 1']]]);
+});
+
+test('startEngine answers with the binding of a key, asked by its engine name', async () => {
+	const asked = [];
+	const factory = (options) => {
+		const module = { FS: { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {} }, ccall: (...args) => { asked.push(args); return args[3][0] === 'w' ? '+forward' : ''; } };
+		queueMicrotask(() => options.onRuntimeInitialized.call(module));
+		return Promise.resolve();
+	};
+	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, onStop: () => {}, target: new EventTarget() });
+	assert.equal(running.binding('w'), '+forward');
+	assert.equal(running.binding('x'), '');
+	assert.deepEqual(asked, [['Wasm_KeyBinding', 'string', ['string'], ['w']], ['Wasm_KeyBinding', 'string', ['string'], ['x']]]);
+});
+
+test('saveSettings has the engine write its config and keeps the copy at once, not only when the page is left', async () => {
+	const { log, running } = await runningWithSettings();
+	log.length = 0;
+	running.saveSettings();
+	assert.deepEqual(log, [WRITE, ['keep', true]]);
 });
