@@ -5,10 +5,15 @@
 // card, so it is not part of `node --test`; run it again only when the effects or the engine's drawing change.
 //
 //   node wasm/bench-effects.mjs --data=<the emupedia-data-halflife1 folder> [--seconds=15] [--width=1920] [--height=1080] [--headless] [--out=<json file>]
-//       [--gpu-time] [--effects=crt,lcd] [--chunk=5] [--rounds=1] [--no-sizes]
+//       [--gpu-time] [--effects=crt,lcd] [--chunk=5] [--rounds=1] [--no-sizes] [--brightness=150]
 //
 // --gpu-time adds the time the card spends on the display's own work each frame (a timer query around the copy and the effect); --effects, --chunk and --rounds choose which
 // effects, how many are measured between two runs with no effect, and how many times the list is repeated; --no-sizes leaves out the Half and Third runs.
+//
+// --brightness=<percent> measures something else: what the Brightness setting costs (a CSS filter on what shows: the game's canvas, or the display while an effect shows). Every condition
+// of --effects (default: crt; and always no effect) is run at 100% and at that percent, the order swapped from round to round, --rounds times (default 4 here), at Full size. It prints,
+// for each, the average rate and the 50th, 95th and 99th percentile of the frame time and the share of slow frames, as the mean of the rounds with the lowest and highest round beside
+// it, and for each effect the difference between the two brightnesses next to how far the rounds at 100% differ among themselves: a difference inside that spread is noise.
 //
 // It serves docs/ and the data, starts a Chrome of its own with a window placed off the screen (a visible one, so that the card draws it as it would for a player; --headless
 // uses the new headless mode, which may draw in software), starts Hazard Course, leaves it at its first view with no input, and records the frame times of
@@ -40,7 +45,8 @@ const gpuTime = process.argv.includes('--gpu-time');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const EFFECTS = option('effects')?.split(',') ?? ['crt', 'flatcrt', 'lcd', 'monolcd', 'zfast', 'dotmask', 'phosphor', 'tv', 'tvzero', 'bevel', 'retro', 'bead', 'rgbprinter', 'neon', 'emboss', 'kuwahara', 'grayscale', 'gbgreen', 'sgbgreen'];
-const chunk = Number(option('chunk', 5)), rounds = Number(option('rounds', 1));
+const brightness = option('brightness') ? Number(option('brightness')) : null;
+const chunk = Number(option('chunk', 5)), rounds = Number(option('rounds', brightness ? 4 : 1));
 // [effect, picture size divisor]: a run with no effect between groups of `chunk` effects, so that every effect has one before it and one after it; --rounds repeats the whole list
 const group = (effects, divisor) => [['off', divisor], ...effects.map((e) => [e, divisor]), ['off', divisor]];
 const CONDITIONS = [['off', 1]];
@@ -51,6 +57,15 @@ for (let round = 0; round < rounds; round++) {
 	});
 }
 if (!process.argv.includes('--no-sizes')) CONDITIONS.push(...group(['crt', 'dotmask', 'lcd'], 2), ...group(['crt', 'dotmask', 'lcd'], 3));
+// [effect, picture size divisor, brightness percent] (the percent is 100 when there is none)
+if (brightness) {
+	CONDITIONS.length = 0;
+	const effects = option('effects') ? EFFECTS : ['crt'];
+	for (let round = 0; round < rounds; round++) {
+		const order = round % 2 ? [brightness, 100] : [100, brightness];
+		for (const effect of ['off', ...effects]) for (const percent of order) CONDITIONS.push([effect, 1, percent]);
+	}
+}
 
 // --gpu-time: the time the card spends on the display's own work each frame (the copy of the game's canvas and the effect's draw), from a timer query put around them in this
 // page. It is the cost of an effect without the noise of the frame times, which are multiples of the refresh and move with whatever else the machine does.
@@ -103,6 +118,7 @@ const chrome = await launchChrome({
 	args: [`--window-position=-32000,0`, `--window-size=${width},${height + 120}`, '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist'],
 });
 
+const shine = (percent) => chrome.evaluate(`(() => { const i = document.getElementById('brightness'); i.value = ${percent}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 const pick = (id, value) => chrome.evaluate(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 async function frameTimes(ms) {
 	const stamps = await chrome.evaluate(`new Promise((resolve) => { const t = []; const end = performance.now() + ${ms}; const tick = (now) => { t.push(now); if (now < end) requestAnimationFrame(tick); else resolve(t); }; requestAnimationFrame(tick); })`);
@@ -125,9 +141,10 @@ try {
 	await sleep(6000);
 	console.log('game running; measuring\n');
 
-	let size = 1;
-	for (const [effect, divisor] of CONDITIONS) {
+	let size = 1, shown = 100;
+	for (const [effect, divisor, percent = 100] of CONDITIONS) {
 		if (divisor !== size) { await pick('picturesize', String(divisor)); size = divisor; }
+		if (percent !== shown) { await shine(percent); shown = percent; }
 		await pick('effect', effect);
 		await sleep(3500);
 		if (gpuTime) await chrome.evaluate(`window.__gpuMs.length = 0`);
@@ -137,40 +154,68 @@ try {
 		const canvas = await chrome.evaluate(`[document.getElementById('canvas').width, document.getElementById('canvas').height]`);
 		const gpuSorted = gpuTime ? (await chrome.evaluate(`window.__gpuMs.slice()`)).sort((a, b) => a - b) : [];
 		results.push({
-			effect, divisor, canvas, frames: deltas.length, fps: 1000 / mean, p50: percentile(sorted, 50), p95: percentile(sorted, 95), p99: percentile(sorted, 99), deltas,
+			effect, divisor, percent, canvas, frames: deltas.length, fps: 1000 / mean, p50: percentile(sorted, 50), p95: percentile(sorted, 95), p99: percentile(sorted, 99), deltas,
 			gpuFrames: gpuSorted.length, gpuMedian: gpuSorted.length ? percentile(gpuSorted, 50) : null, gpuP95: gpuSorted.length ? percentile(gpuSorted, 95) : null,
 		});
 		process.stdout.write('.');
 	}
 	console.log('\n');
 
-	// the reference of a run is the higher 95th percentile of the two runs with no effect nearest to it, before and after, at the same picture size
-	const off = (i, step) => { for (let j = i + step; j >= 0 && j < results.length; j += step) if (results[j].effect === 'off' && results[j].divisor === results[i].divisor) return results[j]; return null; };
-	const offs = results.filter((r) => r.effect === 'off');
-	const medianOff = (divisor) => { const runs = offs.filter((r) => r.divisor === divisor).map((r) => r.p50).sort((a, b) => a - b); return runs[Math.floor(runs.length / 2)]; };
-	const rows = results.map((r, i) => {
-		const before = off(i, -1), after = off(i, 1);
-		const reference = r.effect === 'off' ? null : Math.max(before.p95, after.p95);
-		const ratio = reference === null ? null : r.p95 / reference;
-		const slow = (r.deltas.filter((d) => d > 1.25 * medianOff(r.divisor)).length / r.deltas.length) * 100;
-		const verdict = r.effect === 'off' ? '' : r.divisor === 1 ? (ratio <= 1.15 && r.fps >= 60 ? 'PASS' : 'MISS') : '(info)';
-		if (verdict === 'MISS') failed = true;
-		const { deltas, ...rest } = r;
-		return { ...rest, reference, ratio, slow, verdict };
-	});
-	const line = (cells) => cells.map((c, i) => String(c).padEnd([18, 6, 11, 9, 8, 8, 8, 8, 9, 7, 9, 9][i])).join('');
-	console.log(line(['condition', 'size', 'canvas', 'avg fps', 'p50 ms', 'p95 ms', 'p99 ms', 'slow %', 'ref p95', 'ratio', ...(gpuTime ? ['gpu med', 'gpu p95'] : [])]) + 'bar');
-	for (const r of rows) {
-		console.log(line([r.effect === 'off' ? 'no effect' : r.effect, r.divisor === 1 ? 'Full' : r.divisor === 2 ? 'Half' : 'Third', r.canvas.join('x'), r.fps.toFixed(1), r.p50.toFixed(2), r.p95.toFixed(2), r.p99.toFixed(2), r.slow.toFixed(1),
-			r.reference === null ? '' : r.reference.toFixed(2), r.ratio === null ? '' : r.ratio.toFixed(2),
-			...(gpuTime ? [r.gpuMedian === null ? '' : r.gpuMedian.toFixed(2), r.gpuP95 === null ? '' : r.gpuP95.toFixed(2)] : [])]) + r.verdict);
+	if (brightness) {
+		// per condition: the runs at one brightness, as the mean of the rounds with the lowest and the highest round beside it
+		const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+		const reference = median(results.filter((r) => r.effect === 'off' && r.percent === 100).map((r) => r.p50));
+		for (const r of results) r.slow = (r.deltas.filter((d) => d > 1.25 * reference).length / r.deltas.length) * 100;
+		const cell = (runs, f, digits) => {
+			const values = runs.map(f);
+			return `${(values.reduce((a, b) => a + b, 0) / values.length).toFixed(digits)} (${Math.min(...values).toFixed(digits)}-${Math.max(...values).toFixed(digits)})`;
+		};
+		const metrics = [['avg fps', (r) => r.fps, 1], ['p50 ms', (r) => r.p50, 2], ['p95 ms', (r) => r.p95, 2], ['p99 ms', (r) => r.p99, 2], ['slow %', (r) => r.slow, 1]];
+		const widths = [14, 8, ...metrics.map(() => 24)];
+		const row = (cells) => cells.map((c, i) => String(c).padEnd(widths[i])).join('');
+		console.log(row(['condition', 'bright', ...metrics.map(([name]) => name + ' mean (low-high)')]));
+		const summary = [];
+		for (const effect of [...new Set(results.map((r) => r.effect))]) {
+			const at = (percent) => results.filter((r) => r.effect === effect && r.percent === percent);
+			for (const percent of [100, brightness]) console.log(row([effect === 'off' ? 'no effect' : effect, `${percent}%`, ...metrics.map(([, f, digits]) => cell(at(percent), f, digits))]));
+			const mean = (percent, f) => at(percent).reduce((a, r) => a + f(r), 0) / at(percent).length;
+			const spread = (f) => Math.max(...at(100).map(f)) - Math.min(...at(100).map(f));
+			summary.push({ effect, ...Object.fromEntries(metrics.map(([name, f]) => [name, { difference: mean(brightness, f) - mean(100, f), spreadAt100: spread(f) }])) });
+		}
+		console.log(`\nthe filter at ${brightness}% against 100%, with how far the ${rounds} rounds at 100% differ among themselves (a difference inside that spread is noise):`);
+		for (const entry of summary) {
+			console.log(`  ${entry.effect === 'off' ? 'no effect' : entry.effect}: ${metrics.map(([name, , digits]) => `${name} ${entry[name].difference >= 0 ? '+' : ''}${entry[name].difference.toFixed(digits)} (spread ${entry[name].spreadAt100.toFixed(digits)})`).join(', ')}`);
+		}
+		if (out) fs.writeFileSync(out, `${JSON.stringify({ gpu, width, height, seconds, rounds, brightness, summary, rows: results.map(({ deltas, ...rest }) => rest) }, null, 2)}\n`);
+	} else {
+		// the reference of a run is the higher 95th percentile of the two runs with no effect nearest to it, before and after, at the same picture size
+		const off = (i, step) => { for (let j = i + step; j >= 0 && j < results.length; j += step) if (results[j].effect === 'off' && results[j].divisor === results[i].divisor) return results[j]; return null; };
+		const offs = results.filter((r) => r.effect === 'off');
+		const medianOff = (divisor) => { const runs = offs.filter((r) => r.divisor === divisor).map((r) => r.p50).sort((a, b) => a - b); return runs[Math.floor(runs.length / 2)]; };
+		const rows = results.map((r, i) => {
+			const before = off(i, -1), after = off(i, 1);
+			const reference = r.effect === 'off' ? null : Math.max(before.p95, after.p95);
+			const ratio = reference === null ? null : r.p95 / reference;
+			const slow = (r.deltas.filter((d) => d > 1.25 * medianOff(r.divisor)).length / r.deltas.length) * 100;
+			const verdict = r.effect === 'off' ? '' : r.divisor === 1 ? (ratio <= 1.15 && r.fps >= 60 ? 'PASS' : 'MISS') : '(info)';
+			if (verdict === 'MISS') failed = true;
+			const { deltas, ...rest } = r;
+			return { ...rest, reference, ratio, slow, verdict };
+		});
+		const line = (cells) => cells.map((c, i) => String(c).padEnd([18, 6, 11, 9, 8, 8, 8, 8, 9, 7, 9, 9][i])).join('');
+		console.log(line(['condition', 'size', 'canvas', 'avg fps', 'p50 ms', 'p95 ms', 'p99 ms', 'slow %', 'ref p95', 'ratio', ...(gpuTime ? ['gpu med', 'gpu p95'] : [])]) + 'bar');
+		for (const r of rows) {
+			console.log(line([r.effect === 'off' ? 'no effect' : r.effect, r.divisor === 1 ? 'Full' : r.divisor === 2 ? 'Half' : 'Third', r.canvas.join('x'), r.fps.toFixed(1), r.p50.toFixed(2), r.p95.toFixed(2), r.p99.toFixed(2), r.slow.toFixed(1),
+				r.reference === null ? '' : r.reference.toFixed(2), r.ratio === null ? '' : r.ratio.toFixed(2),
+				...(gpuTime ? [r.gpuMedian === null ? '' : r.gpuMedian.toFixed(2), r.gpuP95 === null ? '' : r.gpuP95.toFixed(2)] : [])]) + r.verdict);
+		}
+		const fullOffs = offs.filter((r) => r.divisor === 1);
+		console.log(`
+	no effect at Full, the ${fullOffs.length} runs: p95 ${fullOffs.map((r) => r.p95.toFixed(1)).join(', ')} ms; avg ${fullOffs.map((r) => r.fps.toFixed(0)).join(', ')} fps`);
+		const missed = rows.filter((r) => r.verdict === 'MISS');
+		console.log(missed.length ? `MISSED the bar: ${missed.map((r) => r.effect).join(', ')}` : 'every effect at Full size meets the bar');
+		if (out) fs.writeFileSync(out, `${JSON.stringify({ gpu, width, height, seconds, rows }, null, 2)}\n`);
 	}
-	const fullOffs = offs.filter((r) => r.divisor === 1);
-	console.log(`
-no effect at Full, the ${fullOffs.length} runs: p95 ${fullOffs.map((r) => r.p95.toFixed(1)).join(', ')} ms; avg ${fullOffs.map((r) => r.fps.toFixed(0)).join(', ')} fps`);
-	const missed = rows.filter((r) => r.verdict === 'MISS');
-	console.log(missed.length ? `MISSED the bar: ${missed.map((r) => r.effect).join(', ')}` : 'every effect at Full size meets the bar');
-	if (out) fs.writeFileSync(out, `${JSON.stringify({ gpu, width, height, seconds, rows }, null, 2)}\n`);
 } catch (error) {
 	console.error(`measurement failed: ${error.message}`);
 	failed = true;
