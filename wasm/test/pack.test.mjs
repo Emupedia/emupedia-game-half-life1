@@ -138,6 +138,26 @@ test('the local server serves the site and the data, and nothing outside them', 
 	}
 });
 
+test('the local server gives a picture the type that the browser needs to draw it (an SVG key picture of How to play as anything else is a broken image)', async () => {
+	const root = temp(), docs = path.join(root, 'docs'), data = path.join(root, 'data');
+	fs.mkdirSync(docs);
+	fs.mkdirSync(data);
+	fs.writeFileSync(path.join(docs, 'W.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+	fs.writeFileSync(path.join(docs, 'logo.png'), 'png');
+	const server = createServer({ docs, data });
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const { port } = server.address();
+	const type = (file) => new Promise((resolve, reject) => {
+		http.get({ host: '127.0.0.1', port, path: `/emupedia-game-half-life1/${file}` }, (res) => { res.resume(); resolve(res.headers['content-type']); }).on('error', reject);
+	});
+	try {
+		assert.equal(await type('W.svg'), 'image/svg+xml');
+		assert.equal(await type('logo.png'), 'image/png');
+	} finally {
+		server.close();
+	}
+});
+
 test('it only replaces a folder it wrote before', () => {
 	const builds = build(), report = path.join(temp(), 'r.md'), other = temp();
 	fs.writeFileSync(path.join(other, 'keep.txt'), 'not a site');

@@ -39,6 +39,8 @@ const TEXTS = {
   resetMouse: 'Gives every mouse button what the game has by default.',
   exportData: 'Downloads a ZIP file with everything this browser keeps for the game: its saved games and settings, and the settings of this page. Import data puts it all back, here or in another browser.',
   importData: 'Brings back what Export data made: pick its ZIP file. The game restarts to use it.',
+  askLeave: 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not end the mission; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.',
+  nothingToExport: 'There is nothing to export yet: this browser has no saved games or settings of the game.',
   nothingToImport: 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data.',
   importConfirm: 'The game restarts to use it: unsaved progress is lost.',
   mouseSteers: 'The mouse steers; its buttons do what the list says.',
@@ -641,9 +643,9 @@ function describeVideo(d) {
   if (sel('scan') || sel('effect')) d.push(effectsRow());
   const bright = sel('brightness');                    // (video.js keeps it)
   if (bright) d.push(sliderRow(bright, 'Brightness', Number(bright.dataset.default) || 115));       // (a game with its own canvas says its own: 100)
-  d.push({ kind: 'sep' });
-  menu.video?.(d, ui);
   const subpixel = sel('b-subpixel');                   // greyed while the frame rate is Original (the scroll in between needs the pictures in between)
+  if (menu.video || subpixel) d.push({ kind: 'sep' });  // (a game with nothing to put after the rows above has no separator at the end)
+  menu.video?.(d, ui);
   if (subpixel) d.push(toggleRow(subpixel, 'Sub-pixel scroll'));
   return d;
 }
@@ -686,7 +688,7 @@ function applySettings(settings) {
 // Export data: the game's files (data.files()) and the settings of the page, in a ZIP file that the browser downloads
 async function exportData() {
   const files = await data.files();                // (a game whose saved games are in IndexedDB answers with a promise)
-  if (!files.length) return;
+  if (!files.length) { core.toast(T.nothingToExport, 4000); return; }
   files.push(settingsFile());
   const now = new Date(), pad = (n) => String(n).padStart(2, '0');
   const name = `${id}-save-data-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.zip`;
@@ -704,7 +706,8 @@ async function exportData() {
 // settings of the page.  Asked about once, then kept, and the game restarts to read them.
 const importInput = sel('pick-import');
 if (data?.accept) importInput.accept = data.accept;
-const importable = (name) => name.toLowerCase() === SETTINGS_FILE || data.importable(name);
+// (name: the last part of the path in the ZIP file, which a game with flat files looks at; path: all of it, for a game that keeps its files in folders; readZip asks with the size between)
+const importable = (name, size, path = name) => name.toLowerCase() === SETTINGS_FILE || data.importable(name, path);
 async function readImport(picked) {
   const got = { settings: null, edition: '', unusable: [] };
   const entries = [], others = [];
@@ -712,14 +715,14 @@ async function readImport(picked) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b) {                          // "PK": a ZIP file
       try { entries.push(...await readZip(bytes, importable)); } catch (e) { throw new Error(`${file.name}: ${e.message}`); }
-    } else if (importable(file.name)) entries.push({ name: file.name, bytes });
+    } else if (importable(file.name)) entries.push({ name: file.name, path: file.name, bytes });
     else got.unusable.push(file.name);
   }
-  for (const { name, bytes } of entries) {
+  for (const { name, path, bytes } of entries) {
     if (name.toLowerCase() === SETTINGS_FILE) {
       const read = readSettings(bytes);
       if (read) { got.settings = read.settings; got.edition = read.edition; } else got.unusable.push(name);
-    } else others.push({ name, bytes });
+    } else others.push({ name, path, bytes });
   }
   // { lines, later: what the question lists before and after the page's settings, parts: what apply() keeps, unusable: names it cannot use }
   const game = await data.read(others);
@@ -819,7 +822,7 @@ function describeInterface(d) {
   d.push({ kind: 'toggle', label: 'Keep game bar visible', value: pinned ? 'On' : 'Off', help: 'On (the default): the bar (or, minimal, its icon) stays over the picture, except while the mouse is captured. Off: it shows when the pointer is near its edge (or the icon\'s corner) and hides a few seconds later.', act: () => { pinned = !pinned; store.set(PIN_KEY, pinned ? 'pin' : 'auto'); applyPin(); render(); } });
   d.push({
     kind: 'toggle', label: 'Ask before closing the page', value: core.askLeave ? 'On' : 'Off',
-    help: 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not end the mission; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.',
+    help: T.askLeave,
     act: () => { core.askLeave = !core.askLeave; store.set(LEAVE_KEY, core.askLeave ? '1' : '0'); render(); },
   });
   return d;
@@ -988,6 +991,35 @@ function howToHtml() {
   return `<div class="how">${onTouch ? touchSec : ''}${steerWithMouse ? mouseSec + keyboardSec : keyboardSec + mouseSec}${how.middle?.(kit) || ''}${onTouch ? '' : touchSec}${how.more?.(kit) || ''}${pageSec}</div>`;
 }
 
+// How to play of a game that keeps its own key bindings (its keys provider, gamekeys.js): the keys as they are bound now, a section for each group of its actions, drawn with the key
+// pictures where the game gives the code of a key and as text where not; then the mouse buttons that do something, what the game has to say (menu.howTo.more) and this page
+function howToGameKeysHtml() {
+  const bindings = gameKeys.read(), actions = gameKeys.actions;
+  const mouseButtons = gameKeys.mouse?.buttons ?? [], mouseKeys = new Set(mouseButtons.map((b) => b.key));
+  const cap = (key) => {
+    const code = gameKeys.code?.(key) || '';
+    return code ? capCode(code, gameKeys.label(key)) : capText(gameKeys.label(key));
+  };
+  const keysOf = keysByAction(bindings, actions, gameKeys.label);
+  const sections = groupActions(actions).map(({ group, actions: inGroup }) => {
+    const rows = inGroup
+      .map((action) => ({ action, keys: (keysOf.get(action.id) || []).filter((key) => !mouseKeys.has(key)) }))
+      .filter(({ keys }) => keys.length)
+      .map(({ action, keys }) => keyRow(keys.map(cap).join(''), esc(action.label)));
+    return rows.length ? `<section class="how-sec"><h3>${esc(group)}</h3><ul class="how-keys">${rows.join('')}</ul></section>` : '';
+  }).join('');
+  const labelOf = new Map(actions.map((a) => [a.id, a.label]));
+  const buttons = mouseButtons.filter((b) => labelOf.has(bindings[b.key]));
+  const mouseSec = buttons.length
+    ? `<section class="how-sec"><h3>Mouse</h3><ul class="how-list">${buttons.map((b) => `<li><b>${esc(b.label)}</b><span class="what">${esc(labelOf.get(bindings[b.key]))}</span></li>`).join('')}</ul></section>` : '';
+  const kit = { capCode, capText, row: keyRow };
+  const barLine = barMini ? 'The Emupedia icon in its corner opens the game bar.' : pinned ? `The game bar stays along the ${barPos} edge of the picture.` : `The game bar comes when the pointer is near the ${barPos} edge of the picture.`;
+  const leaveLine = core.askLeave ? ' Closing or reloading the page (Ctrl+W, F5, the cross of the tab) asks first; in fullscreen Ctrl+W does nothing.' : '';
+  const pageSec = `<section class="how-sec"><h3>This page</h3><ul class="how-keys compact">${keyRow(capCode('F11', 'F11'), 'Fullscreen (or the button of the game bar)')}</ul>`
+    + `<p class="how-note">${barLine} Keys and buttons are changed under Controls in the settings.${leaveLine}</p></section>`;
+  return `<div class="how">${sections}${mouseSec}${menu.howTo?.more?.(kit) || ''}${pageSec}</div>`;
+}
+
 // the text of one block of #help-about (data-about: game or emupedia: the logo, the name and the description); the game may change its own first
 const aboutHtml = (block) => {
   const copy = $(`#help-about [data-about="${block}"]`).cloneNode(true);
@@ -1006,7 +1038,7 @@ function describe() {
     if (view.bind === 'effects') return describeEffects(d);
     if (view.bind === 'about') return describeAbout(d);
     if (view.bind === 'aboutblock') { d.push({ kind: 'text', html: aboutHtml(view.block) }); return d; }
-    if (view.bind === 'howto') { d.push({ kind: 'text', html: howToHtml() }); return d; }
+    if (view.bind === 'howto') { d.push({ kind: 'text', html: gameKeys && !KEY_ACTIONS.length && !MOUSE_BUTTONS.length ? howToGameKeysHtml() : howToHtml() }); return d; }
     if (view.bind === 'controls') return describeControls(d);
     if (view.bind === 'interface') return describeInterface(d);
     if (view.bind === 'sound') return describeSound(d);
@@ -1078,7 +1110,7 @@ function describe() {
   }
   menu.top?.(d, ui);
   d.push({ kind: 'sep' });
-  if (KEY_ACTIONS.length || MOUSE_BUTTONS.length || menu.howTo) d.push({ kind: 'go', label: 'How to play', help: T.howto, act: () => { view = { label: 'How to play', bind: 'howto' }; render(true); } });
+  if (KEY_ACTIONS.length || MOUSE_BUTTONS.length || menu.howTo || gameKeysOn()) d.push({ kind: 'go', label: 'How to play', help: T.howto, act: () => { view = { label: 'How to play', bind: 'howto' }; render(true); } });
   d.push({ kind: 'go', label: 'About', help: T.about, act: () => { view = { label: 'About', bind: 'about' }; render(true); } });
   return d;
 }
