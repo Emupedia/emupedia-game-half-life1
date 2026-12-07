@@ -15,6 +15,16 @@ export const settingsKey = (id) => `emupedia-half-life-settings/${id}`;
 // off for everyone who has played before, so the line is dropped from it once.
 const VERSION = 2;
 
+const withoutLerping = (text) => text.split(/(?<=\n)/).filter((line) => !/^\s*s_lerping\s/i.test(line)).join('');
+
+// a stored copy as a game of this page starts with it: the clean-up of a copy from before VERSION done (the same copy when there is nothing to do)
+function migrated(texts) {
+	if (!Object.keys(texts).length || texts.version === VERSION) return texts;
+	const out = { ...texts, version: VERSION };
+	if (typeof out['valve/config.cfg'] === 'string') out['valve/config.cfg'] = withoutLerping(out['valve/config.cfg']);
+	return out;
+}
+
 // what an entry has stored: path -> text, and the version of the page that wrote it; {} when there is nothing or it cannot be read
 function parseStored(id, storage) {
 	try {
@@ -24,10 +34,11 @@ function parseStored(id, storage) {
 	}
 }
 
-/** The texts stored for an entry (path -> text, as the engine wrote them), without the game running: what an export takes. {} when there is none. */
+/** The texts stored for an entry (path -> text, as the engine wrote them), without the game running: what an export takes and an import merges onto. They are what a game of
+ * this page would start with (a copy from before the page's version is cleaned up, see VERSION). {} when there is none. */
 export function readStored(id, storage) {
 	try {
-		const { version, ...texts } = parseStored(id, storage ?? globalThis.localStorage);
+		const { version, ...texts } = migrated(parseStored(id, storage ?? globalThis.localStorage));
 		return texts;
 	} catch {
 		return {};                                          // (with storage blocked, merely reading globalThis.localStorage throws)
@@ -38,7 +49,6 @@ export function readStored(id, storage) {
 export function writeStored(id, texts, storage) {
 	(storage ?? globalThis.localStorage).setItem(settingsKey(id), JSON.stringify({ ...texts, version: VERSION }));
 }
-const withoutLerping = (text) => text.split(/(?<=\n)/).filter((line) => !/^\s*s_lerping\s/i.test(line)).join('');
 
 /** apply(files) before the game's files are written, changed(FS) whenever the engine changes a file, keep(FS) to copy at once.
  * None of them throws: a game whose settings cannot be kept still runs. */
@@ -79,10 +89,8 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 	return {
 		/** files maps path -> bytes and is changed in place */
 		apply(files) {
-			const texts = kept();
-			if (Object.keys(texts).length && texts.version !== VERSION) {
-				if (typeof texts['valve/config.cfg'] === 'string') texts['valve/config.cfg'] = withoutLerping(texts['valve/config.cfg']);
-				texts.version = VERSION;
+			const stored = kept(), texts = migrated(stored);
+			if (texts !== stored) {
 				try {
 					store().setItem(key, JSON.stringify(texts));
 				} catch (error) {

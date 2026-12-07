@@ -170,3 +170,33 @@ test('a request error of a write rejects with a reason, never null, and changes 
 	`);
 	assert.deepEqual(got, { reason: 'an error with a message', files: [] });
 });
+
+test('names lists the records of an entry and makes no database; writeFolder removes what it is told to in the same write', { skip }, async () => {
+	const got = await run(`
+		const store = createIdbStore({});
+		const none = await store.names('hc');
+		const before = (await indexedDB.databases()).length;
+		await store.writeFolder('hc', [{ name: 'A.sav', bytes: bytes('JSAV A') }, { name: 'A.bmp', bytes: bytes('BM A') }, { name: 'keep.sav', bytes: bytes('JSAV keep') }]);
+		await store.writeFolder('uplink', [{ name: 'other.sav', bytes: bytes('JSAV other') }]);
+		const names = (await store.names('hc')).sort();
+		await store.writeFolder('hc', [{ name: 'a.sav', bytes: bytes('JSAV new') }], ['A.sav', 'A.bmp', 'not-there.sav']);
+		return { none, before, names, after: (await store.readFolder('hc')).map((f) => [f.name, new TextDecoder().decode(f.bytes)]).sort(), others: await store.names('uplink') };
+	`);
+	assert.deepEqual(got, { none: [], before: 0, names: ['A.bmp', 'A.sav', 'keep.sav'], after: [['a.sav', 'JSAV new'], ['keep.sav', 'JSAV keep']], others: ['other.sav'] });
+});
+
+test('a write that has names to remove and fails part of the way removes nothing', { skip }, async () => {
+	const got = await run(`
+		const store = createIdbStore({});
+		await store.writeFolder('hc', [{ name: 'old.sav', bytes: bytes('JSAV old') }]);
+		let error = '';
+		try { await store.writeFolder('hc', [{ name: 'b.sav', bytes: () => {} }], ['old.sav']); } catch (e) { error = e.name; }
+		return { error, files: (await store.readFolder('hc')).map((f) => [f.name, new TextDecoder().decode(f.bytes)]) };
+	`);
+	assert.equal(got.error, 'DataCloneError');
+	assert.deepEqual(got.files, [['old.sav', 'JSAV old']]);
+});
+
+test('names of a browser with no IndexedDB is nothing', { skip }, async () => {
+	assert.deepEqual(await run(`return await createIdbStore({ indexedDB: null }).names('hc');`), []);
+});
