@@ -10,6 +10,7 @@ import { createSettings, readStored, writeStored } from './settings.js';
 import { createDataFiles } from './data-files.js';
 import { createIdbStore } from './idb-store.js';
 import { createCanvasShell } from './shell/canvas-shell.js';
+import { quietResize } from './resize-guard.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
 import { QUICK_KEYS } from './keys.js';
@@ -61,6 +62,9 @@ const shell = createCanvasShell({
 	}),
 	mount
 });
+// The shell's own listeners are on the window now and the engine's come when a game starts: from here the engine hears the resizes of the window once the window has been quiet
+// (a drag of its edge costs it a rebuild of the menu's fonts at every few steps otherwise, see resize-guard.js).
+quietResize();
 
 // ---- intro: the Sierra and Valve films once, then the looping logo
 
