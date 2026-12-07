@@ -69,10 +69,11 @@ export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later =
 
 		/** Nothing is stored from now on. The page does this before an import writes the databases itself: a pass of the running engine would make them match its
 		 * memory again, which does not have what was imported, and delete it. Answers when the pass that was running is over (one that had read the databases before the
-		 * import would write its older files over the imported ones): at once when there is none. */
+		 * import would write its older files over the imported ones): at once when there is none, and rejects when the browser's storage does not answer in time (timeoutMs), as
+		 * flush() does not wait for ever either. */
 		halt() {
 			halted = true;
-			return storing ?? Promise.resolve();
+			return storing ? within(storing, timeoutMs) : Promise.resolve();
 		},
 
 		/** Stores again: an import that failed leaves the running game to go on keeping its saved games. */
