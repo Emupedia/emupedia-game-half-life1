@@ -73,6 +73,11 @@ export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later =
 			halted = true;
 		},
 
+		/** Stores again: an import that failed leaves the running game to go on keeping its saved games. */
+		resume() {
+			halted = false;
+		},
+
 		async flush() {
 			if (!fs || halted) return;
 			try {

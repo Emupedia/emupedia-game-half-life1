@@ -102,6 +102,11 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 			halted = true;
 		},
 
+		/** Writes again: an import that failed has not changed what the running game would overwrite, so the game goes on keeping its settings. */
+		resume() {
+			halted = false;
+		},
+
 		/** What the page kept for a file (a path as in FILES), or null: the shell's sliders start from the engine's own settings in it. */
 		text(path) {
 			const text = kept()[path];
