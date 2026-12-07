@@ -66,8 +66,24 @@ export function createIdbStore({ indexedDB = globalThis.indexedDB, now = () => n
 			}
 		},
 
-		/** Puts the files in an entry's save folder, all or nothing: a file of the same name is replaced, the others stay. Makes the entry's database as IDBFS does when it has none. */
-		async writeFolder(id, files) {
+		/** The names of the records in an entry's save folder (a folder's own record too, which is no file), without their contents; nothing for an entry with no database. */
+		async names(id) {
+			if (!indexedDB) return [];
+			const db = await openExisting(indexedDB, saveStore(id));
+			if (!db) return [];
+			try {
+				if (!db.objectStoreNames.contains(STORE)) return [];
+				const prefix = `${saveStore(id)}/`;
+				const keys = await request(db.transaction(STORE, 'readonly').objectStore(STORE).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}￿`)));
+				return keys.map((key) => key.slice(prefix.length));
+			} finally {
+				db.close();
+			}
+		},
+
+		/** Puts the files in an entry's save folder, all or nothing: a file of the same name is replaced, the others stay, and the names in `remove` (files of the folder that are
+		 * not wanted any more) are deleted in the same write. Makes the entry's database as IDBFS does when it has none. */
+		async writeFolder(id, files, remove = []) {
 			if (!indexedDB) throw new Error('This browser has no IndexedDB, so it cannot keep saved games.');
 			const name = saveStore(id);
 			let db = await openExisting(indexedDB, name);
@@ -84,6 +100,7 @@ export function createIdbStore({ indexedDB = globalThis.indexedDB, now = () => n
 				const tx = db.transaction(STORE, 'readwrite'), done = completed(tx);
 				try {
 					const store = tx.objectStore(STORE), prefix = `${name}/`, timestamp = now();
+					for (const gone of remove) store.delete(`${prefix}${gone}`);
 					for (const file of files) store.put({ timestamp, mode: FILE_MODE, contents: file.bytes }, `${prefix}${file.name}`);
 				} catch (error) {
 					try { tx.abort(); } catch { /* it is over already */ }
