@@ -149,6 +149,7 @@ const launcher = createLauncher({
 		}).then((started) => {
 			running = started;
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
+			shell.picture.apply();                      // the engine is up: it is asked for the picture size the player chose (Full asks nothing)
 		}, (error) => {
 			shell.stop();
 			throw error;
