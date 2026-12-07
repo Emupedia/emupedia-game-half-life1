@@ -4,6 +4,7 @@
 
 // worded exactly as the in-game menu looks them up, so that its Save/load screen can name the keys
 const KEYS = { F6: 'save quick', F7: 'load quick' };
+export const QUICK_KEYS = KEYS;                        // (the game bar's Reset keys binds them too: engine-keys.js)
 
 // the line of a config file that binds a key; a comment does not start with "bind"
 const binding = (key) => new RegExp(`^[ \\t]*bind[ \\t]+"?${key}"?[ \\t]`, 'im');

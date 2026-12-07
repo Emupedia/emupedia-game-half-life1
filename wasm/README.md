@@ -85,6 +85,11 @@ the settings panel with the master volume and mute, an Ask before closing the pa
 **Sound effects** and **Music** volumes (the engine's `volume` and `MP3Volume`, typed into the running engine as console commands and started from what the entry's saved `config.cfg` has), the
 About text, what Forget data deletes (the saved games, the key bindings and settings of all entries, and the choices of the bar; the downloaded game files stay) and the keys to lock in fullscreen.
 
+**Keys.** The game bar's Controls has Redefine keyboard keys and Redefine mouse buttons, on the engine's own bindings (`web/engine-keys.js`). What a key can do is the entry's own
+`valve/gfx/shell/kb_act.lst` and the keys a new game starts with its `kb_def.lst` (`web/key-lists.js`; Day One has its own list and no defaults, and gets the engine's `resetkeys`);
+`web/key-names.js` turns a browser key into the engine's name for it. The bindings are read with one function added to the engine, `Wasm_KeyBinding` (`recipe/patches/engine-key-binding-export.patch`),
+and written with the console commands `bind` and `unbind`; after each change the engine writes its config and the page keeps its copy (`settings.js`), so the keys are there after a reload.
+
 `pack-web.mjs` copies only the files of the shell that `canvas-shell.js` imports, and its style sheet, to `docs/shell/`. To move to another version of the shell: `git -C wasm/shell checkout <commit>`,
 `node wasm/pack-web.mjs`, and commit `wasm/shell` and `docs/`.
 

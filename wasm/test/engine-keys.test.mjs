@@ -105,3 +105,15 @@ test('the provider has the shape the shell checks, before and after it is starte
 	assert.deepEqual(keys.mouse.buttons.map((b) => b.key), ['MOUSE1', 'MOUSE2', 'MOUSE3', 'MOUSE4', 'MOUSE5', 'MWHEELUP', 'MWHEELDOWN']);
 	assert.equal(keys.label('UPARROW'), 'Up arrow');
 });
+
+test("reset words a quick save key as the entry's own action does: Day One's is a compound command", () => {
+	const engine = fakeEngine();
+	const keys = engineKeys({ engine, quickKeys: QUICK });
+	keys.start({
+		actions: [...ACTIONS, { id: 'echo Quicksaving...; wait; save quick', label: 'Quick save', group: 'Other' }, { id: 'load quick', label: 'Quick load', group: 'Other' }],
+		defaults: [{ key: 'w', action: '+forward' }]
+	});
+	keys.reset();
+	assert.deepEqual(engine.log, ['unbindall', 'bind "w" "+forward"', 'bind "F6" "echo Quicksaving...; wait; save quick"', 'bind "F7" "load quick"', 'save']);
+	assert.equal(keys.read().F6, 'echo Quicksaving...; wait; save quick');
+});

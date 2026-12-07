@@ -115,3 +115,9 @@ test('a browser that keeps nothing, or fails at deleting, does not stop the rest
 	await forgetEverything({ storage, indexedDB: failing });
 	await forgetEverything({ storage: null, indexedDB: null });
 });
+
+test('the options carry the key provider it is given, and none without one', () => {
+	const keys = { actions: [] };
+	assert.equal(options({ keys }).keys, keys);
+	assert.equal('keys' in options(), false);
+});
