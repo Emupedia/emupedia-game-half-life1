@@ -21,11 +21,13 @@ function memoryStore(initial = {}) {
 		folders, events: [], failFor: null,
 		available: () => true,
 		list: async () => [...folders.keys()],
+		names: async (id) => [...(folders.get(id)?.keys() ?? [])],
 		readFolder: async (id) => [...(folders.get(id) ?? [])].sort(([a], [b]) => a.localeCompare(b)).map(([name, bytes]) => ({ name, bytes })),
-		writeFolder: async (id, files) => {
+		writeFolder: async (id, files, remove = []) => {
 			if (store.failFor === id) throw new Error('the browser is full');
 			store.events.push(`write ${id}`);
 			const folder = folders.get(id) ?? new Map();
+			for (const name of remove) folder.delete(name);
 			for (const { name, bytes } of files) folder.set(name, bytes);
 			folders.set(id, folder);
 		},
@@ -36,13 +38,14 @@ function memorySettings(initial = {}) {
 	const items = new Map(Object.entries(initial));
 	return { items, events: [], read: (id) => ({ ...(items.get(id) ?? {}) }), write(id, texts) { this.events.push(`settings ${id}`); items.set(id, { ...texts }); } };
 }
-function make({ folders = {}, settings = {} } = {}) {
+function make({ folders = {}, settings = {}, prepare = null, slowHalt = false } = {}) {
 	const store = memoryStore(folders), stored = memorySettings(settings), events = [];
 	// one list of what happened, in order, across the halt, the store and the settings
 	const write = store.writeFolder, put = stored.write.bind(stored);
-	store.writeFolder = async (id, files) => { try { await write(id, files); events.push(`write ${id}`); } catch (e) { events.push(`write ${id} failed`); throw e; } };
+	store.writeFolder = async (id, files, remove) => { try { await write(id, files, remove); events.push(`write ${id}`); } catch (e) { events.push(`write ${id} failed`); throw e; } };
 	stored.write = (id, texts) => { events.push(`settings ${id}`); put(id, texts); };
-	const data = createDataFiles({ store, settings: stored, halt: () => events.push('halt'), resume: () => events.push('resume') });
+	const halt = slowHalt ? () => { events.push('halt'); return new Promise((resolve) => setTimeout(() => { events.push('halted'); resolve(); }, 20)); } : () => events.push('halt');
+	const data = createDataFiles({ store, settings: stored, halt, resume: () => events.push('resume'), ...(prepare ? { prepare: () => prepare({ stored, events }) } : {}) });
 	return { data, store, stored, events };
 }
 const names = (files) => files.map((f) => f.name);
@@ -70,7 +73,7 @@ test('the data object has what the shell asks of one', () => {
 	const { data } = make();
 	assert.equal(data.available(), true);
 	assert.equal(data.edition(), '');
-	assert.match(data.accept, /\.zip/);
+	assert.equal(data.accept, '.zip,.json');                    // (a saved game or a settings file on its own cannot be imported: only the ZIP file of an export, and the page's own settings file)
 });
 
 test('only the files of this page\'s folders are importable, in any case', () => {
@@ -93,7 +96,7 @@ test('a good file gives a line for its entry and parts with lower-case names', a
 	assert.deepEqual(got.unusable, []);
 	assert.deepEqual(got.later, []);
 	assert.deepEqual(got.lines, [
-		`• ${title('hc')}: 2 saved games (a saved game of the same name is replaced) and its keys and settings`,
+		`• ${title('hc')}: 2 saved games and its keys and settings`,
 		`• ${title('dayone')}: its keys and settings`,
 	]);
 	assert.deepEqual(got.parts.entries.map((e) => [e.id, names(e.files), Object.keys(e.configs)]), [
@@ -105,7 +108,7 @@ test('a good file gives a line for its entry and parts with lower-case names', a
 
 test('one saved game is said in the singular', async () => {
 	const got = await make().data.read([{ name: 'uplink/valve/save/a.sav', bytes: sav() }]);
-	assert.deepEqual(got.lines, [`• ${title('uplink')}: 1 saved game (a saved game of the same name is replaced)`]);
+	assert.deepEqual(got.lines, [`• ${title('uplink')}: 1 saved game`]);
 });
 
 test('what is damaged, too big, alone, binary or not for this page is not used, and the rest is', async () => {
@@ -127,7 +130,7 @@ test('what is damaged, too big, alone, binary or not for this page is not used, 
 	]);
 	assert.deepEqual(got.unusable, ['hc/valve/save/other.sav', 'hc/valve/save/big.sav', 'hc/valve/save/alone.bmp', 'hc/valve/save/wrong.bmp', 'hc/valve/save/big.bmp',
 		'uplink/valve/config.cfg', 'uplink/valve/opengl.cfg', 'dayone/valve/config.cfg', 'nope/valve/save/x.sav']);
-	assert.deepEqual(got.lines, [`• ${title('hc')}: 1 saved game (a saved game of the same name is replaced)`]);
+	assert.deepEqual(got.lines, [`• ${title('hc')}: 1 saved game`]);
 	assert.deepEqual(got.parts.entries.map((e) => [e.id, names(e.files)]), [['hc', ['good.sav', 'good.bmp']]]);
 });
 
@@ -254,4 +257,86 @@ test('an export from a browser that will not say what it keeps still gives the s
 test('an export that has no trouble has no notes', async () => {
 	const files = await make({ folders: { hc: { 'a.sav': sav('a') } } }).data.files();
 	assert.deepEqual(files.notes, []);
+});
+
+test('an export asks the page for the latest settings first, and a failure of that does not stop it', async () => {
+	const newer = CONFIG + 'bind "x" "drop"\r\n';
+	const { data } = make({ settings: { hc: { 'valve/config.cfg': CONFIG } }, prepare: ({ stored, events }) => { events.push('prepare'); stored.items.set('hc', { 'valve/config.cfg': newer }); } });
+	assert.equal(decode((await data.files())[0].bytes), newer);
+	const failing = make({ settings: { hc: { 'valve/config.cfg': CONFIG } }, prepare: () => { throw new Error('the engine is not there'); } });
+	const files = await failing.data.files();
+	assert.equal(decode(files[0].bytes), CONFIG);
+	assert.deepEqual(files.notes, []);
+});
+
+test('a file over the limit of its kind is not importable when its size is known', () => {
+	const { data } = make();
+	const MB = 1048576;
+	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav', 8 * MB), true);
+	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav', 8 * MB + 1), false);
+	assert.equal(data.importable('a.bmp', 'hc/valve/save/a.bmp', 4 * MB), true);
+	assert.equal(data.importable('a.bmp', 'hc/valve/save/a.bmp', 4 * MB + 1), false);
+	assert.equal(data.importable('opengl.cfg', 'dayone/valve/opengl.cfg', 65536), true);
+	assert.equal(data.importable('config.cfg', 'hc/valve/config.cfg', 65537), false);
+	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav'), true);                // (no size: it is looked at when it is read)
+	assert.equal(data.importable('x.exe', 'hc/valve/x.exe', 1), false);
+});
+
+test('a config the engine did not write is not used', async () => {
+	const got = await make().data.read([{ name: 'hc/valve/config.cfg', bytes: encode('sensitivity "7"') }, { name: 'hc/valve/opengl.cfg', bytes: encode(OPENGL) }]);
+	assert.deepEqual(got.unusable, ['hc/valve/config.cfg']);
+	assert.deepEqual(Object.keys(got.parts.entries[0].configs), ['valve/opengl.cfg']);
+});
+
+test('the line of an entry names the saved games it replaces, in any case, and says nothing of that when it replaces none', async () => {
+	const { data } = make({ folders: { hc: { 'Quick.sav': sav('1'), 'quick.bmp': bmp('1'), 'keep.sav': sav('k'), 'orphan.bmp': bmp('o') }, dayone: { 'a.sav': sav('a'), 'b.sav': sav('b') } } });
+	const got = await data.read([
+		{ name: 'hc/valve/save/quick.sav', bytes: sav('q') }, { name: 'hc/valve/save/new.sav', bytes: sav('n') }, { name: 'hc/valve/save/orphan.sav', bytes: sav('o') },
+		{ name: 'uplink/valve/save/quick.sav', bytes: sav('q') },
+		{ name: 'dayone/valve/save/a.sav', bytes: sav('a') }, { name: 'dayone/valve/save/b.sav', bytes: sav('b') },
+	]);
+	assert.deepEqual(got.lines, [
+		`• ${title('hc')}: 3 saved games (replacing the one named quick that is here now)`,
+		`• ${title('uplink')}: 1 saved game`,
+		`• ${title('dayone')}: 2 saved games (replacing the ones named a and b that are here now)`,
+	]);
+});
+
+test('a long list of replaced saved games is cut after eight names', async () => {
+	const stems = 'abcdefghijkl'.split('');
+	const { data } = make({ folders: { hc: Object.fromEntries(stems.map((n) => [n + '.sav', sav(n)])) } });
+	const got = await data.read(stems.map((n) => ({ name: 'hc/valve/save/' + n + '.sav', bytes: sav(n) })));
+	assert.deepEqual(got.lines, [`• ${title('hc')}: 12 saved games (replacing the ones named a, b, c, d, e, f, g, h and 4 more that are here now)`]);
+});
+
+test('what an import makes stale goes with it: the name in another case, and the picture of a saved game that comes without one', async () => {
+	const { data, store } = make({ folders: { hc: { 'A.sav': sav('old'), 'A.bmp': bmp('old'), 'b.sav': sav('b0'), 'b.bmp': bmp('b0'), 'keep.sav': sav('k'), 'keep.bmp': bmp('k') } } });
+	const got = await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('new') }, { name: 'hc/valve/save/b.sav', bytes: sav('b1') }, { name: 'hc/valve/save/b.bmp', bytes: bmp('b1') }]);
+	assert.deepEqual([...got.parts.entries[0].remove].sort(), ['A.bmp', 'A.sav']);                  // (b.sav and b.bmp are written over, keep is not in the file)
+	await data.apply(got.parts);
+	assert.deepEqual(names(await store.readFolder('hc')), ['a.sav', 'b.bmp', 'b.sav', 'keep.bmp', 'keep.sav']);
+	assert.ok(decode((await store.readFolder('hc'))[3].bytes).includes('BM' + 'k'));
+});
+
+test('a saved game that comes without a picture removes the picture of the one it replaces', async () => {
+	const { data, store } = make({ folders: { uplink: { 'q.sav': sav('old'), 'q.bmp': bmp('old') } } });
+	const got = await data.read([{ name: 'uplink/valve/save/q.sav', bytes: sav('new') }]);
+	await data.apply(got.parts);
+	assert.deepEqual(names(await store.readFolder('uplink')), ['q.sav']);
+});
+
+test('an entry whose saved games cannot be listed is imported all the same, and nothing is said of what it replaces', async () => {
+	const { data, store } = make({ folders: { hc: { 'a.sav': sav('a') } } });
+	store.names = async () => { throw new Error('the database is damaged'); };
+	const got = await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('new') }]);
+	assert.deepEqual(got.lines, [`• ${title('hc')}: 1 saved game`]);
+	assert.deepEqual(got.parts.entries[0].remove, []);
+	await data.apply(got.parts);
+	assert.ok(decode((await store.readFolder('hc'))[0].bytes).includes('new'));
+});
+
+test('apply waits for the halt to be over, and writes after it', async () => {
+	const { data, events } = make({ slowHalt: true });
+	await data.apply((await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }])).parts);
+	assert.deepEqual(events, ['halt', 'halted', 'write hc']);
 });
