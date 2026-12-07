@@ -46,3 +46,6 @@
 [submodule "wasm/hlsdk-portable"]
 	path = wasm/hlsdk-portable
 	url = https://github.com/FWGS/hlsdk-portable
+[submodule "wasm/shell"]
+	path = wasm/shell
+	url = https://github.com/Emupedia/emupedia-shell.git
