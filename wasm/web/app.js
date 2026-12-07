@@ -11,7 +11,7 @@ import { createCanvasShell } from './shell/canvas-shell.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
 import { QUICK_KEYS } from './keys.js';
-import { parseActions, parseDefaults } from './key-lists.js';
+import { entryDefaults, parseActions } from './key-lists.js';
 
 const $ = (selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
@@ -134,7 +134,7 @@ const launcher = createLauncher({
 		shell.refreshVolumes(); // the sliders show what this entry has saved
 		// the entry's own lists of actions and default keys, read before the engine takes the files
 		const text = (path) => new TextDecoder().decode(files.get(path) ?? new Uint8Array(0));
-		const lists = { actions: parseActions(text('valve/gfx/shell/kb_act.lst')), defaults: parseDefaults(text('valve/gfx/shell/kb_def.lst')) };
+		const lists = { actions: parseActions(text('valve/gfx/shell/kb_act.lst')), defaults: entryDefaults(text('valve/gfx/shell/kb_def.lst'), text('valve/default.cfg')) };
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
 		return startEngine({
 			game,
