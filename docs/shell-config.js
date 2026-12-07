@@ -65,6 +65,9 @@ const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading t
 
 const GAME_HELP = 'Saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.';
 
+// what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
+const NOTHING_TO_IMPORT = 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data. A saved game or a settings file on its own cannot be imported: in the ZIP file the saved games are in folders named after the entry (hc/valve/save/NAME.sav, with NAME.bmp beside it) and the settings are the file valve/config.cfg of that folder.';
+
 // what How to play says about the game that its key bindings do not: Esc is the engine's, not an action of its list
 const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class="how-keys">${kit.row(kit.capCode('Escape', 'Esc'), "The game's menu: its options, saved games and quitting")}</ul></section>`;
 
@@ -86,7 +89,7 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		stage: { label: 'Half-Life', about: ABOUT },
 		bar: {
 			about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' },
-			texts: { askLeave: ASK_LEAVE },
+			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
 				howTo: { more: howToMore },
 				...(data ? { game: { value: () => '', help: GAME_HELP, rows: (d, ui) => ui.dataRows(d) } } : {})

@@ -143,6 +143,11 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	assert.match(o.bar.texts.askLeave, /lose the game you are in/);
 	assert.match(o.bar.texts.askLeave, /Ctrl\+W/);
 	assert.doesNotMatch(o.bar.texts.askLeave, /mission/);
+	// a file that has nothing in it for the game: the question is answered with where the saved games are in the ZIP file, since a saved game on its own cannot be imported
+	assert.match(o.bar.texts.nothingToImport, /nothing in the chosen file that this game can use/);
+	assert.match(o.bar.texts.nothingToImport, /ZIP file made by Export data/);
+	assert.match(o.bar.texts.nothingToImport, /hc\/valve\/save\/NAME\.sav/);
+	assert.match(o.bar.texts.nothingToImport, /valve\/config\.cfg/);
 	const html = o.bar.menu.howTo.more({ capCode: (code, name) => `<img data-code="${code}" alt="${name}">`, row: (caps, text) => `<li>${caps}${text}</li>` });
 	assert.match(html, /Esc/);
 	assert.match(html, /<section class="how-sec">/);

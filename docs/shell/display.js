@@ -3,11 +3,12 @@
 // is asked for from a timer, so that it is after the game's in every frame, whichever loop began first; a canvas that keeps no picture may not have it once the browser has
 // shown it) and draws the effect on the
 // display, one pixel of the display at a time.  The game's canvas stays in the layout and takes the keyboard and the pointer lock as before, but is not painted (opacity 0)
-// while the display shows; the display takes no pointer events.  With no effect (hide(), or show() never called) there is no display canvas, no loop and no copy.
+// from the first picture the display has drawn (not before: the game's own shows while the effect compiles); the display takes no pointer events.  With no effect (hide(), or show() never called) there is no display canvas, no loop and no copy.
 //
 //   const display = createDisplay({ frame, source: gameCanvas, onProblem: (message) => ... });
 //   display.show('crt');     // one of EFFECT_NAMES of effect-shaders.js
 //   display.hide();          // no effect
+//   display.pause();         // the game has ended: the loop stops, the effect and the last picture stay; display.resume() goes on
 //
 // The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Picture size), the bigger they are on the screen.
 
@@ -20,11 +21,11 @@ const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4
  * frame: the element the game's canvas is in (it gets the class `effect` while an effect shows).  source: the game's canvas.  onProblem(message): WebGL 2 is missing, or the
  * effect does not compile on this card, or it is not one of EFFECT_NAMES; the display then shows nothing.  keepBuffer: the display's context keeps its picture after it is
  * shown, so that a test can read it.
- * Returns { show(name), hide(), copies (the frames copied so far), destroy() }.
+ * Returns { show(name), hide(), pause(), resume(), copies (the frames copied so far), destroy() }.
  */
 export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer = false }) {
   let canvas = null, gl = null, observer = null, stopRatio = null;
-  let effect = null, handle = 0, timer = 0, copies = 0, lost = false;
+  let effect = null, handle = 0, timer = 0, copies = 0, lost = false, shown = false, paused = false;
   let programs = new Map(), texture = null, texSize = [0, 0];
   let want = [1, 1];                                                         // the size of the display: the frame's box in device pixels
 
@@ -105,6 +106,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
 
   function draw() {
     if (lost) return;
+    if (!frame.clientWidth || !frame.clientHeight) return;                 // (the stage is hidden, at the menu: nobody sees it)
     const w = source.width, h = source.height;
     if (!w || !h) return;                                                  // (the game's canvas has no size until the engine has made its window)
     if (canvas.width !== want[0] || canvas.height !== want[1]) { canvas.width = want[0]; canvas.height = want[1]; }
@@ -125,6 +127,10 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     gl.uniform1f(entry.u.uAvg, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     copies++;
+    if (!shown) {                                                          // (the game's own canvas goes away only now that the display has a picture)
+      shown = true;
+      frame.classList.add('effect');
+    }
   }
 
   // Callbacks of a frame run in the order they were asked for, and this one has to run after the game's draw. The game's loop may have started after this one (a saved effect
@@ -146,6 +152,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     if (handle) cancelAnimationFrame(handle);
     if (timer) clearTimeout(timer);
     handle = timer = 0;
+    shown = false;
     frame.classList.remove('effect');
     if (canvas) canvas.hidden = true;
   }
@@ -158,11 +165,22 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
       effect = name;
       measure();
       canvas.hidden = false;
-      frame.classList.add('effect');
-      if (!handle && !timer) handle = requestAnimationFrame(tick);
+      if (!paused && !handle && !timer) handle = requestAnimationFrame(tick);
     },
     /** No effect: the game's canvas shows as it is, and nothing is copied. */
     hide,
+    /** The game has ended: nothing is copied from now on, and the effect stays on the last picture. */
+    pause() {
+      paused = true;
+      if (handle) cancelAnimationFrame(handle);
+      if (timer) clearTimeout(timer);
+      handle = timer = 0;
+    },
+    /** The game runs again: the chosen effect is drawn from the next frame on. */
+    resume() {
+      paused = false;
+      if (effect && !handle && !timer) handle = requestAnimationFrame(tick);
+    },
     /** The frames copied so far. */
     get copies() { return copies; },
     /** Takes the display canvas away. */

@@ -118,8 +118,9 @@ code, kbd {
 }
 .frame.smooth .gl-screen { image-rendering: auto; }
 #screen.gpu { opacity: 0; }
-/* Brightness (host.js): the picture, under the scanline mask, which keeps its dark rows */
-.frame.bright #screen, .frame.bright .gl-screen, .frame.bright .game-canvas, .frame.bright .display { filter: brightness(var(--bright)); }
+/* Brightness (host.js): the picture, under the scanline mask, which keeps its dark rows.  While a screen effect shows, the game's canvas is not painted (opacity 0) and takes none:
+ * the display, which shows the picture, does. */
+.frame.bright #screen, .frame.bright .gl-screen, .frame.bright:not(.effect) .game-canvas, .frame.bright .display { filter: brightness(var(--bright)); }
 
 /* what a shortcut key just did (or a hint, such as when the sound starts), for a moment over the picture.  It is over the picture like the bar, so it follows the UI Scale (--u, below);
  * a long one at a large size in a narrow window wraps instead of running out of the picture */

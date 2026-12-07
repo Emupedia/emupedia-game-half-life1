@@ -10,6 +10,8 @@ const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;',
 
 // what every effect that draws cells says last: a game's picture at the size of the window has the pixels of the screen, so a cell of it is one of them
 const CELLS = 'At Full size a cell of the picture is one screen pixel and this shows little; a smaller Picture size shows it.';
+// the same for a game that cannot take a size: it draws at the size of the window, and has no smaller Picture size to offer
+const CELLS_WINDOW = 'At the size of the window a cell of the picture is one screen pixel and this shows little.';
 
 const GROUPS = [
   { label: 'CRT', cells: true, help: 'Screens with a tube: SameBoy\'s CRT and Flat CRT, zfast CRT, a dot mask, the smeared phosphor, and the TV with its rows of lines.' },
@@ -41,10 +43,12 @@ const EFFECTS = [
   ['kuwahara', 'Kuwahara', 3, 'Kuwahara: the brightness of a pixel is the mean of the least varying 2x2 square around it, and the colour is its own: flat, painted areas that keep their edges.'],
 ];
 
-/** The 19 screen effects, in the order of the list: { value (the name in effect-shaders.js), label, group, help, cells (it draws cells, so it needs a picture smaller than the window) }. */
+/** The 19 screen effects, in the order of the list: { value (the name in effect-shaders.js), label, group, what (what it does), help (what it does, and for the ones that draw cells the
+ * sentence about a smaller Picture size), cells (it draws cells, so it needs a picture smaller than the window) }. */
 export const EFFECT_CHOICES = EFFECTS.map(([value, label, group, what]) => ({
-  value, label, group: GROUPS[group].label, cells: GROUPS[group].cells, help: GROUPS[group].cells ? `${what} ${CELLS}` : what,
+  value, label, group: GROUPS[group].label, cells: GROUPS[group].cells, what, help: GROUPS[group].cells ? `${what} ${CELLS}` : what,
 }));
+const helpOf = (choice, picture) => (choice.cells && !picture ? `${choice.what} ${CELLS_WINDOW}` : choice.help);
 
 /** What a saved or given effect means: the name of one of the 19, or `off` for Off and for anything else. */
 export function effectOf(value) {
@@ -60,6 +64,7 @@ const SIZES = [
 
 const SIZE_TITLE = 'How large the game draws its picture. A smaller picture is stretched to the window with sharp pixels: a chunkier, retro look, and the cells that the screen effects need. Full is the size of the window.';
 const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. At Full size the game\'s picture has the pixels of your screen, so the effects that draw cells show little: choose a smaller Picture size for them. The Brightness setting still applies.';
+const EFFECT_TITLE_WINDOW = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. The game draws at the size of your window, so its picture has the pixels of your screen and the effects that draw cells show little. The Brightness setting still applies.';
 const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leaves it as the game draws it.';
 
 /** The controls of the settings model, as HTML for options.stage.model: Picture size (only for a game that can take a size: `picture`), Screen effect and Brightness. */
@@ -72,9 +77,9 @@ ${SIZES.map(([value, label, help]) => `    <option value="${value}" data-help="$
 </label>
 ` : '';
   const groups = GROUPS.map((group) => `    <optgroup label="${escape(group.label)}" data-family data-help="${escape(group.help)}">
-${EFFECT_CHOICES.filter((c) => c.group === group.label).map((c) => `      <option value="${c.value}" data-help="${escape(c.help)}">${escape(c.label)}</option>`).join('\n')}
+${EFFECT_CHOICES.filter((c) => c.group === group.label).map((c) => `      <option value="${c.value}" data-help="${escape(helpOf(c, picture))}">${escape(c.label)}</option>`).join('\n')}
     </optgroup>`).join('\n');
-  return `${size}<label class="pick" title="${escape(EFFECT_TITLE)}">
+  return `${size}<label class="pick" title="${escape(picture ? EFFECT_TITLE : EFFECT_TITLE_WINDOW)}">
   <span>Effects</span>
   <select id="effect" aria-label="Screen effect">
     <option value="off" data-help="No effect.">Off</option>
@@ -96,7 +101,7 @@ export function brightnessOf(value) {
  * they were when the page was left.
  * picture: { size(width, height) } of the game, when it can take a size.  load(): the module of the display (display.js), asked for the first time an effect other than Off
  * is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the game is asked for a size again.
- * Returns { apply(), display }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask).  A game that
+ * Returns { apply(), display, stop(), start() }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask).  A game that
  * is at Full and has never been asked is not asked at all, so a player who touches nothing costs the game nothing.  After that the game is asked again whenever the choice or
  * the frame's box changes: the game takes the size of the window again on its own when the window changes (the engine does), so the shell says it once more.
  */
@@ -104,7 +109,7 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
   const { el, prefs } = core;
 
   // ---- Screen effect
-  let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0;
+  let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0, stopped = false;
   const fail = (message) => {
     effect = 'off';
     if (el.effect) el.effect.value = 'off';
@@ -120,6 +125,7 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
       try { module = await load(); } catch (error) { return fail(error?.message || 'the effects could not be loaded'); }
       if (turn !== wanted) return;                                          // (another choice came while the code loaded)
       display = module.createDisplay({ frame: el.frame, source: el.canvas, onProblem: fail });
+      if (stopped) display.pause();                                         // (the game has ended already)
     }
     display.show(name);
   }
@@ -152,6 +158,7 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
   let up = false, asked = false, timer = 0;
   function ask() {
     if (!picture || !up || !el.picturesize) return;
+    if (!el.frame.clientWidth || !el.frame.clientHeight) return;            // (the stage is hidden: the box is asked for when it is back, the observer below says so)
     const divisor = divisorOf(el.picturesize.value);
     if (divisor === 1 && !asked) return;
     // in CSS pixels: the frame's box over the divisor, with no device pixel ratio in it. A game that draws at device resolution multiplies by the ratio itself (the Xash3D engine
@@ -171,11 +178,18 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
       chunk();
       ask();
     });
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(ask, debounce); }).observe(el.frame);
+    const later = () => { clearTimeout(timer); timer = setTimeout(ask, debounce); };
+    if (typeof ResizeObserver === 'function') new ResizeObserver(later).observe(el.frame);
+    // the engine takes the size of the screen itself when the page goes fullscreen (and the one of the window when it leaves): the shell says its own once more, after it
+    el.frame.ownerDocument.addEventListener('fullscreenchange', later);
   }
 
   return {
     apply() { up = true; ask(); },
     get display() { return display; },
+    /** The game has ended: the display stops copying (its effect stays on the last picture). */
+    stop() { stopped = true; display?.pause(); },
+    /** The game runs (again). */
+    start() { stopped = false; display?.resume(); },
   };
 }

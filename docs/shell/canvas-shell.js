@@ -46,7 +46,7 @@ export function createCanvasShell(options) {
   if (options.keys) checkKeysProvider(options.keys);
   // the words of the bar that are about a game with a picture of 320x200 and a scaler (Raptor's) are put right for a game with its own canvas; the game's own come over them
   const texts = {
-    video: 'How the picture is shown: how large the game draws it, the screen effects and the brightness.',
+    video: options.picture ? 'How the picture is shown: how large the game draws it, the screen effects and the brightness.' : 'How the picture is shown: the screen effects and the brightness.',
     interface: 'How the page looks around the picture: the FPS counter, the UI Scale of the game bar and these menus, whether the game bar stays visible, and whether closing the page asks first.',
     ...options.bar?.texts,
   };
@@ -85,7 +85,7 @@ export function createCanvasShell(options) {
     storageProblem: page.storageProblem,
     get running() { return core.running; },
     /** For a game with options.picture: the game is up, so it is asked for the size of the Picture size choice (the game's page calls this once its engine runs). */
-    picture: { apply: () => canvasVideo.apply() },
+    picture: { apply: () => canvasVideo.apply(), get display() { return canvasVideo.display; } },
     /** The game's volumes have other values now (another game started): the sliders are set from options.volumes[].get() again. */
     refreshVolumes() { bound?.refresh(); },
     /** Shows the stage (the game's loader is the game's to hide). */
@@ -95,12 +95,14 @@ export function createCanvasShell(options) {
       input.start();
       core.running = true;
       video.start();
+      canvasVideo.start();
       core.el.canvas.focus();
     },
     /** The game does not run any more (it exited or failed). */
     stop() {
       core.running = false;
       video.stop();
+      canvasVideo.stop();
     },
   };
 }
