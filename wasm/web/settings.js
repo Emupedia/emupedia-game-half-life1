@@ -22,7 +22,7 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 	const key = settingsKey(id);
 	// looked up when needed: with storage blocked, merely reading globalThis.localStorage throws
 	const store = () => storage ?? globalThis.localStorage;
-	let queued = false;
+	let queued = false, halted = false;
 
 	// what is stored, as path -> text
 	function kept() {
@@ -34,6 +34,7 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 	}
 
 	function keep(FS) {
+		if (halted) return;
 		try {
 			const texts = kept();
 			let changed = false;
@@ -70,6 +71,18 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 		},
 
 		keep,
+
+		/** Nothing is kept from now on. The page does this when it has just forgotten everything: the running engine writes its settings again as the page
+		 * closes (see engine.js), and they must not come back. */
+		halt() {
+			halted = true;
+		},
+
+		/** What the page kept for a file (a path as in FILES), or null: the shell's sliders start from the engine's own settings in it. */
+		text(path) {
+			const text = kept()[path];
+			return typeof text === 'string' ? text : null;
+		},
 
 		changed(FS) {
 			if (queued) return;
