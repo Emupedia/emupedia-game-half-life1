@@ -2,13 +2,15 @@
 // Writes the published site into docs/ at the root of the repository, the folder GitHub Pages serves, and records where every file came
 // from in wasm/docs/published-files.md. The folder is replaced as a whole.
 //
-//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--out=docs]
+//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--shell=<the shell's web folder>] [--out=docs]
 //
 // The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js and xash.wasm,
 // which are the engine rebuilt with the sound smoothing restored (wasm/recipe/build-engine.sh). Every one of them is checked against the
-// SHA256SUMS of its build before anything is touched.
+// SHA256SUMS of its build before anything is touched.  The page's shell (the Emupedia shell, a git submodule at wasm/shell) goes to docs/shell/: only the files that its
+// entry for a game with its own canvas imports.
 
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,15 +58,42 @@ const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes
 	.map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).replace(/\\/g, '/'))
 	.sort();
 
-function origin(file) {
+// ---- the shell: the files of its web/ folder that the page's entry needs, and no others (the scaler and renderer code is most of the folder)
+export const SHELL_ENTRY = 'canvas-shell.js';
+// import x from './y.js', import './y.js', export ... from './y.js' and import('./y.js'); and the files a module names with asset('name') (the pictures it shows)
+const IMPORT = /\b(?:import|export)\s*(?:[^'";]*?\bfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]|\bimport\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
+const ASSET = /\basset\(\s*['"]([^'"`$]+)['"]\s*\)/g;
+
+/** The files, relative to dir, of entry and everything it imports, with the assets those modules name. A file that is needed and is not there is an error. */
+export function shellClosure(entry, dir) {
+	const seen = new Set();
+	const visit = (file, needer) => {
+		if (seen.has(file)) return;
+		if (!fs.existsSync(path.join(dir, file))) throw new Error(`${file}, which ${needer} needs, is not in ${dir}`);
+		seen.add(file);
+		if (!file.endsWith('.js')) return;
+		const text = fs.readFileSync(path.join(dir, file), 'utf8');
+		const near = (name) => path.posix.normalize(path.posix.join(path.posix.dirname(file), name));
+		for (const match of text.matchAll(IMPORT)) visit(near(match[1] ?? match[2]), file);
+		for (const match of text.matchAll(ASSET)) visit(near(match[1]), file);
+	};
+	visit(entry, 'the page');
+	return [...seen].sort();
+}
+
+/** What goes to docs/shell/: the entry's files, and the style sheet the page links. */
+export const shellFiles = (dir) => [...new Set([...shellClosure(SHELL_ENTRY, dir), 'style.css'])].sort();
+
+function origin(file, shellCommit = '') {
 	const built = ENGINE_FILES.find((f) => f.to === file);
 	if (built) return [built.source, built.tools];
+	if (file.startsWith('shell/')) return [`wasm/shell${shellCommit ? ` at ${shellCommit}` : ''}`, 'copied'];
 	if (file.startsWith('images/')) return ['the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9)', 'copied'];
 	if (file.startsWith('.')) return ['wasm/pack-web.mjs', 'written'];
 	return [`wasm/web/${file}`, 'copied'];
 }
 
-export function pack({ engine, rebuilt, out, report }) {
+export function pack({ engine, rebuilt, shell, shellCommit = '', out, report }) {
 	out = path.resolve(out);
 	if (contains(out, root) || contains(wasm, out) || path.dirname(out) === out) throw new Error(`refusing to empty ${out}: it is, or holds, the sources`);
 	// .nojekyll is the mark of a folder this script wrote: anything else that has files in it is someone's work
@@ -73,9 +102,14 @@ export function pack({ engine, rebuilt, out, report }) {
 	}
 	checkedBuild(engine, ENGINE_FILES.filter((f) => !f.rebuilt));
 	checkedBuild(rebuilt, ENGINE_FILES.filter((f) => f.rebuilt));
+	const shellList = shellFiles(shell);                   // (before anything is touched: a file the entry needs and the folder lacks stops the pack)
 
 	fs.rmSync(out, { recursive: true, force: true });
 	fs.cpSync(web, out, { recursive: true });
+	for (const file of shellList) {
+		fs.mkdirSync(path.dirname(path.join(out, 'shell', file)), { recursive: true });
+		fs.copyFileSync(path.join(shell, file), path.join(out, 'shell', file));
+	}
 	for (const { from, to, rebuilt: isRebuilt } of ENGINE_FILES) {
 		fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
 		fs.copyFileSync(path.join(isRebuilt ? rebuilt : engine, from), path.join(out, to));
@@ -85,7 +119,7 @@ export function pack({ engine, rebuilt, out, report }) {
 	fs.writeFileSync(path.join(out, '.gitattributes'), '* -text\n*.wasm -diff\nxash3d/raw.js -diff\n');
 
 	const rows = filesUnder(out).map((file) => {
-		const [source, tools] = origin(file);
+		const [source, tools] = origin(file, shellCommit);
 		return `| \`${file}\` | ${source} | ${tools} | ${sha256(path.join(out, file))} |`;
 	});
 	fs.writeFileSync(report, [
@@ -105,9 +139,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 	const engine = path.resolve(option('engine', path.join(root, '..', 'xash3d-fwgs-yohimik.git', 'browser-1.2.2')));
 	const rebuilt = path.resolve(option('rebuilt', path.join(root, '..', 'hl1-engine-build', 'patched', 'dist')));
+	const shell = path.resolve(option('shell', path.join(wasm, 'shell', 'web')));
+	let shellCommit = '';
+	try { shellCommit = execFileSync('git', ['-C', path.dirname(shell), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout: the rows say no commit */ }
 	const out = path.resolve(option('out', path.join(root, 'docs')));
 	try {
-		const count = pack({ engine, rebuilt, out, report: path.join(wasm, 'docs', 'published-files.md') });
+		const count = pack({ engine, rebuilt, shell, shellCommit, out, report: path.join(wasm, 'docs', 'published-files.md') });
 		console.log(`wrote ${count} files to ${out}`);
 	} catch (error) {
 		console.error(error.message);
