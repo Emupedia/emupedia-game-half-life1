@@ -152,3 +152,21 @@ test('a file that is only a name has no records, and an empty write makes the da
 	`);
 	assert.deepEqual(got, { files: [], list: ['hldm'] });
 });
+
+test('a request error of a write rejects with a reason, never null, and changes nothing', { skip }, async () => {
+	const got = await run(`
+		// a database whose timestamp index is unique: the second file of one write has the same time stamp, and its put fails as a request (not as a thrown error)
+		await new Promise((resolve, reject) => {
+			const r = indexedDB.open('/emupedia-half-life-saves/hc', 21);
+			r.onupgradeneeded = () => { r.result.createObjectStore('FILE_DATA').createIndex('timestamp', 'timestamp', { unique: true }); };
+			r.onsuccess = () => { r.result.close(); resolve(); };
+			r.onerror = () => reject(r.error);
+		});
+		const when = new Date(0);
+		const store = createIdbStore({ now: () => when });
+		let reason = 'it did not reject';
+		try { await store.writeFolder('hc', [{ name: 'a.sav', bytes: bytes('JSAV a') }, { name: 'b.sav', bytes: bytes('JSAV b') }]); } catch (e) { reason = e === null ? 'null' : typeof e?.message === 'string' && e.message ? 'an error with a message' : 'no message'; }
+		return { reason, files: await store.readFolder('hc') };
+	`);
+	assert.deepEqual(got, { reason: 'an error with a message', files: [] });
+});

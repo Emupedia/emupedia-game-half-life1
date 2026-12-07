@@ -6,7 +6,7 @@
 // games, settings.js has the real stored settings):
 //   store     { available(), list(): ids of the entries that have saved games, readFolder(id): [{ name, bytes }], writeFolder(id, files): all or nothing }
 //   settings  { read(id): { 'valve/config.cfg': text, ... }, write(id, texts) }
-// halt() stops what the running game would write by itself (settings.halt(), saves.halt()): it comes before anything is written.
+// halt() stops what the running game would write by itself (settings.halt(), saves.halt()): it comes before anything is written; resume() lets it write again when an import failed.
 
 import { GAMES } from './games.js';
 
@@ -30,24 +30,37 @@ function textOf(bytes) {
 	}
 }
 const titleOf = (id) => GAMES.find((game) => game.id === id).title;
+// a rejection is not always an Error (an IndexedDB request can give null)
+const why = (error) => (error && error.message) || (error ? String(error) : 'no reason was given');
 
 /** The object the shell's bar takes as `data`. */
-export function createDataFiles({ store, settings, halt = () => {} }) {
+export function createDataFiles({ store, settings, halt = () => {}, resume = () => {} }) {
 	return {
 		accept: '.zip,.sav,.bmp,.cfg,.json',
 		edition: () => '',
 		available: () => store.available(),
 
+		/** The files of every entry, and, as `notes` on the array, a sentence for what could not be read (the export is a backup: one entry's trouble does not stop the others). */
 		async files() {
-			const out = [];
-			const have = await store.list();
+			const out = [], notes = [];
+			let have = [];
+			try {
+				have = await store.list();
+			} catch (error) {
+				notes.push(`The browser would not say which saved games it keeps (${why(error)}), so none are in this file.`);
+			}
 			for (const id of IDS) {
 				if (have.includes(id)) {
-					for (const { name, bytes } of await store.readFolder(id)) if (SAVE_FILE.test(name)) out.push({ name: `${id}/valve/save/${name}`, bytes });
+					try {
+						for (const { name, bytes } of await store.readFolder(id)) if (SAVE_FILE.test(name)) out.push({ name: `${id}/valve/save/${name}`, bytes });
+					} catch (error) {
+						notes.push(`${titleOf(id)}: its saved games could not be read (${why(error)}), so they are not in this file.`);
+					}
 				}
 				const texts = settings.read(id);
 				for (const path of CONFIGS) if (typeof texts[path] === 'string') out.push({ name: `${id}/${path}`, bytes: encode(texts[path]) });
 			}
+			out.notes = notes;
 			return out;
 		},
 
@@ -101,12 +114,22 @@ export function createDataFiles({ store, settings, halt = () => {} }) {
 		},
 
 		/** Writes what read() sorted out. The running game is stopped from writing first; an entry's saved games are one all-or-nothing write, and its settings follow only
-		 * when they were written. The first failure ends it, and is the shell's to tell. */
+		 * when they were written. The first failure ends it: the game may write again (nothing it would overwrite was imported after that), and the Error that goes to the shell
+		 * says why and which entries' saved games had been imported by then. */
 		async apply(parts) {
 			halt();
-			for (const { id, files, configs } of parts.entries) {
-				if (files.length) await store.writeFolder(id, files);
-				if (Object.keys(configs).length) settings.write(id, { ...settings.read(id), ...configs });
+			const imported = [];
+			try {
+				for (const { id, files, configs } of parts.entries) {
+					if (files.length) {
+						await store.writeFolder(id, files);
+						imported.push(titleOf(id));
+					}
+					if (Object.keys(configs).length) settings.write(id, { ...settings.read(id), ...configs });
+				}
+			} catch (error) {
+				resume();
+				throw new Error(imported.length ? `${why(error)} (saved games already imported: ${imported.join(', ')})` : why(error));
 			}
 		},
 	};

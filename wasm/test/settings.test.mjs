@@ -167,3 +167,13 @@ test('settings written by writeStored are the ones a game of that entry starts w
 	writeStored('hc', { 'valve/config.cfg': CONFIG }, storage);
 	assert.deepEqual(applied(make('hc', { storage }).settings), { 'valve/config.cfg': CONFIG });
 });
+
+test('after resume what the engine writes is kept again', () => {
+	const { settings, storage } = make();
+	settings.halt();
+	settings.keep(fakeFS({ '/rodir/valve/config.cfg': CONFIG }));
+	assert.equal(storage.writes, 0);
+	settings.resume();
+	settings.keep(fakeFS({ '/rodir/valve/config.cfg': CONFIG }));
+	assert.equal(storage.writes, 1);
+});

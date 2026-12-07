@@ -10,7 +10,12 @@ const STORE = 'FILE_DATA', VERSION = 21, FILE_MODE = 33206;                // (I
 const IDS = GAMES.map((game) => game.id);
 
 const request = (req) => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
-const completed = (tx) => new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error ?? new Error('the browser stopped keeping the data')); tx.onerror = () => reject(tx.error); });
+// (a request error reaches tx.onerror before the abort, with its reason in the event: tx.error is still null then, and a rejection with null says nothing to anyone)
+const completed = (tx) => new Promise((resolve, reject) => {
+	tx.oncomplete = () => resolve();
+	tx.onabort = () => reject(tx.error ?? new Error('the browser stopped keeping the data'));
+	tx.onerror = (event) => reject(tx.error ?? event?.target?.error ?? new Error('the browser would not keep the data'));
+});
 
 /** Opens a database that is there, and does not make one that is not (null then): looking at an entry must not leave a database behind. */
 function openExisting(indexedDB, name) {

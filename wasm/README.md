@@ -58,7 +58,12 @@ do not run are read straight from their IndexedDB databases (`web/idb-store.js`,
 `timestamp`, a record for each file at its full path with `{ timestamp, mode: 33206, contents }`). An import accepts only those names, checks each file (a saved game starts with `JSAV` and is at most
 8 MB, a picture starts with `BM` and has its saved game, a config is text of at most 64 KB; what fails is listed as not used), asks what it will import, and replaces a saved game of the same name
 (the others stay), an entry's saved games in one all-or-nothing write and its settings after them. The page's writers for the running entry (its settings as the page closes, the
-saved games' store passes) are stopped first, or they would undo it; the page then reloads. `node wasm/roundtrip-check.mjs` checks all of this on the real engine.
+saved games' store passes) are stopped first, or they would undo it; the page then reloads. If the import fails, the running game may write again, the player is told why and which entries'
+saved games had already been imported, and the entry that failed has its saved games unchanged. An export gives what it can: an entry that cannot be read is left out with a note, which the bar says
+after the download. `node wasm/roundtrip-check.mjs` runs an export and an import between two Chrome profiles on the real engine (the second with a game running) and checks the saved games, the stored
+settings with the binding, the choice of the game bar, the key and the saved games in the engine afterwards, and that a ZIP with nothing usable changes nothing; with `--keep` it also leaves a
+picture of the engine's own Load game screen, which is looked at by eye. That a saved game of the same name is replaced and the others stay, that a write fails all or nothing, that the saved
+games' writer stays stopped and that a failed import lets the game write again are checked by the unit tests (`data-files.test.mjs`, `idb-store.test.mjs`, `saves.test.mjs`), not by that run.
 
 Copies kept before the sound smoothing came back (version 2 of the stored copy, below) hold `s_lerping "0"`: the engine wrote its default into every config.cfg while the setting did
 nothing. The first visit after the change drops that line from the copy once, so the engine's default applies; what a player sets from then on is kept like any other setting.

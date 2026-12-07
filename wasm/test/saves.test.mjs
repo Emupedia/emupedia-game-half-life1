@@ -166,3 +166,17 @@ test('before halt a change is stored as always', async () => {
 	await tick();
 	assert.equal(writes(fs).length, 1);
 });
+
+test('after resume a change is stored again, and a flush waits for the store as before', async () => {
+	const { fs, saves, run } = await restored();
+	saves.halt();
+	saves.changed();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 0);
+	saves.resume();
+	saves.changed();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 1);
+});
