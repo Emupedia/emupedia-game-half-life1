@@ -85,6 +85,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     const made = document.createElement('canvas');
     made.className = 'display';
     made.setAttribute('aria-hidden', 'true');
+    made.hidden = true;                                                    // (it is opaque black until it has drawn: it shows with its first picture)
     const context = made.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: keepBuffer });
     if (!context) {
       onProblem('WebGL 2 is not available in this browser, so the screen effects cannot be drawn');
@@ -92,7 +93,13 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     }
     canvas = made;
     gl = context;
-    canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); lost = true; });
+    canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      lost = true;
+      shown = false;                                                       // (a lost context is black: the game's own canvas shows until the display has drawn again)
+      frame.classList.remove('effect');
+      canvas.hidden = true;
+    });
     canvas.addEventListener('webglcontextrestored', () => { setup(); lost = false; });
     setup();
     source.after(canvas);
@@ -107,6 +114,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   function draw() {
     if (lost) return;
     if (!frame.clientWidth || !frame.clientHeight) return;                 // (the stage is hidden, at the menu: nobody sees it)
+    measure();                                                             // (the observer reports a box that came back only after this frame's callbacks)
     const w = source.width, h = source.height;
     if (!w || !h) return;                                                  // (the game's canvas has no size until the engine has made its window)
     if (canvas.width !== want[0] || canvas.height !== want[1]) { canvas.width = want[0]; canvas.height = want[1]; }
@@ -129,6 +137,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     copies++;
     if (!shown) {                                                          // (the game's own canvas goes away only now that the display has a picture)
       shown = true;
+      canvas.hidden = false;
       frame.classList.add('effect');
     }
   }
@@ -164,7 +173,6 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
       if (!ensureCanvas()) return;
       effect = name;
       measure();
-      canvas.hidden = false;
       if (!paused && !handle && !timer) handle = requestAnimationFrame(tick);
     },
     /** No effect: the game's canvas shows as it is, and nothing is copied. */

@@ -38,13 +38,13 @@ function memorySettings(initial = {}) {
 	const items = new Map(Object.entries(initial));
 	return { items, events: [], read: (id) => ({ ...(items.get(id) ?? {}) }), write(id, texts) { this.events.push(`settings ${id}`); items.set(id, { ...texts }); } };
 }
-function make({ folders = {}, settings = {}, prepare = null, slowHalt = false } = {}) {
+function make({ folders = {}, settings = {}, prepare = null, slowHalt = false, haltFails = false } = {}) {
 	const store = memoryStore(folders), stored = memorySettings(settings), events = [];
 	// one list of what happened, in order, across the halt, the store and the settings
 	const write = store.writeFolder, put = stored.write.bind(stored);
 	store.writeFolder = async (id, files, remove) => { try { await write(id, files, remove); events.push(`write ${id}`); } catch (e) { events.push(`write ${id} failed`); throw e; } };
 	stored.write = (id, texts) => { events.push(`settings ${id}`); put(id, texts); };
-	const halt = slowHalt ? () => { events.push('halt'); return new Promise((resolve) => setTimeout(() => { events.push('halted'); resolve(); }, 20)); } : () => events.push('halt');
+	const halt = haltFails ? () => { events.push('halt'); return Promise.reject(new Error('the browser storage did not answer')); } : slowHalt ? () => { events.push('halt'); return new Promise((resolve) => setTimeout(() => { events.push('halted'); resolve(); }, 20)); } : () => events.push('halt');
 	const data = createDataFiles({ store, settings: stored, halt, resume: () => events.push('resume'), ...(prepare ? { prepare: () => prepare({ stored, events }) } : {}) });
 	return { data, store, stored, events };
 }
@@ -266,19 +266,14 @@ test('an export asks the page for the latest settings first, and a failure of th
 	const failing = make({ settings: { hc: { 'valve/config.cfg': CONFIG } }, prepare: () => { throw new Error('the engine is not there'); } });
 	const files = await failing.data.files();
 	assert.equal(decode(files[0].bytes), CONFIG);
-	assert.deepEqual(files.notes, []);
+	assert.equal(files.notes.length, 1);                                                      // (the file may lack a key changed a moment ago: the player is told)
+	assert.ok(files.notes[0].includes('latest settings') && files.notes[0].includes('the engine is not there'));
 });
 
-test('a file over the limit of its kind is not importable when its size is known', () => {
+test('the limits of the ZIP reader are the largest file of any kind and a total, and a name is importable whatever its size (the reader refuses a big file by name)', () => {
 	const { data } = make();
-	const MB = 1048576;
-	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav', 8 * MB), true);
-	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav', 8 * MB + 1), false);
-	assert.equal(data.importable('a.bmp', 'hc/valve/save/a.bmp', 4 * MB), true);
-	assert.equal(data.importable('a.bmp', 'hc/valve/save/a.bmp', 4 * MB + 1), false);
-	assert.equal(data.importable('opengl.cfg', 'dayone/valve/opengl.cfg', 65536), true);
-	assert.equal(data.importable('config.cfg', 'hc/valve/config.cfg', 65537), false);
-	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav'), true);                // (no size: it is looked at when it is read)
+	assert.deepEqual(data.limits, { maxSize: 8 * 1048576, maxTotal: 256 * 1048576 });
+	assert.equal(data.importable('a.sav', 'hc/valve/save/a.sav', 9 * 1048576), true);
 	assert.equal(data.importable('x.exe', 'hc/valve/x.exe', 1), false);
 });
 
@@ -329,7 +324,7 @@ test('an entry whose saved games cannot be listed is imported all the same, and 
 	const { data, store } = make({ folders: { hc: { 'a.sav': sav('a') } } });
 	store.names = async () => { throw new Error('the database is damaged'); };
 	const got = await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('new') }]);
-	assert.deepEqual(got.lines, [`• ${title('hc')}: 1 saved game`]);
+	assert.deepEqual(got.lines, [`• ${title('hc')}: 1 saved game (the saved games that are here could not be looked at: those of the same name are replaced all the same)`]);
 	assert.deepEqual(got.parts.entries[0].remove, []);
 	await data.apply(got.parts);
 	assert.ok(decode((await store.readFolder('hc'))[0].bytes).includes('new'));
@@ -339,4 +334,12 @@ test('apply waits for the halt to be over, and writes after it', async () => {
 	const { data, events } = make({ slowHalt: true });
 	await data.apply((await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }])).parts);
 	assert.deepEqual(events, ['halt', 'halted', 'write hc']);
+});
+
+test('a halt that does not come back makes apply fail before anything is written, and lets the game write again', async () => {
+	const { data, events, store } = make({ haltFails: true });
+	const got = await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }]);
+	await assert.rejects(() => data.apply(got.parts), (error) => /could not be stopped from saving/.test(error.message) && /did not answer/.test(error.message));
+	assert.deepEqual(events, ['halt', 'resume']);
+	assert.deepEqual(await store.readFolder('hc'), []);
 });
