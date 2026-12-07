@@ -1,0 +1,576 @@
+:root {
+  color-scheme: dark;
+  --bg: #0d0f12;
+  --panel: #161a20;
+  --line: #2a313b;
+  --text: #e6e9ee;
+  --muted: #8d97a5;
+  --accent: #e8a33d;
+  --accent-ink: #1a1305;
+  --danger: #d9534f;
+  --radius: 10px;
+  --gutter: 16px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100dvh;
+}
+
+/* The game stage is the whole window, with nothing around it (an ultrawide monitor can show a much larger picture); the loader, which
+ * is only there until a game has been picked, is a comfortable column with a margin of its own. */
+main {
+  width: 100%;
+  margin: 0 auto;
+  display: grid;
+}
+
+#loader { width: min(calc(100% - 2 * var(--gutter)), 980px); margin: var(--gutter) auto; justify-self: center; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--gutter);
+}
+.panel.loading > :not(.status) { display: none; }          /* while the page decides what to start: only what it is doing (host.js, showLoader) */
+
+.drop {
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 28px var(--gutter);
+  text-align: center;
+  transition: border-color .15s, background .15s;
+}
+.drop.over, .drop:focus-visible { border-color: var(--accent); background: rgba(232, 163, 61, .06); outline: none; }
+.drop .big { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; font-weight: 600; }
+.hint { margin: 0 auto 16px; max-width: 56ch; color: var(--muted); }
+code, kbd {
+  font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: #20262e; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px;
+}
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.btn {
+  appearance: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 38px; padding: 0 14px;
+  font: inherit; color: var(--text);
+  background: #20262e; border: 1px solid var(--line); border-radius: 8px;
+  cursor: pointer; user-select: none;
+}
+.btn:hover { border-color: #3a4452; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.danger { color: #f0a5a2; }
+.btn.danger:hover { border-color: var(--danger); }
+
+.status { margin: 12px 0 0; min-height: 1.5em; color: var(--muted); text-align: center; }
+.status.error { color: #f0a5a2; }
+
+/* The game shows 320x200 on a 4:3 monitor, so pixels are 1.2x taller than wide.  --room is the height the picture may take: the window's, or, while the
+ * device's keyboard is up (web/touch.js), what is left above it. */
+.frame {
+  --aspect: 4 / 3;
+  --room: 100dvh;
+  position: relative;
+  width: min(100%, calc(var(--room) * 4 / 3));
+  min-width: min(100%, 320px, calc(var(--room) * 4 / 3));
+  margin: 0 auto;
+  aspect-ratio: var(--aspect);
+  background: #000;
+  overflow: hidden;
+}
+.frame.square { --aspect: 16 / 10; width: min(100%, calc(var(--room) * 1.6)); }
+
+/* A game that draws its own canvas (dom.js, buildStage's canvas option): the frame is the whole window and the game's canvas fills it. */
+.frame.canvas-game { width: 100%; height: var(--room); min-width: 0; aspect-ratio: auto; }
+.frame > canvas.game-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+
+/* "Stretch to fill": the picture takes the whole frame area whatever its shape. */
+.frame.fill { width: 100%; height: var(--room); min-height: min(240px, var(--room)); aspect-ratio: auto; }
+
+#screen {
+  display: block; width: 100%; height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+  outline: none;
+  cursor: none;
+}
+.frame.smooth #screen { image-rendering: auto; }
+
+/* The canvas of a WebGL / WebGPU renderer: over the game's canvas (host.js gives it the same box), out of the way of the mouse.  The game's
+ * canvas stays under it for the keyboard focus and the pointer, and is made invisible. */
+.gl-screen {
+  position: absolute; left: 0; top: 0; display: block;
+  image-rendering: pixelated; pointer-events: none;
+}
+.frame.smooth .gl-screen { image-rendering: auto; }
+#screen.gpu { opacity: 0; }
+/* Brightness (host.js): the picture, under the scanline mask, which keeps its dark rows */
+.frame.bright #screen, .frame.bright .gl-screen { filter: brightness(var(--bright)); }
+
+/* what a shortcut key just did (or a hint, such as when the sound starts), for a moment over the picture.  It is over the picture like the bar, so it follows the UI Scale (--u, below);
+ * a long one at a large size in a narrow window wraps instead of running out of the picture */
+.toast {
+  position: absolute; left: 50%; top: calc(14 * var(--u)); transform: translateX(-50%); z-index: 25;
+  box-sizing: border-box; width: max-content; max-width: calc(100% - 20 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u)); border-radius: calc(6 * var(--u)); background: rgba(0, 0, 0, .74); color: #fff;
+  font: 600 calc(14 * var(--u))/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity .15s;
+}
+.toast.show { opacity: 1; }
+
+/* The mask of the fake scanlines and the aperture grille: one pixel for each pixel of the screen (host.js sizes and places it
+ * over the picture), multiplied with whatever is under it, and out of the way of the mouse. */
+#scanmask {
+  display: none; position: absolute; left: 0; top: 0;
+  mix-blend-mode: multiply; pointer-events: none; image-rendering: pixelated;
+}
+.frame.capture #screen { cursor: none; }
+.frame.by-finger #b-capture { display: none; }                  /* a finger (touch.js): there is no mouse to capture */
+.frame.bar-cursor #screen { cursor: default; }      /* over the bar: the mouse cursor is shown (bar.js) */
+
+/* Widescreen: a 16:9 stage; the picture keeps its own shape in the middle and a blurred copy of it fills the sides. */
+#backdrop { display: none; }
+.frame.wide #backdrop {
+  display: block; position: absolute; inset: -8%; width: 116%; height: 116%;
+  filter: blur(18px) brightness(.55);
+  pointer-events: none;
+}
+.frame.wide:not(:fullscreen, .browser-full) {
+  --picture: 4 / 3;
+  width: min(100%, calc(var(--room) * 16 / 9));
+  aspect-ratio: 16 / 9;
+}
+.frame.wide.square:not(:fullscreen, .browser-full) { --picture: 16 / 10; }
+.frame.wide:not(:fullscreen, .browser-full) #screen {
+  position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  height: 100%; width: auto; aspect-ratio: var(--picture);
+}
+.frame.wide.fill:not(:fullscreen, .browser-full) { width: 100%; height: var(--room); aspect-ratio: auto; }
+.frame.wide.fill:not(:fullscreen, .browser-full) #screen { left: 0; transform: none; width: 100%; aspect-ratio: auto; }
+
+.frame:is(:fullscreen, .browser-full) { width: 100vw; height: 100vh; aspect-ratio: auto; display: grid; place-items: center; }
+/* F11 (bar.js, the class browser-full) looks as the page's own fullscreen does: the browser gives that one these by itself (the whole window, no least or greatest size) */
+.frame.browser-full { margin: 0; width: 100%; height: 100dvh; min-width: 0; min-height: 0; max-width: none; }
+/* The backdrop is positioned, and a positioned element paints over one that is not, whatever their order: out of fullscreen the
+ * picture is absolutely placed (above), in fullscreen it sits in the grid and the backdrop would blur all of it. */
+.frame.wide:is(:fullscreen, .browser-full) #screen { position: relative; }
+.frame:is(:fullscreen, .browser-full) #screen { width: min(100vw, var(--room) * 4 / 3); height: min(var(--room), 100vw * 3 / 4); }
+.frame.square:is(:fullscreen, .browser-full) #screen { width: min(100vw, var(--room) * 1.6); height: min(var(--room), 100vw / 1.6); }
+.frame.fill:is(:fullscreen, .browser-full) { width: 100vw; height: 100vh; }
+.frame.fill:is(:fullscreen, .browser-full) #screen { width: 100vw; height: var(--room); }
+/* the device's keyboard is up: the picture at the top, above it, and no bar over what little there is */
+.frame.typing:is(:fullscreen, .browser-full) { align-items: start; align-content: start; }
+.frame.typing .bar, .frame.typing .mini { display: none; }
+
+/* the game has ended or stopped: its message and Restart, over the picture; it follows the UI Scale like the toast */
+.overlay {
+  position: absolute; inset: 0;
+  display: grid; align-content: center; justify-items: center; gap: calc(10 * var(--u));
+  padding: calc(16 * var(--u));
+  background: rgba(0, 0, 0, .78);
+  text-align: center;
+}
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font-size: calc(20 * var(--u)); }
+.overlay pre {
+  margin: 0; max-width: 100%; max-height: min(60vh, 28em); overflow: auto;     /* a percentage here collapsed to about five lines */
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  font: calc(12 * var(--u))/1.5 ui-monospace, Consolas, monospace; color: #c8d0da; text-align: left;
+}
+.overlay .btn { min-height: calc(38 * var(--u)); padding: 0 calc(14 * var(--u)); border-radius: calc(8 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1.35; }
+
+[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .pop, .pop * { animation: none !important; }
+}
+
+/* Music chip choice in the bar. */
+.pick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
+.pick select {
+  min-height: 38px; padding: 0 10px; font: inherit; line-height: 1.5; color: var(--text);
+  background: #20262e; border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+}
+.pick select:hover { border-color: #3a4452; }
+.pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- The bar over the bottom of the picture (web/bar.js) -------------------------------------------------------------------------
+ * One row of icon buttons on a gradient, as in EmulatorJS: it shows when the pointer is near the bottom edge and hides a few seconds
+ * later.  A button's explanation is a bubble above it; the settings (the dropdowns of the page) are a panel that opens above the bar. */
+/* The UI Scale (the slider of the settings, web/bar.js, kept in the browser): --ui on the frame is 1 at 100%; every size of the bar, its bubbles and the panel is a
+ * number of --u, which is one pixel times that, so the whole of it grows and shrinks together (real sizes, not a transform: what the page measures stays true). */
+.frame { --u: calc(1px * var(--ui, 1)); }   /* (bar.js sets --ui at once, to the size chosen or the one the window suggests; this is what shows before it runs) */
+.bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; align-items: center; gap: calc(2 * var(--u));
+  padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u));                       /* thin: the game has buttons at the bottom of its screen (F1 help) */
+  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .74));
+  color: #fff;
+  font: calc(13 * var(--u))/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  transition: opacity .35s ease, transform .35s ease;
+  pointer-events: none;                       /* the empty parts of the bar are not there for the mouse: a click goes to the game under them */
+}
+.bar > * { pointer-events: auto; }
+.bar-hidden { opacity: 0; transform: translateY(100%); }
+.bar-hidden > * { pointer-events: none; }
+.bar > .bar-spacer, .bar > .stats { pointer-events: none; }
+.bar-spacer { flex: 1; }
+/* the Emupedia logo at the left end of the bar: a link to Emupedia (bar.js picks the domain), with a bubble like the buttons' */
+.bb.logo { width: auto; height: calc(26 * var(--u)); padding: 0 calc(4 * var(--u)); margin: 0 calc(4 * var(--u)) 0 calc(1 * var(--u)); text-decoration: none; }
+.bb.logo .bar-logo { display: block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); pointer-events: none; user-select: none; }
+.bb.logo:hover, .bb.logo:focus-visible { background: rgba(255, 255, 255, .16); color: inherit; }
+/* the minimal game bar (bar.js): a single icon, the Emupedia logo, in the chosen corner of the picture, with a dark backing of its own; the bar opens where Bar position puts it */
+.bb.mini { position: absolute; z-index: 21; width: auto; height: calc(26 * var(--u)); padding: 0 calc(4 * var(--u)); background: rgba(0, 0, 0, .5); color: #fff; transition: opacity .35s ease, background .2s ease; }
+.bb.mini:hover, .bb.mini:focus-visible { background: rgba(0, 0, 0, .75); color: #fff; }
+.bb.mini .bar-logo { display: block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); pointer-events: none; user-select: none; }
+.bb.mini[data-corner="bl"] { left: calc(9 * var(--u)); bottom: calc(3 * var(--u)); }
+.bb.mini[data-corner="br"] { right: calc(9 * var(--u)); bottom: calc(3 * var(--u)); }
+.bb.mini[data-corner="tl"] { left: calc(9 * var(--u)); top: calc(3 * var(--u)); }
+.bb.mini[data-corner="tr"] { right: calc(9 * var(--u)); top: calc(3 * var(--u)); }
+.bb.mini[data-corner^="t"] .tip { bottom: auto; top: 100%; margin: calc(10 * var(--u)) 0 0; transform-origin: 0 0; }
+.bb.mini.mini-hidden { opacity: 0; pointer-events: none; }      /* (faded out, but the keyboard still reaches it) */
+.bb.mini[hidden] { display: none; }
+/* the first-time hint of the minimal bar (bar.js): the icon's bubble held open, on touch screens too */
+.bb.show-tip .tip { display: block; opacity: 1; transform: none; }
+
+/* Bar position (bar.js, the data-pos of the bar).  At the top, what it opens (the bubbles, the volume slider, the settings) goes downwards */
+.bar[data-pos="top"] { top: 0; bottom: auto; padding: calc(3 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); background: linear-gradient(rgba(0, 0, 0, .74), rgba(0, 0, 0, 0)); }
+.bar-hidden[data-pos="top"] { transform: translateY(-100%); }
+.bar[data-pos="top"] .tip:not(.tip-float) { bottom: auto; top: 100%; margin: calc(10 * var(--u)) 0 0; transform: translateY(calc(-6 * var(--u))) scale(.96); transform-origin: 0 0; }
+.bar[data-pos="top"] .bb:hover .tip:not(.tip-float), .bar[data-pos="top"] .bb:focus-visible .tip:not(.tip-float) { transform: none; }
+.bar[data-pos="top"] .vol-group::before { bottom: auto; top: 100%; }
+.bar[data-pos="top"] .vol-group:not([data-vol="h"]) .vol { bottom: auto; top: calc(100% + var(--vol-gap) + var(--vol-len) - 10 * var(--u)); }
+.bar[data-pos="top"] .vol-group:not([data-vol="h"]) .tip { top: calc(2 * var(--u)); right: 100%; margin: 0 calc(10 * var(--u)) 0 0; transform: translateX(calc(6 * var(--u))) scale(.96); transform-origin: 100% 0; }
+.bar[data-pos="top"] .vol-group:not([data-vol="h"]) .bb:hover .tip, .bar[data-pos="top"] .vol-group:not([data-vol="h"]) .bb:focus-visible .tip { transform: none; }
+.bar[data-pos="top"] .pop { bottom: auto; top: 100%; transform-origin: 100% 0; animation-name: pop-in-down; --nav-y: calc(-7 * var(--u)); }
+.bar[data-pos="top"] .pop.closing { animation: pop-out-up .15s ease-in forwards; }
+@keyframes pop-in-down { from { opacity: 0; transform: translateY(calc(-10 * var(--u))) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes pop-out-up { to { opacity: 0; transform: translateY(calc(-6 * var(--u))) scale(.98); } }
+/* at a side, a column of the same buttons from the logo at the top to Fullscreen at the bottom, with the gap between the two groups; what it opens goes beside it */
+.bar[data-pos="left"], .bar[data-pos="right"] { top: 0; bottom: 0; flex-direction: column; padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)); }
+.bar[data-pos="left"] { right: auto; background: linear-gradient(to right, rgba(0, 0, 0, .74), rgba(0, 0, 0, 0)); }
+.bar[data-pos="right"] { left: auto; padding: calc(8 * var(--u)) calc(3 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); background: linear-gradient(to left, rgba(0, 0, 0, .74), rgba(0, 0, 0, 0)); }
+.bar-hidden[data-pos="left"] { transform: translateX(-100%); }
+.bar-hidden[data-pos="right"] { transform: translateX(100%); }
+.bar[data-pos="left"] .bb.logo, .bar[data-pos="right"] .bb.logo { margin: 0 0 calc(4 * var(--u)); width: calc(26 * var(--u)); padding: 0; }
+.bar[data-pos="left"] .stats, .bar[data-pos="right"] .stats { width: calc(26 * var(--u)); margin: 0 0 calc(4 * var(--u)); white-space: normal; text-align: center; font-size: calc(10 * var(--u)); line-height: 1.15; }
+.bar[data-pos="left"] .tip:not(.tip-float), .bar[data-pos="right"] .tip:not(.tip-float) { bottom: auto; top: 0; margin: 0; transform: scale(.96); }
+.bar[data-pos="left"] .tip:not(.tip-float) { left: 100%; right: auto; margin-left: calc(10 * var(--u)); }
+.bar[data-pos="right"] .tip:not(.tip-float) { left: auto; right: 100%; margin-right: calc(10 * var(--u)); }
+.bar[data-pos="left"] .bb:hover .tip:not(.tip-float), .bar[data-pos="left"] .bb:focus-visible .tip:not(.tip-float),
+.bar[data-pos="right"] .bb:hover .tip:not(.tip-float), .bar[data-pos="right"] .bb:focus-visible .tip:not(.tip-float) { transform: none; }
+/* the horizontal volume slider of a column opens beside the sound button (the vertical one opens above it, as in a row) */
+.bar[data-pos="left"] .vol-group[data-vol="h"] .vol, .bar[data-pos="right"] .vol-group[data-vol="h"] .vol { position: absolute; top: 50%; bottom: auto; width: var(--vol-len); margin: calc(-10 * var(--u)) 0 0; background: rgba(29, 29, 29, .94); border-radius: calc(10 * var(--u)); box-shadow: 0 0 0 calc(6 * var(--u)) rgba(29, 29, 29, .94), 0 calc(4 * var(--u)) calc(16 * var(--u)) rgba(0, 0, 0, .5); }
+.bar[data-pos="left"] .vol-group[data-vol="h"] .vol { left: calc(100% + var(--vol-gap)); right: auto; }
+.bar[data-pos="right"] .vol-group[data-vol="h"] .vol { left: auto; right: calc(100% + var(--vol-gap)); }
+.bar[data-pos="left"] .vol-group[data-vol="h"]::before, .bar[data-pos="right"] .vol-group[data-vol="h"]::before { display: block; top: 0; bottom: 0; width: var(--vol-gap); height: auto; }
+.bar[data-pos="left"] .vol-group[data-vol="h"]::before { left: 100%; right: auto; }
+.bar[data-pos="right"] .vol-group[data-vol="h"]::before { left: auto; right: 100%; }
+.bar[data-pos="left"] .pop, .bar[data-pos="right"] .pop { top: auto; bottom: calc(8 * var(--u)); width: min(calc(340 * var(--u)), var(--pop-w, calc(340 * var(--u)))); }
+.bar[data-pos="left"] .pop { left: 100%; right: auto; transform-origin: 0 100%; }
+.bar[data-pos="right"] .pop { left: auto; right: 100%; transform-origin: 100% 100%; }
+.stats { margin: 0 calc(8 * var(--u)); color: rgba(255, 255, 255, .78); font-size: calc(12 * var(--u)); font-variant-numeric: tabular-nums; white-space: nowrap; }   /* the bar's own font */
+
+.bb {
+  appearance: none; position: relative; flex: none;
+  display: inline-grid; place-items: center;
+  width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: 0; padding: 0;
+  border: 0; border-radius: calc(6 * var(--u)); background: transparent; color: inherit; cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+.bb svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; transition: transform .3s ease; }
+.bb:hover, .bb:focus-visible { background: var(--accent); color: var(--accent-ink); }
+.bb:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* a switch that is on: the accent colour and a dot under the icon */
+.bb[aria-pressed="true"]:not(.plain) { color: var(--accent); }
+.bb[aria-pressed="true"]:not(.plain)::after {
+  content: ""; position: absolute; bottom: 1px; left: 50%; width: calc(3 * var(--u)); height: calc(3 * var(--u)); margin-left: calc(-1.5 * var(--u)); border-radius: 50%; background: currentColor;
+}
+.bb[aria-pressed="true"]:not(.plain):hover, .bb[aria-pressed="true"]:not(.plain):focus-visible { color: var(--accent-ink); }
+.bb[aria-expanded="true"] svg { transform: rotate(45deg); }
+#b-sound[aria-pressed="true"] .ic-off, #b-sound[aria-pressed="false"] .ic-on { display: none; }
+#b-sound[data-zero] .ic-on { display: none; }                     /* a volume of 0 is silence: the muted speaker, as when the sound is off */
+#b-sound[data-zero] .ic-off { display: inline; }
+.ic-exit { display: none; }
+.frame:is(:fullscreen, .browser-full) .ic-enter { display: none; }
+.frame:is(:fullscreen, .browser-full) .ic-exit { display: inline; }
+
+.tip {
+  position: absolute; left: 0; bottom: 100%; z-index: 3; margin-bottom: calc(10 * var(--u));
+  width: max-content; max-width: min(calc(280 * var(--u)), 70vw); padding: calc(6 * var(--u)) calc(9 * var(--u));
+  border-radius: calc(6 * var(--u)); background: rgba(255, 255, 255, .95); color: #2b3238;
+  /* the font is set here, not inherited: a bubble inside a <button> would take the browser's own button font (small, not scaled by --u, another family) and one inside a link or the panel the
+   * bar's, so the bubbles of the buttons, the logo and the menu rows would all look different */
+  font: 400 calc(13 * var(--u))/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: normal; text-transform: none;
+  box-shadow: 0 1px calc(3 * var(--u)) rgba(0, 0, 0, .35);
+  text-align: left; white-space: normal; pointer-events: none;
+  opacity: 0; transform: translateY(calc(6 * var(--u))) scale(.96); transform-origin: 0 100%;
+  transition: opacity .15s ease .3s, transform .15s ease .3s;
+}
+.bb:hover .tip, .bb:focus-visible .tip { opacity: 1; transform: none; }
+.bb[aria-expanded="true"] .tip { display: none; }
+.tip-float { bottom: auto; margin: 0; z-index: 5; transform-origin: 100% 50%; transform: translateX(calc(6 * var(--u))) scale(.97); transition: opacity .12s ease, transform .12s ease; }   /* the bubble of a row of the panel: bar.js puts it at the left of the panel */
+.tip-float.on { opacity: 1; transform: none; }
+.tip-label { display: block; font-weight: 700; }
+.tip-help { display: block; margin-top: calc(2 * var(--u)); font-size: calc(12 * var(--u)); font-weight: 400; color: #4a545b; }
+
+/* The volume: a vertical slider that opens above the sound button while the pointer (or the keyboard) is on the button or the slider.  It is the same horizontal input,
+ * turned a quarter round about its left end (that end is the bottom, so a louder volume is higher); --vol-len is how long the track is, --vol-gap the room
+ * between the button and the slider, which an invisible strip of the group (::before) bridges so that the slider stays open while the pointer crosses it.
+ * The bubble of the sound button goes to the left of the button, level with it (the slider is above it). */
+.vol-group { position: relative; display: flex; align-items: center; flex: none; --vol-len: calc(96 * var(--u)); --vol-gap: calc(12 * var(--u)); }
+.vol-group::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--vol-gap); }
+.vol-group:not([data-vol="h"]) .tip { left: auto; right: 100%; top: auto; bottom: calc(2 * var(--u)); margin: 0 calc(10 * var(--u)) 0 0; transform: translateX(calc(6 * var(--u))) scale(.96); transform-origin: 100% 100%; }
+.vol-group:not([data-vol="h"]) .bb:hover .tip, .vol-group:not([data-vol="h"]) .bb:focus-visible .tip { transform: none; }
+/* lying down (the setting Vertical volume slider is off): the slider grows out of the button to its right, in the bar itself, as the volume control of the bar was before the vertical one
+ * (it takes room in the row while it is open), and the bubble is above the button as for the others */
+.vol-group[data-vol="h"]::before { display: none; }
+.vol-group[data-vol="h"] .vol { position: static; width: 0; margin: 0; transform: none; background: transparent; box-shadow: none; border-radius: 0; transition: width .25s ease, opacity .25s ease, margin .25s ease; }
+.vol-group[data-vol="h"]:hover .vol, .vol-group[data-vol="h"]:focus-within .vol { width: calc(84 * var(--u)); margin: 0 calc(6 * var(--u)) 0 calc(2 * var(--u)); }
+.vol {
+  position: absolute; left: 50%; bottom: calc(100% + var(--vol-gap) - 10 * var(--u)); width: var(--vol-len); height: calc(20 * var(--u)); margin: 0;
+  transform-origin: 0 50%; transform: rotate(-90deg);
+  background: rgba(29, 29, 29, .94); border-radius: calc(10 * var(--u)); box-shadow: 0 0 0 calc(6 * var(--u)) rgba(29, 29, 29, .94), 0 calc(4 * var(--u)) calc(16 * var(--u)) rgba(0, 0, 0, .5);
+  opacity: 0; pointer-events: none; transition: opacity .2s ease;
+}   /* (closed, it takes no mouse events) */
+.vol-group:hover .vol, .vol-group:focus-within .vol { opacity: 1; pointer-events: auto; }
+
+/* The range inputs (the volume in the bar, the UI Scale in the settings), drawn here so that the track, the thumb and the filled part grow with the UI Scale: a native one keeps
+ * its own thin size.  The filled part is --p of the input (a percentage that bar.js keeps).  One rule for each engine: a selector one engine does not know drops the whole rule. */
+.vol, .pop .prange input { --track: calc(6 * var(--u)); --thumb: calc(16 * var(--u)); -webkit-appearance: none; appearance: none; cursor: pointer; }
+.pop .prange input { background: transparent; }
+.vol::-webkit-slider-runnable-track, .pop .prange input::-webkit-slider-runnable-track { height: var(--track); border-radius: var(--track); background: linear-gradient(to right, var(--accent) var(--p, 0%), rgba(255, 255, 255, .24) var(--p, 0%)); }
+.vol::-webkit-slider-thumb, .pop .prange input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((var(--track) - var(--thumb)) / 2); border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(2 * var(--u)) rgba(0, 0, 0, .4); }
+.vol::-moz-range-track, .pop .prange input::-moz-range-track { height: var(--track); border-radius: var(--track); background: rgba(255, 255, 255, .24); }
+.vol::-moz-range-progress, .pop .prange input::-moz-range-progress { height: var(--track); border-radius: var(--track); background: var(--accent); }
+.vol::-moz-range-thumb, .pop .prange input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(2 * var(--u)) rgba(0, 0, 0, .4); }
+
+/* the settings panel */
+.pop {
+  --row-gap: calc(3 * var(--u));   /* between the rows: the one under the pointer and the one the keyboard is on are both drawn in the accent, and must not touch */
+  position: absolute; right: calc(10 * var(--u)); bottom: 100%; z-index: 4;
+  width: min(calc(340 * var(--u)), calc(100% - calc(20 * var(--u)))); max-height: var(--pop-h, calc(320 * var(--u))); overflow-y: auto; overscroll-behavior: contain;
+  overflow-x: hidden;                               /* the rows slide in from the side: without this the panel shows a horizontal scrollbar while they do (overflow-y alone makes x auto) */
+  padding: calc(6 * var(--u)); border: 1px solid rgba(255, 255, 255, .14); border-radius: calc(8 * var(--u));
+  background: rgba(29, 29, 29, .94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 calc(6 * var(--u)) calc(22 * var(--u)) rgba(0, 0, 0, .5);
+  color: #cfd4da; text-align: left;
+  transform-origin: 100% 100%;                      /* it grows from the gear, at its lower right corner */
+  animation: pop-in .2s cubic-bezier(.2, .8, .2, 1);
+  --nav-x: 0px; --nav-y: calc(7 * var(--u));         /* where the rows come from (see .nav below) */
+}
+@keyframes pop-in { from { opacity: 0; transform: translateY(calc(10 * var(--u))) scale(.97); } to { opacity: 1; transform: none; } }
+.pop.closing { animation: pop-out .15s ease-in forwards; pointer-events: none; }
+@keyframes pop-out { to { opacity: 0; transform: translateY(calc(6 * var(--u))) scale(.98); } }
+/* browsing: the rows of a list come one after the other (bar.js numbers them in --i, and puts .nav on the panel when the list changed): from the right when a
+   section opens, from the left when it is left, from below when the panel opens */
+.pop[data-nav="fwd"] { --nav-x: calc(16 * var(--u)); --nav-y: 0px; }
+.pop[data-nav="back"] { --nav-x: calc(-16 * var(--u)); --nav-y: 0px; }
+.pop.nav > * { animation: row-in .28s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 22ms); }
+@keyframes row-in { from { opacity: 0; transform: translate(var(--nav-x), var(--nav-y)); } }
+.pop .prow {
+  appearance: none; display: flex; align-items: center; gap: calc(10 * var(--u)); width: 100%; min-height: calc(32 * var(--u)); margin: 0 0 var(--row-gap); padding: calc(5 * var(--u)) calc(10 * var(--u));
+  border: 0; border-radius: calc(5 * var(--u)); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color .14s ease, color .14s ease, transform .1s ease;
+}
+.pop .prow:hover, .pop .prow:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
+.pop .prow:active:not([aria-disabled="true"]) { transform: scale(.985); }
+.pop .prow[aria-disabled="true"] { opacity: .42; cursor: default; }
+.pop .prow[aria-disabled="true"]:hover { background: transparent; color: inherit; }
+.pop .rl { flex: none; }
+/* the icon of a row (bar.js ICON): in the grey of the values, in the colour of the text when the row is lit, in the accent when a switch is on */
+.pop .ico { flex: none; display: inline-flex; width: calc(18 * var(--u)); height: calc(18 * var(--u)); margin-right: calc(-2 * var(--u)); color: #8d97a5; transition: color .14s ease; }
+.pop .ico.ico-click { cursor: pointer; }
+.pop .ico.on { color: var(--accent); }                            /* (the speaker of the Volume row while the sound is off) */
+.pop .ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pop .prow:hover .ico, .pop .prow:focus-visible .ico, .pop .back .ico, .pop .danger .ico { color: inherit; }
+.pop .prow[aria-disabled="true"]:hover .ico { color: #8d97a5; }
+.pop .prow[aria-checked="true"] .ico { color: var(--accent); }
+.pop .prow[aria-checked="true"]:hover .ico, .pop .prow[aria-checked="true"]:focus-visible .ico { color: inherit; }
+.pop .prange .ico { margin-right: 0; }
+.pop .prange.mix .rl { width: 7em; }                           /* the three volumes: their sliders one under the other */
+.pop .rv { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8d97a5; }
+.pop .prow:hover .rv, .pop .prow:focus-visible .rv { color: inherit; }
+.pop .prow[aria-disabled="true"]:hover .rv { color: #8d97a5; }
+/* the switch of a toggle row (Widescreen filler, Quick fades, Sub-pixel scroll, Keep game bar visible): aria-checked of the row says whether it is on */
+.pop .sw { position: relative; flex: none; width: calc(38 * var(--u)); height: calc(22 * var(--u)); margin-left: auto; border-radius: calc(11 * var(--u)); background: rgba(255, 255, 255, .24); transition: background .15s ease; }
+.pop .sw::after { content: ""; position: absolute; top: calc(3 * var(--u)); left: calc(3 * var(--u)); width: calc(16 * var(--u)); height: calc(16 * var(--u)); border-radius: 50%; background: #fff; box-shadow: 0 1px calc(2 * var(--u)) rgba(0, 0, 0, .4); transition: transform .15s ease, background .15s ease; }
+.pop [aria-checked="true"] .sw { background: var(--accent); }
+.pop [aria-checked="true"] .sw::after { transform: translateX(calc(16 * var(--u))); }
+.pop .prow:hover .sw, .pop .prow:focus-visible .sw { background: rgba(26, 19, 5, .3); }
+.pop .prow:hover[aria-checked="true"] .sw, .pop .prow:focus-visible[aria-checked="true"] .sw { background: var(--accent-ink); }
+.pop .prow:hover[aria-checked="true"] .sw::after, .pop .prow:focus-visible[aria-checked="true"] .sw::after { background: var(--accent); box-shadow: none; }
+.pop .pinfo { display: flex; align-items: baseline; gap: calc(10 * var(--u)); min-height: calc(28 * var(--u)); margin-bottom: var(--row-gap); padding: calc(5 * var(--u)) calc(10 * var(--u)); border-radius: calc(5 * var(--u)); }
+.pop .pinfo:hover { background: rgba(255, 255, 255, .06); }
+.pop .pinfo .rv { color: #cfd4da; font-variant-numeric: tabular-nums; }
+.pop .prange { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: calc(32 * var(--u)); margin-bottom: var(--row-gap); padding: calc(5 * var(--u)) calc(10 * var(--u)); border-radius: calc(5 * var(--u)); }
+.pop > :last-child { margin-bottom: 0; }
+.pop .prange:hover { background: rgba(255, 255, 255, .06); }
+.pop .prange input { flex: 1; min-width: 0; height: calc(24 * var(--u)); margin: 0; }
+.pop .prange.pcolour input { flex: none; width: calc(44 * var(--u)); height: calc(24 * var(--u)); padding: 0; border: 1px solid rgba(255, 255, 255, .3); border-radius: calc(5 * var(--u)); background: none; }
+.pop .prange.pcolour .rl { flex: 1; }
+.pop .prange input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pop .prange .rv { flex: none; min-width: 3.4em; margin-left: 0; text-align: right; color: #cfd4da; font-variant-numeric: tabular-nums; }
+.pop .listen .rv { color: var(--accent); font-weight: 600; }
+.pop .listen:hover .rv, .pop .listen:focus-visible .rv { color: inherit; }
+.pop .go::after { content: ""; flex: none; margin-left: calc(2 * var(--u)); border: calc(4 * var(--u)) solid transparent; border-left-color: currentColor; border-right-width: 0; opacity: .7; transition: transform .16s ease; }
+.pop .go:hover::after, .pop .go:focus-visible::after { transform: translateX(calc(3 * var(--u))); }      /* the arrow leans into the section it opens */
+.pop .opt .rl { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }             /* a long name (the SoundFont's file) goes on to the next line */
+.pop .ck { flex: none; width: calc(14 * var(--u)); font-weight: 700; color: var(--accent); }
+.pop [aria-checked="true"] > .ck { animation: ck-in .24s cubic-bezier(.3, 1.6, .5, 1) backwards; }      /* the tick of a choice pops in when it is made */
+@keyframes ck-in { from { opacity: 0; transform: scale(.3); } }
+.pop .prow:hover .ck, .pop .prow:focus-visible .ck { color: inherit; }
+.pop .back { margin-bottom: calc(4 * var(--u)); padding-left: calc(8 * var(--u)); font-weight: 600; border-bottom: 1px solid rgba(255, 255, 255, .12); border-radius: calc(5 * var(--u)) calc(5 * var(--u)) 0 0; }
+.pop .back::before { content: ""; flex: none; border: calc(4 * var(--u)) solid transparent; border-right-color: currentColor; border-left-width: 0; opacity: .7; transition: transform .16s ease; }
+.pop .back:hover::before, .pop .back:focus-visible::before { transform: translateX(calc(-3 * var(--u))); }
+.pop .grp { padding: calc(9 * var(--u)) calc(10 * var(--u)) calc(3 * var(--u)); color: #8d97a5; font-size: calc(11 * var(--u)); letter-spacing: .06em; text-transform: uppercase; }
+.pop .sep { height: 1px; margin: calc(5 * var(--u)) calc(4 * var(--u)); background: rgba(255, 255, 255, .12); }
+.pop .danger { color: #f0a5a2; }
+.pop .danger:hover, .pop .danger:focus-visible { background: var(--danger); color: #fff; }
+.pop .note { padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(8 * var(--u)); color: #8d97a5; font-size: calc(12 * var(--u)); }
+.pop .note.warn { margin-bottom: calc(4 * var(--u)); border-radius: calc(5 * var(--u)); background: rgba(217, 83, 79, .16); color: #f0c4c2; }
+.pop .ptext { padding: calc(8 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)); font-size: calc(13 * var(--u)); line-height: 1.5; white-space: normal; }
+.pop .ptext p { margin: 0 0 calc(9 * var(--u)); }
+.pop .ptext p:last-child { margin-bottom: calc(2 * var(--u)); }
+.pop .ptext kbd { font-size: calc(11 * var(--u)); }
+.pop .ptext b { color: #fff; }
+.pop .ptext a { color: var(--accent); }
+.pop .ptext .about-block h3 { margin: 0 0 calc(7 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.3; text-align: center; color: #fff; }
+
+/* About: the game, then Emupedia, each with its logo above its name and its description */
+.pop .ptext .about-block { padding-bottom: calc(6 * var(--u)); }
+.pop .ptext .about-block + .about-block { margin-top: calc(8 * var(--u)); padding-top: calc(14 * var(--u)); border-top: 1px solid rgba(255, 255, 255, .12); }
+.pop .ptext .about-logo { display: block; margin: calc(4 * var(--u)) auto calc(9 * var(--u)); object-fit: contain; filter: drop-shadow(0 calc(3 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, .5)); }
+
+/* How to play: the keys and buttons as the game has them now (web/bar.js howToHtml), on the keys of web/keys/ */
+.how { --cap: calc(34 * var(--u)); padding: 0 0 calc(2 * var(--u)); font-size: calc(13 * var(--u)); line-height: 1.4; }
+.how .compact { --cap: calc(28 * var(--u)); }
+.how h3 { display: flex; align-items: center; gap: calc(8 * var(--u)); margin: calc(14 * var(--u)) 0 calc(8 * var(--u)); color: #fff; font-size: calc(11 * var(--u)); font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.how h3::after { content: ""; flex: 1; order: 2; height: 1px; background: rgba(255, 255, 255, .12); }
+.how .how-sec:first-child h3 { margin-top: calc(2 * var(--u)); }
+.how .tag { order: 1; padding: 1px calc(7 * var(--u)); border-radius: calc(9 * var(--u)); background: var(--accent); color: var(--accent-ink); font-size: calc(10 * var(--u)); letter-spacing: .04em; }
+.how .cap { display: block; flex: none; width: auto; height: var(--cap); }
+.how .cap[src$="/SPACE.svg"] { width: calc(112 * var(--u)); height: auto; }
+.how .cap[src$="/keypad-plus.svg"] { height: calc(var(--cap) * 109.22 / 53.531); }       /* the "+" of the number pad is two keys tall (the other caps are 53 x 53.5, this one 53 x 109.2) */
+.how .cap-text { display: inline-flex; align-items: center; justify-content: center; min-width: var(--cap); padding: 0 calc(8 * var(--u)); border: 1px solid #62686e; border-bottom-width: calc(3 * var(--u)); border-radius: calc(5 * var(--u));
+  background: linear-gradient(#e6e6e6, #b4b4b4); color: #2b2b2b; font: 600 calc(11 * var(--u))/1 system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap; }
+.how .caps { display: flex; align-items: center; gap: calc(3 * var(--u)); }
+.how .caps.stack { flex-direction: column; align-items: flex-start; }                     /* keys one over the other, as the "-" and the "+" of the number pad */
+.how .caps.arrows { display: grid; grid-template-columns: repeat(3, var(--cap)); }
+.how .caps.arrows > span { display: block; height: var(--cap); }
+.how .caps.six { display: grid; grid-template-columns: repeat(6, var(--cap)); gap: calc(3 * var(--u)); }
+.how .what { display: inline-flex; align-items: center; gap: calc(7 * var(--u)); min-width: 0; color: #cfd4da; }
+.how .dot { flex: none; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; background: var(--c, #8d97a5); }
+.a0 { --c: #e8a33d; }
+.a1 { --c: #5aa9e6; }
+.a2 { --c: #6cc788; }
+.a3 { --c: #e8625a; }
+.how .how-keys { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: calc(8 * var(--u)) calc(14 * var(--u)); margin: 0; padding: 0; list-style: none; }
+.how .how-keys li { display: contents; }
+.how .how-mouse { display: flex; align-items: center; gap: calc(16 * var(--u)); }
+.how .mouse { flex: none; width: calc(54 * var(--u)); height: calc(74 * var(--u)); }
+.how .mbody { fill: #262b32; stroke: #6b7482; stroke-width: 2; }
+.how .mbtn { fill: var(--c, #8d97a5); fill-opacity: .9; }
+.how .mline { fill: none; stroke: #6b7482; stroke-width: 2; }
+.how .how-list { display: grid; flex: 1; gap: calc(8 * var(--u)); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.how .how-list li { display: grid; gap: 1px; }
+.how .how-list b { color: #fff; font-weight: 600; }
+.pop .how .how-note { margin: calc(9 * var(--u)) 0 0; color: #8d97a5; font-size: calc(12 * var(--u)); line-height: 1.45; }
+
+@media (max-width: 560px) {
+  /* a picture this small has no room for the panel: it is a sheet at the bottom of the window, over the page (tap outside to close) */
+  .pop { position: fixed; left: calc(8 * var(--u)); right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); width: auto; max-height: min(70dvh, calc(480 * var(--u))); }
+  .bar[data-pos] .pop { top: auto; left: calc(8 * var(--u)); right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); width: auto; }      /* the sheet stays at the bottom, whichever edge the bar is on */
+}
+@media (hover: none) {
+  .tip { display: none; }
+}
+
+/* The frames-per-second counter (host.js; data-fps of the frame is off, bar, tl, tr, bl or br).  Over the picture it shows for the four corners, always;
+ * the bar's own readout of the same number (.stats) only for bar; for off neither shows.  The corners keep clear of where the bar comes (the data-barpos of the frame, below). */
+.fps {
+  position: absolute; z-index: 15; display: none; padding: 1px calc(7 * var(--u)); border-radius: calc(4 * var(--u));
+  background: rgba(0, 0, 0, .5); color: #fff; pointer-events: none;
+  font: 600 calc(12 * var(--u))/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px calc(2 * var(--u)) rgba(0, 0, 0, .6);
+}
+.frame[data-fps="tl"] .fps, .frame[data-fps="tr"] .fps, .frame[data-fps="bl"] .fps, .frame[data-fps="br"] .fps { display: block; }
+.frame[data-fps="tl"] .fps { top: calc(8 * var(--u)); left: calc(8 * var(--u)); }
+.frame[data-fps="tr"] .fps { top: calc(8 * var(--u)); right: calc(8 * var(--u)); }
+.frame[data-fps="bl"] .fps { bottom: calc(44 * var(--u)); left: calc(8 * var(--u)); }
+.frame[data-fps="br"] .fps { bottom: calc(44 * var(--u)); right: calc(8 * var(--u)); }
+/* Bar position and the minimal icon (bar.js, the data-barpos and data-mini of the frame).  With the bar elsewhere than the bottom, the counter's bottom corners go down to the edge; a
+ * corner with the icon in it moves past the icon; a corner on the bar's edge moves past the bar.  (The same specificity: the order of these rules matters.)  A toast goes under a top bar */
+.frame:not([data-barpos="bottom"])[data-fps="bl"] .fps, .frame:not([data-barpos="bottom"])[data-fps="br"] .fps { bottom: calc(8 * var(--u)); }
+.frame[data-mini="tl"][data-fps="tl"] .fps, .frame[data-mini="tr"][data-fps="tr"] .fps { top: calc(34 * var(--u)); }
+.frame[data-mini="bl"][data-fps="bl"] .fps, .frame[data-mini="br"][data-fps="br"] .fps { bottom: calc(34 * var(--u)); }
+.frame[data-barpos="top"][data-fps="tl"] .fps, .frame[data-barpos="top"][data-fps="tr"] .fps { top: calc(44 * var(--u)); }
+.frame[data-barpos="left"][data-fps="tl"] .fps, .frame[data-barpos="left"][data-fps="bl"] .fps { left: calc(44 * var(--u)); }
+.frame[data-barpos="right"][data-fps="tr"] .fps, .frame[data-barpos="right"][data-fps="br"] .fps { right: calc(44 * var(--u)); }
+.frame[data-barpos="top"] .toast { top: calc(48 * var(--u)); }
+.frame:not([data-fps="bar"]) .stats, .bar-tight .stats { display: none; }
+
+/* Touch controls (web/touch.js): a layer over the whole window, whatever the size of the picture; only its parts take touches.  Under the bar and its panel.
+ * In a mission (.playing) the joystick's zone is the whole window, under the buttons (they come after it), with the weapons at the right; Esc is always there, Pause in a mission, Keyboard outside one. */
+.touch {
+  position: fixed; inset: 0; z-index: 12; pointer-events: none; color: #fff; font: 600 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.touch[hidden] { display: none; }
+.tc-zone { position: absolute; inset: 0; display: none; pointer-events: auto; touch-action: none; }
+.touch.playing.stick .tc-zone { display: block; }                 /* (Steer with: Virtual Joystick) */
+.tc-b {
+  display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 2px solid rgba(255, 255, 255, .55); border-radius: 50%;
+  background: rgba(0, 0, 0, .45); color: inherit; font: inherit; font-size: 12px; pointer-events: auto; touch-action: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tc-b.down, .tc-b:active { background: rgba(232, 163, 61, .85); border-color: var(--accent); color: var(--accent-ink); }
+.tc-b[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.tc-b[aria-pressed="true"]:active { color: var(--accent-ink); }
+/* the weapons: on a tall screen two by two under the picture, on a wide one a column beside it; above where the bar comes */
+.tc-keys {
+  position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom));
+  display: none; grid-template-areas: "auto one" "two fire"; gap: 12px; align-items: center; justify-items: center;
+}
+.touch.playing .tc-keys { display: grid; }
+.tc-auto { grid-area: auto; width: 48px; height: 48px; }
+.tc-slot1 { grid-area: one; }
+.tc-slot2 { grid-area: two; }
+.tc-fire { grid-area: fire; width: 84px; height: 84px; font-size: 15px; }
+/* Esc, and Pause or Keyboard: under the picture on a tall screen, in the top corner on a wide one */
+.tc-util { position: absolute; top: calc(var(--picture-end, 40vh) + 10px); left: 10px; right: 10px; display: flex; justify-content: space-between; }
+.tc-util .tc-b { width: auto; min-width: 64px; height: 36px; padding: 0 12px; border-radius: 18px; }
+.tc-util .tc-esc { margin-right: auto; }
+.tc-pause { display: none !important; }
+.touch.playing .tc-pause { display: grid !important; }
+.touch.playing .tc-keyboard { display: none; }
+@media (orientation: landscape) {
+  .tc-keys { grid-template-areas: "auto" "one" "two" "fire"; gap: 10px; }
+  .tc-util { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: auto; flex-direction: column; gap: 8px; }
+  .tc-util .tc-b { min-width: 0; width: 76px; }
+}
+/* the text box behind the Keyboard button: on the page, for the device's keyboard to open, and not to be seen */
+.tc-type { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; }
+/* the page's own keyboard (On-screen keyboard: this page's): along the bottom of the window, the picture fitted above it as above the device's */
+.tc-osk {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 660px); box-sizing: border-box; display: grid; gap: 4px;
+  padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-radius: 10px 10px 0 0; background: #151a20; pointer-events: auto; touch-action: none;
+}
+.tc-osk[hidden] { display: none; }
+.tc-row { display: flex; gap: 4px; }
+.tc-key {
+  flex: 1 1 0; min-width: 0; height: 34px; padding: 0; border: 0; border-radius: 6px; background: #323b45; color: #fff; font: inherit; font-size: 15px;
+  cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.tc-key:active { background: var(--accent); color: var(--accent-ink); }
+.tc-key[data-do="enter"] { flex-grow: 1.5; }
+.tc-key[data-do="space"] { flex-grow: 2.4; font-size: 12px; }

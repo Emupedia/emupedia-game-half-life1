@@ -1,6 +1,7 @@
+// From emupedia-game-half-life1, wasm/web/mouse.js at commit 61520765 (GPL-3.0-or-later with the Xash3D FWGS engine it was made for).
 // Mouse look. The engine reads how far the mouse moved from the browser's pointer lock, and turns the view by that much times the
 // sensitivity. By default Chrome on Windows works the distance out from the cursor, which it keeps putting back in the middle of the
-// window, and a quick move then arrives as single events of hundreds of pixels. Measured on this page with the mouse locked: events of
+// window, and a quick move then arrives as single events of hundreds of pixels. Measured on the Half-Life 1 page with the mouse locked: events of
 // 490, 670 and 150 to 290 pixels, in either direction, in a game that turns the view 0.066 degrees for each pixel. A 490-pixel event is a
 // 32-degree jump of the camera.
 //

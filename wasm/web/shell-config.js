@@ -1,0 +1,93 @@
+// What the Half-Life page tells the Emupedia shell (wasm/shell, see createCanvasShell in its web/canvas-shell.js) about the game: the sound effects and music
+// sliders of the settings panel, the About text, what Forget data deletes, and the keys to ask the browser for in fullscreen.
+
+import { GAMES } from './games.js';
+import { saveStore } from './saves.js';
+import { settingsKey } from './settings.js';
+
+const SHELL_ID = 'half-life';
+
+/** The number a config the engine wrote (valve/config.cfg: one `name "value"` line for each setting) has for a setting, or null when it has none or not a number.
+ * The engine does not tell cases apart in a name; where a setting is written twice, the last line counts. */
+export function readCvar(text, name) {
+	if (typeof text !== 'string') return null;
+	const wanted = name.toLowerCase();
+	let value = null;
+	for (const line of text.split(/\r?\n/)) {
+		const match = /^\s*(\S+)\s+"?([^"]*)"?\s*$/.exec(line);
+		if (match && match[1].toLowerCase() === wanted) value = match[2].trim();
+	}
+	if (value === null || value === '') return null;
+	const number = Number(value);
+	return Number.isFinite(number) ? number : null;
+}
+
+// a database is gone when the browser says so, and so is one the running game still has open: that one goes as soon as the page does
+const deleteDatabase = (indexedDB, name) => new Promise((resolve) => {
+	try {
+		const request = indexedDB.deleteDatabase(name);
+		request.onsuccess = request.onerror = request.onblocked = () => resolve();
+	} catch {
+		resolve();
+	}
+});
+
+/** Deletes what the browser keeps for the game: the saved games and the key bindings and settings of every menu entry, and what the shell remembers (its volume,
+ * its choices). The downloaded game files stay, and so does the intro's "seen": forgetting is not about them. None of it throws. */
+export async function forgetEverything({ storage = undefined, indexedDB = globalThis.indexedDB } = {}) {
+	try {
+		const store = storage === undefined ? globalThis.localStorage : storage;
+		const ours = [];
+		for (let i = 0; store && i < store.length; i++) {
+			const key = store.key(i);
+			if (key?.startsWith(`${SHELL_ID}.`) || GAMES.some((game) => key === settingsKey(game.id))) ours.push(key);
+		}
+		for (const key of ours) store.removeItem(key);
+	} catch {
+		// storage the browser blocks has nothing to forget
+	}
+	if (indexedDB) await Promise.all(GAMES.map((game) => deleteDatabase(indexedDB, saveStore(game.id))));
+}
+
+const ABOUT = `<section class="about-block" data-about="game">
+  <h3>Half-Life</h3>
+  <p>Half-Life, Valve's 1998 game, runs in this page on Xash3D FWGS, a free engine for it, built for the browser. Its game files are downloaded once and kept by the browser.</p>
+</section>`;
+
+const SOUND_HELP = 'The game\'s own volume for sound effects and voices. The volume of the bar is the loudness of the whole page; this is the balance inside the game.';
+const MUSIC_HELP = 'The game\'s own volume for its music (the CD tracks).';
+
+const FORGET = 'Forget all data? This deletes the saved games, the key bindings and the settings of every Half-Life entry kept in this browser, and the choices of this bar. The game files you downloaded stay.';
+
+/** The options createCanvasShell takes for the Half-Life page.
+ * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: the volumes are set again then);
+ * settingsText(): the config of the entry that starts, as the page kept it, or null; halt(): called before Forget deletes anything, so that the running game
+ * cannot write its settings back as the page closes. storage and indexedDB are the browser's, replaceable for tests. */
+export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB }) {
+	const cvar = (name) => {
+		const value = readCvar(settingsText?.() ?? null, name);
+		return value === null ? null : Math.round(value * 100);
+	};
+	// the engine takes the volume as a fraction, with the point of the number as a point
+	const fraction = (percent) => String(Math.round(percent) / 100);
+	return {
+		id: SHELL_ID,
+		canvas,
+		stage: { label: 'Half-Life', about: ABOUT },
+		bar: { about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' } },
+		volumes: [
+			{ id: 'sfx', label: 'Sound effects', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) },
+			{ id: 'music', label: 'Music', help: MUSIC_HELP, dflt: 100, get: () => cvar('MP3Volume'), set: (percent) => engine.command(`MP3Volume ${fraction(percent)}`) }
+		],
+		forget: {
+			confirm: FORGET,
+			clear: async () => {
+				halt?.();
+				await forgetEverything({ storage, indexedDB });
+			}
+		},
+		// Escape reaches the game's menu, and Ctrl with W, T and N (duck, forward and the browser's own close tab, new tab, new window) the game
+		fullscreenKeys: ['Escape', 'KeyW', 'KeyT', 'KeyN'],
+		sdl: true
+	};
+}

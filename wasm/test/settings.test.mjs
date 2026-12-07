@@ -119,3 +119,23 @@ test('a copy without s_lerping is left as it is, and nothing is stored for a vis
 	applied(make('hc', { storage: empty }).settings);
 	assert.equal(empty.writes, 0);
 });
+
+test('the text the page kept for a file can be read, or there is none', () => {
+	const { settings, storage } = make();
+	assert.equal(settings.text('valve/config.cfg'), null);
+	settings.keep(fakeFS({ '/rodir/valve/config.cfg': CONFIG }));
+	assert.equal(make('hc', { storage }).settings.text('valve/config.cfg'), CONFIG);
+	assert.equal(make('hc', { storage }).settings.text('valve/opengl.cfg'), null);
+	assert.equal(make('dayone', { storage }).settings.text('valve/config.cfg'), null);      // (each game has its own)
+});
+
+test('after halt() nothing more is kept: a page that has just forgotten everything must not write it back as it closes', () => {
+	const { settings, storage, run } = make();
+	const files = { '/rodir/valve/config.cfg': CONFIG };
+	settings.halt();
+	settings.keep(fakeFS(files));
+	settings.changed(fakeFS(files));
+	run();
+	assert.equal(storage.writes, 0);
+	assert.equal(storage.values.size, 0);
+});

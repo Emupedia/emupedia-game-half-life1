@@ -1,0 +1,84 @@
+// Emupedia Shell (EmuShell) for a game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game, Half-Life 1 first): the stage, the game
+// bar, the settings panel and the page around the game's canvas, without the 320x200 picture, its scalers and renderers, or the DOS keyboard, mouse and touch input of
+// createShell (shell.js), none of which it imports.  A game's page calls createCanvasShell once, before it starts its module:
+//
+//   const shell = createCanvasShell({ id: 'mygame', canvas, stage: {...}, bar: {...}, volumes: [...], forget: {...}, sdl: true });
+//   shell.show();                         // the stage (the game's loader is the game's to hide); its canvas is the game's
+//   shell.start();                        // the frame counter runs, the game's canvas has the keyboard
+//   ... start the game's module ...
+//   shell.stop();                         // when it ends
+//
+// README.md describes the options.
+
+import { createBar } from './bar.js';
+import { createCore } from './core.js';
+import { buildStage } from './dom.js';
+import { createNativeInput, createNativeVideo } from './native.js';
+import { createPage } from './page.js';
+import { installSdlKit } from './sdl/index.js';
+import { createStore } from './store.js';
+import { bindVolumes, volumeControls } from './volumes.js';
+
+/**
+ * options.id              the prefix of everything kept in the browser: localStorage <id>.name, IndexedDB <id>-wasm (or options.database)
+ * options.canvas          the game's canvas (required): it is moved into the stage
+ * options.mount           where the stage is appended (default: <main>)
+ * options.stage           see buildStage (dom.js): label, model, about, soundHint, storageHint, texts
+ * options.bar             see createBar (bar.js): menu, texts, about, data, restart
+ * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
+ * options.forget          see createPage (page.js): confirm, clear
+ * options.fullscreenKeys  see createPage (page.js): the keys Keyboard Lock is asked for in fullscreen (default: Escape)
+ * options.sdl             true for an Emscripten and SDL2 game: the SDL kit (sdl/index.js) is installed, and its sound output is the one the shell's volume and mute set
+ */
+export function createCanvasShell(options) {
+  const { id, canvas } = options;
+  if (!canvas) throw new Error('createCanvasShell needs the canvas of the game');
+  const volumes = options.volumes?.length ? volumeControls(options.volumes) : null;
+
+  // the game's own volumes: their sliders in the model, and their rows after the ones the game's menu adds to the Sound section
+  const stageOptions = { ...options.stage, canvas, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}` };
+  const barOptions = { ...options.bar, menu: { ...options.bar?.menu } };
+  if (volumes) {
+    const own = barOptions.menu.sound;
+    barOptions.menu.sound = (d, ui) => { own?.(d, ui); volumes.sound(d, ui); };
+  }
+
+  const store = createStore(options.database || `${id}-wasm`);
+  buildStage(options.mount || document.querySelector('main'), stageOptions);
+  const core = createCore({ id, canvas });
+  const bar = createBar(core, barOptions);                      // first: the key it waits for in Redefine keyboard keys comes to it before anything else
+  const video = createNativeVideo(core);
+  const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys });
+  const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });
+  const bound = volumes ? bindVolumes(options.volumes) : null;
+  const kit = options.sdl ? installSdlKit({ frame: core.el.frame }) : null;
+  if (kit) page.sound.attach(kit.audio);
+
+  return {
+    core, store, bar, video, input, kit,
+    el: core.el,
+    prefs: core.prefs,
+    log: core.log,
+    toast: core.toast,
+    sound: page.sound,
+    showEnd: page.showEnd,
+    storageProblem: page.storageProblem,
+    get running() { return core.running; },
+    /** The game's volumes have other values now (another game started): the sliders are set from options.volumes[].get() again. */
+    refreshVolumes() { bound?.refresh(); },
+    /** Shows the stage (the game's loader is the game's to hide). */
+    show() { core.el.stage.hidden = false; },
+    /** The game runs from now on: the frame counter, and the keyboard is the game's. */
+    start() {
+      input.start();
+      core.running = true;
+      video.start();
+      core.el.canvas.focus();
+    },
+    /** The game does not run any more (it exited or failed). */
+    stop() {
+      core.running = false;
+      video.stop();
+    },
+  };
+}

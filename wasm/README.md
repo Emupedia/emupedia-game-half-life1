@@ -53,18 +53,18 @@ nothing. The first visit after the change drops that line from the copy once, so
 
 The mouse. In Chrome on Windows the browser's pointer lock works out how far the mouse moved from the cursor, which it keeps putting back in the middle of the window, and a quick move
 arrives as single events of hundreds of pixels. A console check on this page (a listener for `mousemove`, with the mouse locked) saw events of 490, 670 and 150 to 290 pixels in
-both directions; the game turns the view 0.066 degrees for each pixel, so one of 490 is a jump of 32 degrees. `web/mouse.js` makes the page's lock requests ask for
-`unadjustedMovement`, which has the browser read the mouse itself, and asks again the ordinary way where the platform cannot do that.
+both directions; the game turns the view 0.066 degrees for each pixel, so one of 490 is a jump of 32 degrees. The shell's SDL kit (`wasm/shell/web/sdl/pointer.js`) makes the page's lock
+requests ask for `unadjustedMovement`, which has the browser read the mouse itself, and asks again the ordinary way where the platform cannot do that.
 
-Ctrl+W. Half-Life ducks with Ctrl and walks forward with W, and Ctrl+W is also the browser's "close tab", which a page cannot cancel. `web/keyboard.js` does two things. In fullscreen,
-which the page's Fullscreen button starts, it asks Chrome's Keyboard Lock for W, T and N: Chrome and Edge only, only while the page is fullscreen, and only for keys the system lets go
-of (neither the specification nor Chrome's guide says outright that the close-tab shortcut is among them, and this has not been tested with a real Ctrl+W). And while a game runs
-the page has the browser ask "Leave site?" before the tab is closed or reloaded, which also covers a normal window and other browsers; the question is switched off before the page
-reloads itself after Quit.
+Ctrl+W. Half-Life ducks with Ctrl and walks forward with W, and Ctrl+W is also the browser's "close tab", which a page cannot cancel. The shell's page code (`wasm/shell/web/page.js`) does
+two things. In fullscreen, which the game bar's Fullscreen button starts, it asks Chrome's Keyboard Lock for Escape, W, T and N (`fullscreenKeys` in `web/shell-config.js`): Chrome and Edge only,
+only while the page is fullscreen, and only for keys the system lets go of (neither the specification nor Chrome's guide says outright that the close-tab shortcut is among them, and this has
+not been tested with a real Ctrl+W). And while a game runs the page has the browser ask "Leave site?" before the tab is closed or reloaded, which also covers a normal window and other
+browsers; the question is switched off before the page reloads itself after Quit, and by the setting "Ask before closing the page" in the game bar.
 
 The engine's sound goes through a ScriptProcessorNode (Emscripten's SDL2) whose buffers the browser asks the page's main thread to fill; a buffer that arrives late is played as
 silence, a click, and the sound then runs that much behind. The page has the node ask for buffers of 2048 frames and gives the engine them in the two pieces of 1024 it asks for
-(`web/audio.js`). Measured with a recorder on the node's output, in Chrome on a Quadro K5100M and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged
+(`wasm/shell/web/sdl/audio.js`, which also puts the game bar's volume and mute on the engine's output). Measured with a recorder on the node's output, in Chrome on a Quadro K5100M and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged
 before and 4 after; with the page busy for 20 ms, 70 before and none after. The cost is one more piece of delay, 23 ms.
 
 The voices are rough in themselves: the Hazard Course lines are 8-bit at 11025 Hz and hold sharp spikes, about three a second. The engine mixes such sounds up to 44100 Hz by
@@ -76,6 +76,16 @@ removed it, and how the rebuild was checked, are in `recipe/README.md`. `s_lerpi
 
 Day One's `gameinfo.txt` names a training map that `dayone.zip` does not have, and choosing "Hazard course" in the in-game menu then never loaded. The page drops that line
 after unpacking when the map is missing (`web/training.js`). Hazard Course has its own entry on the page.
+
+## The Emupedia shell
+
+Once a game starts, the page is the Emupedia shell (EmuShell, the submodule `shell/`, its `canvas-shell.js` entry) around the engine's own canvas: the game bar with Fullscreen and Capture mouse,
+the settings panel with the master volume and mute, an Ask before closing the page choice and Forget data. `web/shell-config.js` is what the page tells it about the game: the
+**Sound effects** and **Music** volumes (the engine's `volume` and `MP3Volume`, typed into the running engine as console commands and started from what the entry's saved `config.cfg` has), the
+About text, what Forget data deletes (the saved games, the key bindings and settings of all entries, and the choices of the bar; the downloaded game files stay) and the keys to lock in fullscreen.
+
+`pack-web.mjs` copies only the files of the shell that `canvas-shell.js` imports, and its style sheet, to `docs/shell/`. To move to another version of the shell: `git -C wasm/shell checkout <commit>`,
+`node wasm/pack-web.mjs`, and commit `wasm/shell` and `docs/`.
 
 ## Game data
 

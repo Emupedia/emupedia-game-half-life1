@@ -1,16 +1,18 @@
 /* The look of the old Emupedia page: its menu art in a 640x480 box on black. */
 
+/* the shell's style sheet comes first and sets a colour, a font size and a line height on the page: the menu is as it was without them */
 html, body {
 	height: 100%;
 	margin: 0;
+	background: #000;
 }
 
 body {
 	display: grid;
 	place-items: center;
-	background: #000;
+	min-height: 0;
 	color: #f0b43f;
-	font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+	font: 16px/normal 'Trebuchet MS', 'Segoe UI', sans-serif;
 	overflow: auto;
 }
 
@@ -98,39 +100,21 @@ progress {
 	font-size: 14px;
 }
 
+/* the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */
+.status {
+	min-height: 0;
+	color: inherit;
+	text-align: left;
+}
+
 .error {
 	color: #ff6a4d;
 }
 
-.game {
+/* the whole window while a game runs: the shell's stage (the game's canvas and the game bar) is in it */
+#shell-mount {
 	position: fixed;
 	inset: 0;
 	background: #000;
-}
-
-.game canvas {
-	display: block;
-	width: 100vw;
-	height: 100vh;
-}
-
-/* top centre: the game draws its own icons in the corners */
-.fullscreen-button {
-	position: fixed;
-	top: 8px;
-	left: 50%;
-	transform: translateX(-50%);
-	padding: 4px 10px;
-	border: 1px solid #f0b43f;
-	border-radius: 3px;
-	background: rgba(0, 0, 0, .5);
-	color: #f0b43f;
-	font: 13px 'Trebuchet MS', 'Segoe UI', sans-serif;
-	cursor: pointer;
-	opacity: .5;
-	z-index: 3;
-}
-
-.fullscreen-button:hover, .fullscreen-button:focus-visible {
-	opacity: 1;
+	overflow: hidden;
 }

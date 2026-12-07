@@ -7,21 +7,27 @@ import { startEngine } from './engine.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
 import { createSettings } from './settings.js';
-import { widenOutputBuffers } from './audio.js';
-import { requestRawMouseMovement } from './mouse.js';
-import { createLeaveGuard, lockKeysInFullscreen } from './keyboard.js';
-
-// the engine opens its sound device when the game starts; its buffers must be wide by then (see audio.js)
-for (const name of ['AudioContext', 'webkitAudioContext']) widenOutputBuffers(globalThis[name]);
-// and it asks for the mouse lock then too (see mouse.js)
-requestRawMouseMovement(globalThis.Element);
-// Ctrl+W, duck and forward, is also the browser's "close tab": the page can have the key in fullscreen, and asks before it closes otherwise (see keyboard.js)
-lockKeysInFullscreen();
-const leaving = createLeaveGuard();
+import { createCanvasShell } from './shell/canvas-shell.js';
+import { halfLifeShell } from './shell-config.js';
 
 const $ = (selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
-const view = $('.game'), canvas = $('#canvas');
+const mount = $('#shell-mount'), canvas = $('#canvas');
+
+// ---- the shell: the game bar, the settings panel and the volumes around the game's canvas (see shell-config.js). It is made here, before any engine: the engine
+// opens its sound device and asks for the mouse lock when the game starts, and the shell's SDL kit must have taken those over by then.
+
+let settings = null; // of the entry that starts
+let running = null;  // { command } of the engine, once it is up
+const shell = createCanvasShell({
+	...halfLifeShell({
+		canvas,
+		engine: { command: (text) => running?.command(text) },
+		settingsText: () => settings?.text('valve/config.cfg') ?? null,
+		halt: () => settings?.halt()
+	}),
+	mount
+});
 
 // ---- intro: the Sierra and Valve films once, then the looping logo
 
@@ -87,7 +93,7 @@ for (const game of GAMES) {
 }
 
 function showError(message) {
-	view.hidden = true;
+	mount.hidden = true;
 	container.hidden = false;
 	progress.hidden = true;
 	status.textContent = '';
@@ -110,21 +116,26 @@ const launcher = createLauncher({
 	start: ({ game, files }) => {
 		stopFilms();
 		container.hidden = true;
-		view.hidden = false;
-		leaving.on();
+		mount.hidden = false;
+		settings = createSettings(game.id);
+		shell.show();
+		shell.start();
+		shell.refreshVolumes(); // the sliders show what this entry has saved
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
 		return startEngine({
 			game,
 			files,
 			canvas,
 			saves: createSaves(game.id),
-			settings: createSettings(game.id),
+			settings,
 			onStop: () => {
-				leaving.off();
-				location.reload();
+				shell.stop();
+				shell.core.reload();
 			}
-		}).catch((error) => {
-			leaving.off();
+		}).then((started) => {
+			running = started;
+		}, (error) => {
+			shell.stop();
 			throw error;
 		});
 	},
@@ -154,7 +165,6 @@ menu.addEventListener('click', (event) => {
 });
 
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-$('.fullscreen-button').addEventListener('click', () => document.documentElement.requestFullscreen?.());
 
 const reason = whyNot(window);
 if (reason) {
