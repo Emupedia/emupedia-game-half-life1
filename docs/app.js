@@ -37,10 +37,13 @@ const keys = engineKeys({ engine, quickKeys: QUICK_KEYS });
 const data = createDataFiles({
 	store: createIdbStore({}),
 	settings: { read: (id) => readStored(id), write: (id, texts) => writeStored(id, texts) },
+	// (the saved games' pass that was running is waited for: it would write the older files over the imported ones)
 	halt: () => {
 		settings?.halt();
-		saves?.halt();
+		return saves?.halt();
 	},
+	// the engine writes its settings when asked: an export has the binding that was made a moment ago, and not only the last one it wrote by itself
+	prepare: () => engine.saveSettings(),
 	// an import that failed has changed nothing the running game would overwrite: it goes on keeping its settings and saved games
 	resume: () => {
 		settings?.resume();
