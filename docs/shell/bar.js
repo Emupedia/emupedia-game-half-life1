@@ -717,8 +717,9 @@ async function exportData() {
 // settings of the page.  Asked about once, then kept, and the game restarts to read them.
 const importInput = sel('pick-import');
 if (data?.accept) importInput.accept = data.accept;
-// (name: the last part of the path in the ZIP file, which a game with flat files looks at; path: all of it, for a game that keeps its files in folders; readZip asks with the size between)
-const importable = (name, size, path = name) => name.toLowerCase() === SETTINGS_FILE || data.importable(name, path);
+// (name: the last part of the path in the ZIP file, which a game with flat files looks at; path: all of it, for a game that keeps its files in folders; size: the bytes it is when unpacked,
+// which the game may refuse it by before anything is unpacked; readZip asks with the size between)
+const importable = (name, size, path = name) => name.toLowerCase() === SETTINGS_FILE || data.importable(name, path, size);
 async function readImport(picked) {
   const got = { settings: null, edition: '', unusable: [] };
   const entries = [], others = [];
@@ -726,7 +727,7 @@ async function readImport(picked) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b) {                          // "PK": a ZIP file
       try { entries.push(...await readZip(bytes, importable)); } catch (e) { throw new Error(`${file.name}: ${e.message}`); }
-    } else if (importable(file.name)) entries.push({ name: file.name, path: file.name, bytes });
+    } else if (importable(file.name, file.size)) entries.push({ name: file.name, path: file.name, bytes });
     else got.unusable.push(file.name);
   }
   for (const { name, path, bytes } of entries) {
@@ -1028,7 +1029,9 @@ function howToGameKeysHtml() {
   const leaveLine = core.askLeave ? ' Closing or reloading the page (Ctrl+W, F5, the cross of the tab) asks first; in fullscreen Ctrl+W does nothing.' : '';
   const pageSec = `<section class="how-sec"><h3>This page</h3><ul class="how-keys compact">${keyRow(capCode('F11', 'F11'), 'Fullscreen (or the button of the game bar)')}</ul>`
     + `<p class="how-note">${barLine} Keys and buttons are changed under Controls in the settings.${leaveLine}</p></section>`;
-  return `<div class="how">${sections}${mouseSec}${menu.howTo?.more?.(kit) || ''}${pageSec}</div>`;
+  // (the game's bindings are known once its engine runs: before that the page says so, and the lists below are what there is)
+  const waiting = gameKeysOn() ? '' : '<p class="how-note">The game has not started yet: the keys it uses are listed here once it runs.</p>';
+  return `<div class="how">${waiting}${sections}${mouseSec}${menu.howTo?.more?.(kit) || ''}${pageSec}</div>`;
 }
 
 // the text of one block of #help-about (data-about: game or emupedia: the logo, the name and the description); the game may change its own first
@@ -1039,6 +1042,12 @@ const aboutHtml = (block) => {
   if (link) { const at = emupediaSite(); link.href = at.url; link.textContent = at.domain; }
   return copy.outerHTML;                               // (with the block itself: its class styles the name and the logo)
 };
+
+// the Video row of a game with its own canvas (no scaler to show): its screen effect and its picture size, each when it is not the default (Off, Full)
+function canvasVideoValue() {
+  const effect = sel('effect'), size = sel('picturesize');
+  return [effect && effect.value !== 'off' ? chosen(effect) : '', size && size.value !== '1' ? chosen(size) : ''].filter(Boolean).join(', ');
+}
 
 function describe() {
   const d = [];
@@ -1106,7 +1115,7 @@ function describe() {
     if (section === 'video') {
       if (!hasVideo) continue;
       const scaler = sel('scaling');
-      d.push(goRow('Video', 'video', scaler ? chosen(scaler) : '', T.video));
+      d.push(goRow('Video', 'video', scaler ? chosen(scaler) : canvasVideoValue(), T.video));
     } else if (section === 'controls') {
       if (!hasControls) continue;
       const steer = sel('control');

@@ -6,7 +6,7 @@
 //   node wasm/roundtrip-check.mjs --data=<the emupedia-data-halflife1 folder> [--keep=<a folder to leave the exported ZIP in>]
 //
 // A Chrome with a profile of its own starts Hazard Course, makes two saved games and a key binding with the engine's console, sets a choice of the game bar (the screen effect),
-// and exports through the game bar. A second Chrome, another fresh profile, starts Hazard Course too (so that a game is running: its own writes would undo an import that did not stop
+// binds a second key a moment before the export (which the engine has not written: the export asks it to), and exports through the game bar. A second Chrome, another fresh profile, starts Hazard Course too (so that a game is running: its own writes would undo an import that did not stop
 // them) and imports the ZIP through the game bar; the page reloads. What is read back: the saved games in the second browser's IndexedDB, the stored settings with the binding, the
 // bar's choice, and, after starting the game again, the key bound in the engine and the saved game file in its file system. A third check imports a ZIP that has nothing usable in
 // it: the page says so and changes nothing. With --keep, a picture of the engine's own Load game screen is left beside the ZIP, to be looked at: it should list the two imported
@@ -84,6 +84,7 @@ try {
 	await sleep(5000);
 	const before = await stored(first);
 	check('the first browser has two saved games and the binding', ['rt1.bmp', 'rt1.sav', 'rt2.bmp', 'rt2.sav'].every((name) => name in before.files) && /bind\s+"?j"?\s+"\+jump"/.test(before.config || ''), JSON.stringify(before).slice(0, 300));
+	await command(first, 'bind "k" "+use"');                                    // (made now, and the engine has not written it: the export has to ask it to)
 
 	const exported = await first.evaluate(`(async () => {
 		${ROWS}
@@ -105,9 +106,13 @@ try {
 	zip = Buffer.from(exported, 'base64');
 	if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, 'half-life-roundtrip.zip'), zip); }
 	const { readZip } = await import(pathToFileUrl(path.join(root, 'wasm', 'shell', 'web', 'zip.js')));
-	const entries = (await readZip(new Uint8Array(zip))).map((e) => e.path).sort();
+	const unpacked = await readZip(new Uint8Array(zip));
+	const entries = unpacked.map((e) => e.path).sort();
 	check('the ZIP has the saved games and the config in the game\'s own folders, and the page\'s settings',
 		entries.join() === 'half-life-web-settings.json,hc/valve/config.cfg,hc/valve/save/rt1.bmp,hc/valve/save/rt1.sav,hc/valve/save/rt2.bmp,hc/valve/save/rt2.sav', entries.join());
+	const exportedConfig = new TextDecoder().decode(unpacked.find((e) => e.path === 'hc/valve/config.cfg')?.bytes ?? new Uint8Array());
+	check('the export has the key that was bound a moment before it, which the engine had not written yet, and the one it had',
+		/bind\s+"?k"?\s+"\+use"/.test(exportedConfig) && /bind\s+"?j"?\s+"\+jump"/.test(exportedConfig), exportedConfig.slice(0, 300));
 	await first.close(); first = null;
 
 	// ---- the second browser: a game is running, then the import

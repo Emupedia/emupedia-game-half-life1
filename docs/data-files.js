@@ -4,11 +4,14 @@
 //
 // The saved games and the stored settings are read and written through two small objects, so that this file is plain logic (idb-store.js is the real store of the saved
 // games, settings.js has the real stored settings):
-//   store     { available(), list(): ids of the entries that have saved games, readFolder(id): [{ name, bytes }], writeFolder(id, files): all or nothing }
+//   store     { available(), list(): ids of the entries that have saved games, readFolder(id): [{ name, bytes }], names(id): the names in the entry's folder,
+//             writeFolder(id, files, remove): all or nothing, and the names in `remove` are deleted with it }
 //   settings  { read(id): { 'valve/config.cfg': text, ... }, write(id, texts) }
-// halt() stops what the running game would write by itself (settings.halt(), saves.halt()): it comes before anything is written; resume() lets it write again when an import failed.
+// halt() stops what the running game would write by itself (settings.halt(), saves.halt()) and answers when what was being written is over: it comes before anything is written;
+// resume() lets it write again when an import failed; prepare() makes the running game's latest settings the stored ones: an export asks for it first.
 
 import { GAMES } from './games.js';
+import { ENGINE_WROTE } from './settings.js';
 
 const IDS = GAMES.map((game) => game.id);
 const CONFIGS = ['valve/config.cfg', 'valve/opengl.cfg'];
@@ -30,18 +33,45 @@ function textOf(bytes) {
 	}
 }
 const titleOf = (id) => GAMES.find((game) => game.id === id).title;
+
+const STEM = /^(.+)\.(sav|bmp)$/i;
+// "a", "a and b", "a, b and c"; more than eight: "a, b, c, d, e, f, g, h and 4 more"
+function nameList(names) {
+	const shown = names.slice(0, 8);
+	if (names.length > shown.length) return `${shown.join(', ')} and ${names.length - shown.length} more`;
+	return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+}
+// what the question says of the saved games that are replaced: " (replacing the one named a that is here now)", or nothing
+const replacing = (replaced) => (replaced.length
+	? ` (replacing the ${replaced.length === 1 ? 'one' : 'ones'} named ${nameList(replaced)} that ${replaced.length === 1 ? 'is' : 'are'} here now)` : '');
 // a rejection is not always an Error (an IndexedDB request can give null)
 const why = (error) => (error && error.message) || (error ? String(error) : 'no reason was given');
 
 /** The object the shell's bar takes as `data`. */
-export function createDataFiles({ store, settings, halt = () => {}, resume = () => {} }) {
+export function createDataFiles({ store, settings, halt = () => {}, resume = () => {}, prepare = () => {} }) {
+	// What an entry has now that saved games of these names (bases, lower case) make stale: the names they replace and the files to delete with the write, which are those of
+	// one of the names in any other case, and the picture of a saved game that comes without one. An entry whose folder cannot be listed is written without it.
+	async function staleOf(id, bases, files) {
+		let here = [];
+		try {
+			here = await store.names(id);
+		} catch { /* the saved games are written all the same */ }
+		const stems = new Set(bases), written = new Set(files.map((file) => file.name));
+		const taken = here.filter((name) => STEM.test(name) && stems.has(name.replace(STEM, '$1').toLowerCase()));
+		const replaced = [...stems].filter((stem) => taken.some((name) => name.toLowerCase() === `${stem}.sav`));
+		return { replaced, remove: taken.filter((name) => !written.has(name)) };
+	}
+
 	return {
-		accept: '.zip,.sav,.bmp,.cfg,.json',
+		accept: '.zip,.json',                                       // (a saved game or a settings file on its own cannot be imported: the folders of the ZIP file say which entry it is of)
 		edition: () => '',
 		available: () => store.available(),
 
 		/** The files of every entry, and, as `notes` on the array, a sentence for what could not be read (the export is a backup: one entry's trouble does not stop the others). */
 		async files() {
+			try {
+				await prepare();                                                    // (the stored settings of the running game are what it has written until now)
+			} catch { /* the export is of what is stored */ }
 			const out = [], notes = [];
 			let have = [];
 			try {
@@ -64,8 +94,14 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 			return out;
 		},
 
-		// (the shell asks with the name, the last part of the path in the ZIP file, and the path: the folders say which entry a file is of)
-		importable: (name, path = name) => PATH.test(path),
+		// (the shell asks with the name, the last part of the path in the ZIP file, the path: the folders say which entry a file is of, and the size it is unpacked, which it knows
+		// before anything is unpacked: a file over the limit of its kind is not taken)
+		importable: (name, path = name, size) => {
+			const match = PATH.exec(path);
+			if (!match) return false;
+			if (typeof size !== 'number') return true;
+			return size <= (match[4] ? MAX_CONFIG : match[3].toLowerCase() === 'sav' ? MAX_SAV : MAX_BMP);
+		},
 
 		/** Sorts the files into what this page can use (parts, and a line for each entry for the shell's question) and what it cannot (unusable, by the paths as given, in the
 		 * order they came). Each file is { path (or name), bytes }. */
@@ -84,7 +120,7 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 				const id = match[1].toLowerCase();
 				if (match[4]) {                                                     // a config
 					const path = `valve/${match[4].toLowerCase()}.cfg`, text = bytes.length <= MAX_CONFIG ? textOf(bytes) : null;
-					if (text === null || !text.trim() || path in entry(id).configs) bad.push([position, name]); else entry(id).configs[path] = text;
+					if (text === null || !text.trim() || !text.includes(ENGINE_WROTE) || path in entry(id).configs) bad.push([position, name]); else entry(id).configs[path] = text;
 				} else if (match[3].toLowerCase() === 'sav') {
 					const base = match[2].toLowerCase();
 					if (bytes.length > MAX_SAV || !startsWith(bytes, 'JSAV') || entry(id).sav.has(base)) bad.push([position, name]); else entry(id).sav.set(base, { name: `${base}.sav`, bytes });
@@ -104,25 +140,27 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 				for (const [base, sav] of own.sav) files.push(sav, ...(own.bmp.has(base) ? [own.bmp.get(base)] : []));
 				const saved = own.sav.size, configs = Object.keys(own.configs).length > 0;
 				if (!saved && !configs) continue;
+				const { replaced, remove } = saved ? await staleOf(id, own.sav.keys(), files) : { replaced: [], remove: [] };
 				const said = [];
-				if (saved) said.push(`${saved} saved ${saved === 1 ? 'game' : 'games'} (a saved game of the same name is replaced)`);
+				if (saved) said.push(`${saved} saved ${saved === 1 ? 'game' : 'games'}${replacing(replaced)}`);
 				if (configs) said.push('its keys and settings');
 				lines.push(`• ${titleOf(id)}: ${said.join(' and ')}`);
-				parts.push({ id, files, configs: own.configs });
+				parts.push({ id, files, configs: own.configs, remove });
 			}
 			return { lines, later: [], unusable: bad.sort((a, b) => a[0] - b[0]).map(([, name]) => name), parts: { entries: parts } };
 		},
 
-		/** Writes what read() sorted out. The running game is stopped from writing first; an entry's saved games are one all-or-nothing write, and its settings follow only
+		/** Writes what read() sorted out. The running game is stopped from writing first (and what it was writing is waited for); an entry's saved games are one all-or-nothing write, with
+		 * the files that are stale removed in it, and its settings follow only
 		 * when they were written. The first failure ends it: the game may write again (nothing it would overwrite was imported after that), and the Error that goes to the shell
 		 * says why and which entries' saved games had been imported by then. */
 		async apply(parts) {
-			halt();
+			await halt();
 			const imported = [];
 			try {
-				for (const { id, files, configs } of parts.entries) {
+				for (const { id, files, configs, remove = [] } of parts.entries) {
 					if (files.length) {
-						await store.writeFolder(id, files);
+						await store.writeFolder(id, files, remove);
 						imported.push(titleOf(id));
 					}
 					if (Object.keys(configs).length) settings.write(id, { ...settings.read(id), ...configs });
