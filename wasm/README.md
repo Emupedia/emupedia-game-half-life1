@@ -13,7 +13,7 @@ Half-Life on Xash3D FWGS, compiled to WebAssembly with a WebGL2 renderer. The pu
 
 | Path | What it is |
 |---|---|
-| `web/` | The page: menu, data loading, engine start, saved games, the `sw.js` that retires the old service worker |
+| `web/` | The page: menu, data loading, engine start, saved games, Export data and Import data (`data-files.js`, `idb-store.js`), the `sw.js` that retires the old service worker |
 | `pack-web.mjs` | Writes `../docs/` from `web/` and the verified engine build |
 | `serve.mjs` | Local server for `../docs/` and the game data |
 | `test/` | Tests |
@@ -28,6 +28,8 @@ The root `docs/` is the website; `wasm/docs/` is about the project.
 ```bash
 node --test "wasm/test/*.test.mjs"     # tests (Node 24); they need no other repository
 node wasm/check-data.mjs               # one-time, when a data file changes: the sizes in web/games.js against the data repository next to this one (--data=<folder>)
+node wasm/bench-effects.mjs            # one-time, when the screen effects or the engine's drawing change: what each effect costs on this machine's graphics card (--data=<folder>, --gpu-time)
+node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
 ```
@@ -48,6 +50,15 @@ Key bindings and settings are kept per entry too, in localStorage under `emupedi
 `config.cfg` and `opengl.cfg`, taken when a settings screen is confirmed, when the game quits, and when the tab is hidden or closed. Screen size and window mode are not kept.
 
 Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
+
+**Export data and Import data** (the game bar's Game section; `web/data-files.js`) take the saved games and the stored settings of every menu entry, the one that runs and the others, in one ZIP:
+`<entry>/valve/save/NAME.sav` and `NAME.bmp` for each saved game, `<entry>/valve/config.cfg` and `opengl.cfg` for the stored settings (the engine's own text), and the shell's
+`half-life-web-settings.json` for the choices of the game bar. The folders are named as the game's own, so one can be unpacked into a native Half-Life folder. The saved games of the entries that
+do not run are read straight from their IndexedDB databases (`web/idb-store.js`, which writes IDBFS's own record shape: version 21, the object store `FILE_DATA` with no key path and an index on
+`timestamp`, a record for each file at its full path with `{ timestamp, mode: 33206, contents }`). An import accepts only those names, checks each file (a saved game starts with `JSAV` and is at most
+8 MB, a picture starts with `BM` and has its saved game, a config is text of at most 64 KB; what fails is listed as not used), asks what it will import, and replaces a saved game of the same name
+(the others stay), an entry's saved games in one all-or-nothing write and its settings after them. The page's writers for the running entry (its settings as the page closes, the
+saved games' store passes) are stopped first, or they would undo it; the page then reloads. `node wasm/roundtrip-check.mjs` checks all of this on the real engine.
 
 Copies kept before the sound smoothing came back (version 2 of the stored copy, below) hold `s_lerping "0"`: the engine wrote its default into every config.cfg while the setting did
 nothing. The first visit after the change drops that line from the copy once, so the engine's default applies; what a player sets from then on is kept like any other setting.
@@ -90,7 +101,11 @@ About text, what Forget data deletes (the saved games, the key bindings and sett
 `web/key-names.js` turns a browser key into the engine's name for it. The bindings are read with one function added to the engine, `Wasm_KeyBinding` (`recipe/patches/engine-key-binding-export.patch`),
 and written with the console commands `bind` and `unbind`; after each change the engine writes its config and the page keeps its copy (`settings.js`), so the keys are there after a reload.
 
-`pack-web.mjs` copies only the files of the shell that `canvas-shell.js` imports, and its style sheet, to `docs/shell/`. To move to another version of the shell: `git -C wasm/shell checkout <commit>`,
+**How to play** is drawn from the engine's bindings as they are when it opens (the provider's `code(key)` is `codeOf` of `web/key-names.js`, the reverse of `engineKey`), with the key pictures of the shell's `keys/`
+folder: Kai Noack's [Free Keyboard Graphics and Key Icons for Screencasts](https://github.com/q2apro/keyboard-keys-speedflips) (speedflips, 2014, public domain), 98 SVG files that the shell names in code and `pack-web.mjs` therefore
+copies as a folder. `web/shell-config.js` adds the page's own row (Esc is the game's menu) and words Ask before closing for Half-Life.
+
+`pack-web.mjs` copies only the files of the shell that `canvas-shell.js` imports, its style sheet and the key pictures, to `docs/shell/`. To move to another version of the shell: `git -C wasm/shell checkout <commit>`,
 `node wasm/pack-web.mjs`, and commit `wasm/shell` and `docs/`.
 
 ## Game data
