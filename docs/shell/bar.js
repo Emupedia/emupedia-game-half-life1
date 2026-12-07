@@ -41,6 +41,7 @@ const TEXTS = {
   importData: 'Brings back what Export data made: pick its ZIP file. The game restarts to use it.',
   askLeave: 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not end the mission; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.',
   nothingToExport: 'There is nothing to export yet: this browser has no saved games or settings of the game.',
+  exportFailed: 'Export data did not work:',
   nothingToImport: 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data.',
   importConfirm: 'The game restarts to use it: unsaved progress is lost.',
   mouseSteers: 'The mouse steers; its buttons do what the list says.',
@@ -686,9 +687,18 @@ function applySettings(settings) {
 }
 
 // Export data: the game's files (data.files()) and the settings of the page, in a ZIP file that the browser downloads
+// why a game's promise was rejected, in words: a rejection is not always an Error (an IndexedDB request can give null)
+const why = (e) => (e && e.message) || (e ? String(e) : 'no reason was given');
 async function exportData() {
-  const files = await data.files();                // (a game whose saved games are in IndexedDB answers with a promise)
-  if (!files.length) { core.toast(T.nothingToExport, 4000); return; }
+  let files;
+  try {
+    files = await data.files();                      // (a game whose saved games are in IndexedDB answers with a promise)
+  } catch (e) {
+    core.toast(`${T.exportFailed} ${why(e)}`, 6000);
+    return;
+  }
+  const notes = files.notes || [];                  // (what the game could not put in: it says so, and the file has the rest)
+  if (!files.length) { core.toast(notes.length ? notes.join(' ') : T.nothingToExport, 6000); return; }
   files.push(settingsFile());
   const now = new Date(), pad = (n) => String(n).padStart(2, '0');
   const name = `${id}-save-data-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.zip`;
@@ -700,6 +710,7 @@ async function exportData() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  if (notes.length) core.toast(notes.join(' '), 8000);
 }
 
 // Import data: the files the player picked (a ZIP file from Export data, or the files that are in one), sorted into what the game knows (data.read) and the
@@ -737,7 +748,7 @@ async function importPicked() {
   importInput.value = '';                                                   // (so that the same file can be picked again)
   if (!picked.length) return;
   let got;
-  try { got = await readImport(picked); } catch (e) { alert(`Could not read the data: ${e.message || e}`); return; }
+  try { got = await readImport(picked); } catch (e) { alert(`Could not read the data: ${why(e)}`); return; }
   const lines = [...got.lines];
   if (got.settings) lines.push(`• the settings of this page (${Object.keys(got.settings).length} choices; the ones the file does not have return to their default)`);
   lines.push(...got.later);
@@ -747,7 +758,7 @@ async function importPicked() {
   if (!confirm(`Import this data into this browser?\n\n${lines.join('\n')}${other}${skipped}\n\n${T.importConfirm}`)) return;
   try {
     await data.apply(got.parts);
-  } catch (e) { alert(`This browser would not keep the data: ${e.message || e}`); return; }
+  } catch (e) { alert(`This browser would not keep the data: ${why(e)}`); return; }
   if (got.settings) applySettings(got.settings);
   restart();
 }

@@ -42,7 +42,7 @@ function make({ folders = {}, settings = {} } = {}) {
 	const write = store.writeFolder, put = stored.write.bind(stored);
 	store.writeFolder = async (id, files) => { try { await write(id, files); events.push(`write ${id}`); } catch (e) { events.push(`write ${id} failed`); throw e; } };
 	stored.write = (id, texts) => { events.push(`settings ${id}`); put(id, texts); };
-	const data = createDataFiles({ store, settings: stored, halt: () => events.push('halt') });
+	const data = createDataFiles({ store, settings: stored, halt: () => events.push('halt'), resume: () => events.push('resume') });
 	return { data, store, stored, events };
 }
 const names = (files) => files.map((f) => f.name);
@@ -63,7 +63,7 @@ test('the export has the saved games and the stored settings of every entry that
 });
 
 test('with nothing saved there is nothing to export', async () => {
-	assert.deepEqual(await make().data.files(), []);
+	assert.deepEqual([...await make().data.files()], []);
 });
 
 test('the data object has what the shell asks of one', () => {
@@ -176,7 +176,7 @@ test('an entry whose saved games cannot be written keeps its settings, and the e
 		{ name: 'dayone/valve/save/c.sav', bytes: sav('c') },
 	]);
 	await assert.rejects(() => data.apply(got.parts), /the browser is full/);
-	assert.deepEqual(events, ['halt', 'write hc', 'write uplink failed']);
+	assert.deepEqual(events, ['halt', 'write hc', 'write uplink failed', 'resume']);       // (the running game may write again: nothing it would overwrite was imported after the failure)
 	assert.deepEqual(stored.items.get('uplink'), { 'valve/config.cfg': 'old' });
 	assert.equal(stored.items.has('dayone'), false);
 });
@@ -206,4 +206,52 @@ test('an export that went through a ZIP imports into another browser', { skip: !
 	assert.deepEqual(names(await second.store.readFolder('hl1')), ['quick.sav']);
 	assert.deepEqual([...(await second.store.readFolder('hl1'))[0].bytes], [...sav('q')]);
 	assert.deepEqual(second.stored.items.get('hc'), { 'valve/config.cfg': CONFIG, 'valve/opengl.cfg': OPENGL });
+});
+
+test('a failed import lets the running game write again, and says which entries were already imported', async () => {
+	const { data, store, events } = make();
+	store.failFor = 'uplink';
+	const got = await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }, { name: 'uplink/valve/save/b.sav', bytes: sav('b') }]);
+	await assert.rejects(() => data.apply(got.parts), (error) => /the browser is full/.test(error.message) && error.message.includes(title('hc')) && !error.message.includes(title('uplink')));
+	assert.deepEqual(events, ['halt', 'write hc', 'write uplink failed', 'resume']);
+});
+
+test('a failure of the first entry says nothing of entries imported, and a success does not resume the writers', async () => {
+	const first = make();
+	first.store.failFor = 'hc';
+	const got = await first.data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }]);
+	await assert.rejects(() => first.data.apply(got.parts), (error) => error.message === 'the browser is full');
+	const second = make();
+	await second.data.apply((await second.data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }])).parts);
+	assert.equal(second.events.includes('resume'), false);
+});
+
+test('a failure that is not an Error, or is null, is still a message', async () => {
+	const { data, store } = make();
+	store.writeFolder = async () => { throw null; };
+	const got = await data.read([{ name: 'hc/valve/save/a.sav', bytes: sav('a') }]);
+	await assert.rejects(() => data.apply(got.parts), (error) => error instanceof Error && error.message.length > 0);
+});
+
+test('an export gives what it can: an entry whose saved games cannot be read is left out with a note, and the rest is there', async () => {
+	const { data, store } = make({ folders: { hc: { 'a.sav': sav('a') }, uplink: { 'b.sav': sav('b') } }, settings: { hc: { 'valve/config.cfg': CONFIG } } });
+	const read = store.readFolder;
+	store.readFolder = async (id) => { if (id === 'hc') throw new Error('the database is damaged'); return read(id); };
+	const files = await data.files();
+	assert.deepEqual(names(files), ['hc/valve/config.cfg', 'uplink/valve/save/b.sav']);
+	assert.equal(files.notes.length, 1);
+	assert.ok(files.notes[0].includes(title('hc')) && files.notes[0].includes('the database is damaged'));
+});
+
+test('an export from a browser that will not say what it keeps still gives the stored settings, with a note', async () => {
+	const { data, store } = make({ settings: { hc: { 'valve/config.cfg': CONFIG } } });
+	store.list = async () => { throw new Error('the storage is blocked'); };
+	const files = await data.files();
+	assert.deepEqual(names(files), ['hc/valve/config.cfg']);
+	assert.ok(files.notes.length === 1 && files.notes[0].includes('the storage is blocked'));
+});
+
+test('an export that has no trouble has no notes', async () => {
+	const files = await make({ folders: { hc: { 'a.sav': sav('a') } } }).data.files();
+	assert.deepEqual(files.notes, []);
 });
