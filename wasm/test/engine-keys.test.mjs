@@ -152,3 +152,11 @@ test('reset reads each key back, saves what was set, and says which keys the eng
 	assert.equal(engine.log.at(-1), 'save');
 	assert.equal(engine.log.filter((l) => l === 'save').length, 1);
 });
+
+test('the provider gives the code that names the picture of a key', () => {
+	const keys = started(fakeEngine());
+	assert.equal(keys.code('w'), 'KeyW');
+	assert.equal(keys.code('UPARROW'), 'ArrowUp');
+	assert.equal(keys.code('MOUSE1'), '');
+	checkKeysProvider(keys);                       // (the shell takes it)
+});

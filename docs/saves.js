@@ -16,7 +16,7 @@ const within = (promise, ms) => new Promise((resolve, reject) => {
 /** restore(FS) before the engine runs, changed() whenever it writes or deletes a file, flush() before leaving the page.
  * None of the three rejects: a game whose saves cannot be kept still runs. */
 export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later = (task) => setTimeout(task, 0) } = {}) {
-	let fs = null, queued = false, storing = null, again = false;
+	let fs = null, queued = false, storing = null, again = false, halted = false;
 
 	const sync = (from, populate) => new Promise((resolve, reject) => from.syncfs(populate, (error) => error ? reject(error) : resolve()));
 
@@ -29,6 +29,7 @@ export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later =
 		storing = (async () => {
 			do {
 				again = false;
+				if (halted) break;
 				try {
 					await sync(fs, false);
 				} catch (error) {
@@ -57,17 +58,23 @@ export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later =
 		},
 
 		changed() {
-			if (!fs || queued) return;
+			if (!fs || queued || halted) return;
 			queued = true;
 			// after the engine has finished what it is doing: one save writes several files
 			later(() => {
 				queued = false;
-				store();
+				if (!halted) store();
 			});
 		},
 
+		/** Nothing is stored from now on. The page does this before an import writes the databases itself: a pass of the running engine would make them match its
+		 * memory again, which does not have what was imported, and delete it. */
+		halt() {
+			halted = true;
+		},
+
 		async flush() {
-			if (!fs) return;
+			if (!fs || halted) return;
 			try {
 				await within(store(), timeoutMs);
 			} catch (error) {

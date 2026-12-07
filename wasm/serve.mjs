@@ -13,7 +13,7 @@ const SITE = '/emupedia-game-half-life1/';
 const DATA = '/emupedia-data-halflife1/';
 const TYPES = {
 	'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm',
-	'.zip': 'application/zip', '.mp4': 'video/mp4', '.png': 'image/png', '.ico': 'image/x-icon'
+	'.zip': 'application/zip', '.mp4': 'video/mp4', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon'
 };
 
 // the file a request path names inside the two folders, or null

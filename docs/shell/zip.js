@@ -80,9 +80,10 @@ const inflateRaw = async (data) => {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 };
 
-/** The files of a ZIP file, as {name, bytes}; the name is the last part of the path inside the ZIP.
+/** The files of a ZIP file, as {name, path, bytes}; the name is the last part of the path inside the ZIP, the path all of it (with slashes).
  * @param {Uint8Array} bytes the ZIP file
- * @param {(name: string, size: number) => boolean} want says which files to unpack by name (the last part of the path) and size (unpacked), so that
+ * @param {(name: string, size: number, path: string) => boolean} want says which files to unpack by name (the last part of the path), size (unpacked) and path (a game that
+ *   keeps its files in folders, as Half-Life's export does, tells them apart by it), so that
  *   files nobody looks at are not inflated; folders and the files that are not wanted are skipped
  * @param {number} maxSize the largest unpacked size taken, as a guard against a file that inflates to something enormous
  * @throws {Error} when it is not a ZIP file, or is encrypted, ZIP64, damaged, or has a file larger than maxSize that is wanted */
@@ -102,8 +103,9 @@ export async function readZip(bytes, want = () => true, maxSize = 512 * 1048576)
     const nameLen = dv.getUint16(at + 28, true), extraLen = dv.getUint16(at + 30, true), commentLen = dv.getUint16(at + 32, true), local = dv.getUint32(at + 42, true);
     const path = dec.decode(bytes.subarray(at + 46, at + 46 + nameLen));
     at += 46 + nameLen + extraLen + commentLen;
-    const name = path.split(/[\\/]/).pop();                                        // (a folder in the ZIP file, whichever slash it was packed with, is not part of the name)
-    if (!name || /[\\/]$/.test(path) || !want(name, size)) continue;
+    const slashed = path.replace(/\\/g, '/');                                      // (whichever slash it was packed with)
+    const name = slashed.split('/').pop();                                         // (the folders in the ZIP file are not part of the name: they are in the path)
+    if (!name || /[\\/]$/.test(path) || !want(name, size, slashed)) continue;
     if (flags & 1) throw new Error(`${name} is encrypted`);
     if (size > maxSize) throw new Error(`${name} is too large (${Math.round(size / 1048576)} MB)`);
     if (local + 30 > bytes.length || dv.getUint32(local, true) !== 0x04034b50) throw new Error('the ZIP file is damaged');
@@ -115,7 +117,7 @@ export async function readZip(bytes, want = () => true, maxSize = 512 * 1048576)
     else if (method === 8) file = await inflateRaw(data);
     else throw new Error(`${name} is packed in a way this page cannot unpack (method ${method})`);
     if (file.length !== size || crc32(file) !== crc) throw new Error(`${name} is damaged`);
-    out.push({ name, bytes: file });
+    out.push({ name, path: slashed, bytes: file });
   }
   return out;
 }
