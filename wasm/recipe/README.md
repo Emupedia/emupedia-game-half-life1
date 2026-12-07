@@ -70,10 +70,13 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
-## Engine with the sound smoothing (`build-engine.sh`)
+## Engine with the sound smoothing and a key binding export (`build-engine.sh`)
 
-The site's `xash.wasm` and `raw.js` are not the published 1.2.2 files: they are the engine rebuilt with `patches/engine-sound-smoothing.patch`, which puts back the linear and
-cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
+The site's `xash.wasm` and `raw.js` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
+
+- `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
+  by (`Key_StringToKeynum` is static). The page reads the player's bindings with it for the game bar's Redefine keys, with `ccall('Wasm_KeyBinding', 'string', ['string'], [name])`.
+- `engine-sound-smoothing.patch` puts back the linear and cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
 
 Why upstream removed it. The PR says it was "to put upsampling filters out of scope in upcoming mixer rewrite", to get rid of "around 200 lines of code of dubious origin", and that
 "it doesn't mean the feature won't come back". The two developers the maintainer asked had never used it, and a third said he had only seen it in tutorials. `s_lerping` was
