@@ -143,3 +143,26 @@ test('a failed write is reported, and the next change tries again', async () => 
 	run();
 	assert.equal(writes(fs).length, 2);
 });
+
+test('after halt nothing is stored: a change that was waiting does not run, and flush answers at once', async () => {
+	const { fs, saves, run } = await restored();
+	saves.changed();                  // waiting for the engine to finish
+	saves.halt();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 0);
+	await saves.flush();              // (it would wait for the store, which is never answered here)
+	assert.equal(writes(fs).length, 0);
+	saves.changed();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 0);
+});
+
+test('before halt a change is stored as always', async () => {
+	const { fs, saves, run } = await restored();
+	saves.changed();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 1);
+});
