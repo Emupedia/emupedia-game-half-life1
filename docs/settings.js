@@ -14,6 +14,30 @@ export const settingsKey = (id) => `emupedia-half-life-settings/${id}`;
 // smoothing (s_lerping) did nothing, and the engine wrote its default, 0, into it. Taken at its word, that copy would keep the smoothing
 // off for everyone who has played before, so the line is dropped from it once.
 const VERSION = 2;
+
+// what an entry has stored: path -> text, and the version of the page that wrote it; {} when there is nothing or it cannot be read
+function parseStored(id, storage) {
+	try {
+		return JSON.parse(storage.getItem(settingsKey(id))) ?? {};
+	} catch {
+		return {};
+	}
+}
+
+/** The texts stored for an entry (path -> text, as the engine wrote them), without the game running: what an export takes. {} when there is none. */
+export function readStored(id, storage) {
+	try {
+		const { version, ...texts } = parseStored(id, storage ?? globalThis.localStorage);
+		return texts;
+	} catch {
+		return {};                                          // (with storage blocked, merely reading globalThis.localStorage throws)
+	}
+}
+
+/** Stores texts (path -> text) for an entry as the page does, with its version: what an import puts back. Throws when the browser will not keep it. */
+export function writeStored(id, texts, storage) {
+	(storage ?? globalThis.localStorage).setItem(settingsKey(id), JSON.stringify({ ...texts, version: VERSION }));
+}
 const withoutLerping = (text) => text.split(/(?<=\n)/).filter((line) => !/^\s*s_lerping\s/i.test(line)).join('');
 
 /** apply(files) before the game's files are written, changed(FS) whenever the engine changes a file, keep(FS) to copy at once.
@@ -27,7 +51,7 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 	// what is stored, as path -> text
 	function kept() {
 		try {
-			return JSON.parse(store().getItem(key)) ?? {};
+			return parseStored(id, store());
 		} catch {
 			return {};
 		}

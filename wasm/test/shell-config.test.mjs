@@ -130,3 +130,26 @@ test('the options carry the key provider it is given, and none without one', () 
 	assert.equal(options({ keys }).keys, keys);
 	assert.equal('keys' in options(), false);
 });
+
+test('the data of the page, the Game section that has it, the words of Ask before closing and the part of How to play that is the game\'s are options of the shell', () => {
+	const data = { available: () => true };
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null, data });
+	assert.equal(o.bar.data, data);
+	const rows = [];
+	o.bar.menu.game.rows(rows, { dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(rows, ['data rows']);
+	assert.match(o.bar.menu.game.help, /[Ss]aved games/);
+	assert.equal(o.bar.menu.game.value(), '');
+	assert.match(o.bar.texts.askLeave, /lose the game you are in/);
+	assert.match(o.bar.texts.askLeave, /Ctrl\+W/);
+	assert.doesNotMatch(o.bar.texts.askLeave, /mission/);
+	const html = o.bar.menu.howTo.more({ capCode: (code, name) => `<img data-code="${code}" alt="${name}">`, row: (caps, text) => `<li>${caps}${text}</li>` });
+	assert.match(html, /Esc/);
+	assert.match(html, /<section class="how-sec">/);
+});
+
+test('without data there is no Game section and no data', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	assert.equal(o.bar.data, undefined);
+	assert.equal(o.bar.menu.game, undefined);
+});

@@ -6,7 +6,9 @@ import { readZip } from './zip.js';
 import { startEngine } from './engine.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
-import { createSettings } from './settings.js';
+import { createSettings, readStored, writeStored } from './settings.js';
+import { createDataFiles } from './data-files.js';
+import { createIdbStore } from './idb-store.js';
 import { createCanvasShell } from './shell/canvas-shell.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
@@ -21,6 +23,7 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 // opens its sound device and asks for the mouse lock when the game starts, and the shell's SDL kit must have taken those over by then.
 
 let settings = null; // of the entry that starts
+let saves = null;    // the same: its saved games (an import stops both from writing, see data below)
 let running = null;  // { command, binding, saveSettings } of the engine, once it is up
 // what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
 const engine = {
@@ -29,13 +32,24 @@ const engine = {
 	saveSettings: () => running?.saveSettings()
 };
 const keys = engineKeys({ engine, quickKeys: QUICK_KEYS });
+// Export data and Import data: the saved games and stored settings of every entry, whether or not it is the one that runs. An import stops what the running entry would write by itself
+// first (its settings as the page closes, its saved games' store passes), or that would undo it.
+const data = createDataFiles({
+	store: createIdbStore({}),
+	settings: { read: (id) => readStored(id), write: (id, texts) => writeStored(id, texts) },
+	halt: () => {
+		settings?.halt();
+		saves?.halt();
+	}
+});
 const shell = createCanvasShell({
 	...halfLifeShell({
 		canvas,
 		engine,
 		settingsText: () => settings?.text('valve/config.cfg') ?? null,
 		halt: () => settings?.halt(),
-		keys
+		keys,
+		data
 	}),
 	mount
 });
@@ -129,6 +143,7 @@ const launcher = createLauncher({
 		container.hidden = true;
 		mount.hidden = false;
 		settings = createSettings(game.id);
+		saves = createSaves(game.id);
 		shell.show();
 		shell.start();
 		shell.refreshVolumes(); // the sliders show what this entry has saved
@@ -140,7 +155,7 @@ const launcher = createLauncher({
 			game,
 			files,
 			canvas,
-			saves: createSaves(game.id),
+			saves,
 			settings,
 			onStop: () => {
 				shell.stop();

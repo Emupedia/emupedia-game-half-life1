@@ -81,8 +81,11 @@ export function shellClosure(entry, dir) {
 	return [...seen].sort();
 }
 
-/** What goes to docs/shell/: the entry's files, and the style sheet the page links. */
-export const shellFiles = (dir) => [...new Set([...shellClosure(SHELL_ENTRY, dir), 'style.css'])].sort();
+// the key pictures of How to play (keys/NAME.svg): the shell names them in code, which the closure above cannot follow, so the whole folder goes
+const keyPictures = (dir) => (fs.existsSync(path.join(dir, 'keys')) ? filesUnder(path.join(dir, 'keys')).map((file) => `keys/${file}`) : []);
+
+/** What goes to docs/shell/: the entry's files, the style sheet the page links, and the key pictures. */
+export const shellFiles = (dir) => [...new Set([...shellClosure(SHELL_ENTRY, dir), 'style.css', ...keyPictures(dir)])].sort();
 
 function origin(file, shellCommit = '') {
 	const built = ENGINE_FILES.find((f) => f.to === file);

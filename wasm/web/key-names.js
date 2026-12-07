@@ -64,3 +64,17 @@ const KEYBOARD = [
 	...new Set(Object.values(OTHERS)),
 ];
 export const ENGINE_KEYS = [...new Set([...KEYBOARD, ...MOUSE_KEYS.map((m) => m.key)])];
+
+// the first browser key that has each of the engine's names: left Shift, Ctrl and Alt for the one key the engine has for both sides
+const CODE_OF = {};
+for (const [code, name] of Object.entries(OTHERS)) if (!(name in CODE_OF)) CODE_OF[name] = code;
+
+/** The KeyboardEvent.code that names the picture of an engine key (the game bar's How to play draws a key with the picture of the shell's keys/ folder), or '' for a key that has none
+ * (the mouse buttons, a name the page does not know): the bar then draws the key as text. The inverse of engineKey for the keys the page lets an action have. */
+export function codeOf(name) {
+	if (typeof name !== 'string') return '';
+	if (/^[a-z]$/.test(name)) return `Key${name.toUpperCase()}`;
+	if (/^\d$/.test(name)) return `Digit${name}`;
+	if (/^F(?:[1-9]|1[0-2])$/.test(name)) return name;
+	return CODE_OF[name] ?? '';
+}

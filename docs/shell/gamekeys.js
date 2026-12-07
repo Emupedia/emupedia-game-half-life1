@@ -9,6 +9,7 @@
 //     available?(),                                 false until the game has its actions (default: true)
 //     fromEvent(event),                             { key } for a key press, or { refused: 'why' }
 //     label(key),                                   what a key is called on the screen
+//     code?(key),                                   the KeyboardEvent.code that names the picture of a key of the game ('' for none: How to play draws it as text)
 //     read(),                                       { [key]: id of the action it does }, now
 //     bind(key, id | null),                         the key does that action (null: nothing)
 //     reset(),                                      the game's own defaults
@@ -62,5 +63,6 @@ export function checkKeysProvider(keys) {
   if (!Number.isInteger(keys.slots) || keys.slots < 1) fail('slots', 'a whole number of 1 or more is needed');
   for (const name of ['fromEvent', 'label', 'read', 'bind', 'reset']) if (typeof keys[name] !== 'function') fail(name, 'a function is needed');
   if (keys.available !== undefined && typeof keys.available !== 'function') fail('available', 'a function is needed');
+  if (keys.code !== undefined && typeof keys.code !== 'function') fail('code', 'a function is needed');
   if (keys.mouse !== undefined && !Array.isArray(keys.mouse?.buttons)) fail('mouse.buttons', 'an array is needed');
 }
