@@ -60,11 +60,20 @@ const MUSIC_HELP = 'The game\'s own volume for its music (the CD tracks).';
 
 const FORGET = 'Forget all data? This deletes the saved games, the key bindings and the settings of every Half-Life entry kept in this browser, and the choices of this bar. The game files you downloaded stay.';
 
+// the help of Ask before closing the page: the shell's has the mission of Raptor in it
+const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not lose the game you are in; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.';
+
+const GAME_HELP = 'Saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.';
+
+// what How to play says about the game that its key bindings do not: Esc is the engine's, not an action of its list
+const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class="how-keys">${kit.row(kit.capCode('Escape', 'Esc'), "The game's menu: its options, saved games and quitting")}</ul></section>`;
+
 /** The options createCanvasShell takes for the Half-Life page.
  * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: a slider moved before then reaches nothing);
  * settingsText(): the config of the entry that starts, as the page kept it, or null; halt(): called before Forget deletes anything, so that the running game
- * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js). storage and indexedDB are the browser's, replaceable for tests. */
-export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys }) {
+ * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js); data: Export data and Import data (data-files.js; without it the
+ * game bar has no Game section). storage and indexedDB are the browser's, replaceable for tests. */
+export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys, data }) {
 	const cvar = (name) => {
 		const value = readCvar(settingsText?.() ?? null, name);
 		return value === null ? null : Math.round(value * 100);
@@ -75,7 +84,15 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		id: SHELL_ID,
 		canvas,
 		stage: { label: 'Half-Life', about: ABOUT },
-		bar: { about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' } },
+		bar: {
+			about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' },
+			texts: { askLeave: ASK_LEAVE },
+			menu: {
+				howTo: { more: howToMore },
+				...(data ? { game: { value: () => '', help: GAME_HELP, rows: (d, ui) => ui.dataRows(d) } } : {})
+			},
+			...(data ? { data } : {})
+		},
 		volumes: [
 			{ id: 'sfx', label: 'Sound effects', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) },
 			{ id: 'music', label: 'Music', help: MUSIC_HELP, dflt: 100, get: () => cvar('MP3Volume'), set: (percent) => engine.command(`MP3Volume ${fraction(percent)}`) }

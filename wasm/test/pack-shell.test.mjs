@@ -34,8 +34,14 @@ test('the files of the canvas entry are what it imports, however it imports, and
 	assert.deepEqual(files, ['a.js', 'canvas-shell.js', 'later.js', 'logo.png', 'sdl/b.js', 'side.js']);
 });
 
-test('shellFiles adds the style sheet the page links', () => {
-	assert.deepEqual(shellFiles(fakeShell()), ['a.js', 'canvas-shell.js', 'later.js', 'logo.png', 'sdl/b.js', 'side.js', 'style.css']);
+test('shellFiles adds the style sheet the page links and the key pictures, which the shell names in code', () => {
+	assert.deepEqual(shellFiles(fakeShell()), ['a.js', 'canvas-shell.js', 'keys/A.svg', 'later.js', 'logo.png', 'sdl/b.js', 'side.js', 'style.css']);
+});
+
+test('a shell with no keys folder packs without it', () => {
+	const dir = fakeShell();
+	fs.rmSync(path.join(dir, 'keys'), { recursive: true });
+	assert.deepEqual(shellFiles(dir), ['a.js', 'canvas-shell.js', 'later.js', 'logo.png', 'sdl/b.js', 'side.js', 'style.css']);
 });
 
 test('a file that is imported and is not there stops the pack with its name', () => {
@@ -49,9 +55,9 @@ test('the pack puts the files of the canvas entry in docs/shell, with where they
 	const shell = fakeShell();
 	packWith({ shell, shellCommit: 'abc1234', out, report });
 	const files = listing(path.join(out, 'shell'));
-	assert.deepEqual(files, ['a.js', 'canvas-shell.js', 'later.js', 'logo.png', 'sdl/b.js', 'side.js', 'style.css']);
+	assert.deepEqual(files, ['a.js', 'canvas-shell.js', 'keys/A.svg', 'later.js', 'logo.png', 'sdl/b.js', 'side.js', 'style.css']);
 	assert.ok(!fs.existsSync(path.join(out, 'shell', 'video.js')));
-	assert.ok(!fs.existsSync(path.join(out, 'shell', 'keys')));
+	assert.ok(fs.existsSync(path.join(out, 'shell', 'keys', 'A.svg')));
 	const row = fs.readFileSync(report, 'utf8').split('\n').find((line) => line.startsWith('| `shell/canvas-shell.js` |'));
 	assert.match(row, /wasm\/shell at abc1234/);
 });
@@ -69,6 +75,9 @@ test('the real canvas entry reaches the bar, the stage, the page, the SDL kit an
 		assert.ok(!files.includes(forbidden), forbidden);
 	}
 	assert.deepEqual(files.filter((file) => /scaler|-table\.js$|depixel/.test(file)), []);
+	// and the key pictures that How to play draws are packed with it
+	const packed = shellFiles(real);
+	for (const picture of ['keys/A.svg', 'keys/W.svg', 'keys/SPACE.svg', 'keys/UP.svg', 'keys/F11.svg']) assert.ok(packed.includes(picture), picture);
 });
 
 // helpers: pack with the build folders of the other tests (a stand-in with the right file names)

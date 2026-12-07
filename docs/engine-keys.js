@@ -2,7 +2,7 @@
 // The engine keeps a key's binding itself, so it is read from there (Wasm_KeyBinding, an engine export, see recipe/patches/engine-key-binding-export.patch) and written with the console
 // commands bind and unbind; every write is followed by the engine writing its config and the page keeping a copy (settings.js), so that it is there after a reload.
 
-import { ENGINE_KEYS, MOUSE_KEYS, engineKey, keyLabel, refusal } from './key-names.js';
+import { ENGINE_KEYS, MOUSE_KEYS, codeOf, engineKey, keyLabel, refusal } from './key-names.js';
 
 // the console's parser reads a backslash in quotes as the start of an escape, so bind and unbind cannot take that key by its name: the engine takes any key by its hex number too
 const consoleName = (key) => (key === '\\' ? '0x5c' : key);
@@ -40,6 +40,9 @@ export function engineKeys({ engine, quickKeys = {} }) {
 		},
 
 		label: keyLabel,
+
+		// the picture of a key in How to play
+		code: codeOf,
 
 		read() {
 			const bindings = {};

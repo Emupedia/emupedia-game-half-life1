@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENGINE_KEYS, MOUSE_KEYS, engineKey, keyLabel, refusal } from '../web/key-names.js';
+import { ENGINE_KEYS, MOUSE_KEYS, codeOf, engineKey, keyLabel, refusal } from '../web/key-names.js';
 
 test('letters and digits are the engine\'s single characters', () => {
 	assert.equal(engineKey('KeyW'), 'w');
@@ -91,4 +91,20 @@ test('every name engineKey can give, and every mouse key, is one the page reads 
 
 test('the key the engine keeps for its console is refused, because a binding on it never runs', () => {
 	assert.match(refusal('Backquote'), /console/);
+});
+
+test('codeOf gives the KeyboardEvent.code that names the picture of an engine key, and nothing for the mouse or an unknown name', () => {
+	const want = { w: 'KeyW', '5': 'Digit5', F3: 'F3', UPARROW: 'ArrowUp', DOWNARROW: 'ArrowDown', SHIFT: 'ShiftLeft', CTRL: 'ControlLeft', ALT: 'AltLeft', KP_5: 'Numpad5', KP_PLUS: 'NumpadAdd',
+		SEMICOLON: 'Semicolon', '\\': 'Backslash', SPACE: 'Space', ENTER: 'Enter', INS: 'Insert', PGUP: 'PageUp', KP_ENTER: 'NumpadEnter' };
+	for (const [name, code] of Object.entries(want)) assert.equal(codeOf(name), code, name);
+	for (const name of ['MOUSE1', 'MWHEELUP', 'nonsense', '', undefined, null]) assert.equal(codeOf(name), '', String(name));
+});
+
+test('the code of every keyboard key the page knows is a code that gives that key back', () => {
+	const mouse = new Set(MOUSE_KEYS.map((m) => m.key));
+	for (const name of ENGINE_KEYS.filter((k) => !mouse.has(k))) {
+		const code = codeOf(name);
+		assert.notEqual(code, '', name);
+		assert.equal(engineKey(code), name, `${name} -> ${code}`);
+	}
 });
