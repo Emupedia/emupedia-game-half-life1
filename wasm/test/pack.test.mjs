@@ -72,15 +72,18 @@ test('neither the lineage page nor the published list mentions the Raptor port',
 	assert.doesNotMatch(fs.readFileSync(path.join(wasm, 'docs', 'half-life-family.html'), 'utf8'), /raptor/i);
 });
 
-test('raw.js and xash.wasm come from the rebuilt engine, the other engine files from the verified build', () => {
+test('raw.js, xash.wasm and libmenu.wasm come from the rebuilt engine, the other engine files from the verified build', () => {
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
 	pack({ ...build(), out, report });
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/xash.wasm'), 'utf8'), 'rebuilt xash.wasm');
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/raw.js'), 'utf8'), 'rebuilt raw.js');
-	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libmenu.wasm'), 'utf8'), 'content of xash3d/libmenu.wasm');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libmenu.wasm'), 'utf8'), 'rebuilt libmenu.wasm');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libref_webgl2.wasm'), 'utf8'), 'content of xash3d/libref_webgl2.wasm');
 	const rows = fs.readFileSync(report, 'utf8').split('\n');
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
-	assert.doesNotMatch(rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |')), /sound smoothing/);
+	const menu = rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |'));
+	assert.match(menu, /mainui-font-blur\.patch/);
+	assert.doesNotMatch(menu, /sound smoothing/);
 });
 
 test('a changed binary stops the pack and leaves the output alone', () => {
@@ -95,6 +98,10 @@ test('a changed binary stops the pack and leaves the output alone', () => {
 	const rebuilt = build();
 	fs.writeFileSync(path.join(rebuilt.rebuilt, 'xash.wasm'), 'tampered');
 	assert.throws(() => pack({ ...rebuilt, out, report: path.join(temp(), 'r.md') }), /xash\.wasm does not match/);
+
+	const menu = build();
+	fs.writeFileSync(path.join(menu.rebuilt, 'libmenu.wasm'), 'tampered');
+	assert.throws(() => pack({ ...menu, out, report: path.join(temp(), 'r.md') }), /libmenu\.wasm does not match/);
 	assert.deepEqual(filesUnder(out), ['.nojekyll', 'keep.txt']);
 });
 
