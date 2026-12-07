@@ -109,10 +109,11 @@ async function inflateRaw(data, limit) {
  * @param {(name: string, size: number, path: string) => boolean} want says which files to unpack by name (the last part of the path), size (unpacked) and path (a game that
  *   keeps its files in folders, as Half-Life's export does, tells them apart by it), so that
  *   files nobody looks at are not inflated; folders and the files that are not wanted are skipped
- * @param {number} maxSize the largest unpacked size of one file taken, as a guard against a file that is enormous
+ * @param {number} maxSize the largest unpacked size of one file taken, as a guard against a file that is enormous (the default takes a SoundFont of Raptor's export; a game that knows
+ *   its files are smaller says so with data.limits, bar.js)
  * @param {number} maxTotal the most the files that are wanted may come to together (by what their headers say; a file that inflates to more than its header says is damaged)
  * @throws {Error} when it is not a ZIP file, or is encrypted, ZIP64, damaged, or has a file larger than maxSize, or files that come to more than maxTotal, that are wanted */
-export async function readZip(bytes, want = () => true, maxSize = 64 * 1048576, maxTotal = 256 * 1048576) {
+export async function readZip(bytes, want = () => true, maxSize = 512 * 1048576, maxTotal = 1024 * 1048576) {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;                                                                    // the end of central directory record: the last one, up to 64 KB from the end
   for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 65535; i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }

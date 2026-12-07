@@ -199,3 +199,12 @@ test('halt() answers when the pass that is running is over, and at once when the
 	await answered;
 	assert.equal(over, true);
 });
+
+test('halt() gives up on a pass that never ends, with the reason', async () => {
+	const { fs, saves, run } = await restored({ timeoutMs: 20 });
+	saves.changed();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 1);                // (the pass is running and is never answered)
+	await assert.rejects(saves.halt(), /did not answer/);
+});

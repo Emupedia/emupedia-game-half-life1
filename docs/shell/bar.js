@@ -726,7 +726,7 @@ async function readImport(picked) {
   for (const file of picked) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b) {                          // "PK": a ZIP file
-      try { entries.push(...await readZip(bytes, importable)); } catch (e) { throw new Error(`${file.name}: ${e.message}`); }
+      try { entries.push(...await readZip(bytes, importable, data.limits?.maxSize, data.limits?.maxTotal)); } catch (e) { throw new Error(`${file.name}: ${e.message}`); }
     } else if (importable(file.name, file.size)) entries.push({ name: file.name, path: file.name, bytes });
     else got.unusable.push(file.name);
   }

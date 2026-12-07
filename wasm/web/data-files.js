@@ -7,7 +7,7 @@
 //   store     { available(), list(): ids of the entries that have saved games, readFolder(id): [{ name, bytes }], names(id): the names in the entry's folder,
 //             writeFolder(id, files, remove): all or nothing, and the names in `remove` are deleted with it }
 //   settings  { read(id): { 'valve/config.cfg': text, ... }, write(id, texts) }
-// halt() stops what the running game would write by itself (settings.halt(), saves.halt()) and answers when what was being written is over: it comes before anything is written;
+// halt() stops what the running game would write by itself (settings.halt(), saves.halt()) and answers when what was being written is over (or rejects when it does not end): it comes before anything is written;
 // resume() lets it write again when an import failed; prepare() makes the running game's latest settings the stored ones: an export asks for it first.
 
 import { GAMES } from './games.js';
@@ -33,6 +33,8 @@ function textOf(bytes) {
 	}
 }
 const titleOf = (id) => GAMES.find((game) => game.id === id).title;
+// what the question says when the saved games that are here could not be listed
+const UNLISTED = ' (the saved games that are here could not be looked at: those of the same name are replaced all the same)';
 
 const STEM = /^(.+)\.(sav|bmp)$/i;
 // "a", "a and b", "a, b and c"; more than eight: "a, b, c, d, e, f, g, h and 4 more"
@@ -52,27 +54,32 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 	// What an entry has now that saved games of these names (bases, lower case) make stale: the names they replace and the files to delete with the write, which are those of
 	// one of the names in any other case, and the picture of a saved game that comes without one. An entry whose folder cannot be listed is written without it.
 	async function staleOf(id, bases, files) {
-		let here = [];
+		let here = [], listed = true;
 		try {
 			here = await store.names(id);
-		} catch { /* the saved games are written all the same */ }
+		} catch {
+			listed = false;                                                           // (the saved games are written all the same, and the question says so)
+		}
 		const stems = new Set(bases), written = new Set(files.map((file) => file.name));
 		const taken = here.filter((name) => STEM.test(name) && stems.has(name.replace(STEM, '$1').toLowerCase()));
 		const replaced = [...stems].filter((stem) => taken.some((name) => name.toLowerCase() === `${stem}.sav`));
-		return { replaced, remove: taken.filter((name) => !written.has(name)) };
+		return { replaced, remove: taken.filter((name) => !written.has(name)), listed };
 	}
 
 	return {
+		limits: { maxSize: MAX_SAV, maxTotal: 256 * 1048576 },                      // (for the ZIP reader: no file of an export is larger than a saved game may be, and a name over it is refused by name)
 		accept: '.zip,.json',                                       // (a saved game or a settings file on its own cannot be imported: the folders of the ZIP file say which entry it is of)
 		edition: () => '',
 		available: () => store.available(),
 
 		/** The files of every entry, and, as `notes` on the array, a sentence for what could not be read (the export is a backup: one entry's trouble does not stop the others). */
 		async files() {
+			const out = [], notes = [];
 			try {
 				await prepare();                                                    // (the stored settings of the running game are what it has written until now)
-			} catch { /* the export is of what is stored */ }
-			const out = [], notes = [];
+			} catch (error) {
+				notes.push(`The game could not be asked for its latest settings (${why(error)}), so a key changed a moment ago may not be in this file.`);
+			}
 			let have = [];
 			try {
 				have = await store.list();
@@ -94,14 +101,9 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 			return out;
 		},
 
-		// (the shell asks with the name, the last part of the path in the ZIP file, the path: the folders say which entry a file is of, and the size it is unpacked, which it knows
-		// before anything is unpacked: a file over the limit of its kind is not taken)
-		importable: (name, path = name, size) => {
-			const match = PATH.exec(path);
-			if (!match) return false;
-			if (typeof size !== 'number') return true;
-			return size <= (match[4] ? MAX_CONFIG : match[3].toLowerCase() === 'sav' ? MAX_SAV : MAX_BMP);
-		},
+		// (the shell asks with the name, the last part of the path in the ZIP file, and the path: the folders say which entry a file is of. A file that is too big is not turned down here, where
+		// nothing would tell the player: the ZIP reader refuses it by name, with the limits above, and read() lists what is over the limit of its kind as not used)
+		importable: (name, path = name) => PATH.test(path),
 
 		/** Sorts the files into what this page can use (parts, and a line for each entry for the shell's question) and what it cannot (unusable, by the paths as given, in the
 		 * order they came). Each file is { path (or name), bytes }. */
@@ -140,9 +142,9 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 				for (const [base, sav] of own.sav) files.push(sav, ...(own.bmp.has(base) ? [own.bmp.get(base)] : []));
 				const saved = own.sav.size, configs = Object.keys(own.configs).length > 0;
 				if (!saved && !configs) continue;
-				const { replaced, remove } = saved ? await staleOf(id, own.sav.keys(), files) : { replaced: [], remove: [] };
+				const { replaced, remove, listed } = saved ? await staleOf(id, own.sav.keys(), files) : { replaced: [], remove: [], listed: true };
 				const said = [];
-				if (saved) said.push(`${saved} saved ${saved === 1 ? 'game' : 'games'}${replacing(replaced)}`);
+				if (saved) said.push(`${saved} saved ${saved === 1 ? 'game' : 'games'}${listed ? replacing(replaced) : UNLISTED}`);
 				if (configs) said.push('its keys and settings');
 				lines.push(`• ${titleOf(id)}: ${said.join(' and ')}`);
 				parts.push({ id, files, configs: own.configs, remove });
@@ -155,7 +157,12 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 		 * when they were written. The first failure ends it: the game may write again (nothing it would overwrite was imported after that), and the Error that goes to the shell
 		 * says why and which entries' saved games had been imported by then. */
 		async apply(parts) {
-			await halt();
+			try {
+				await halt();
+			} catch (error) {
+				resume();                                                                // (what the game was writing did not come to an end: nothing is written, and it may write as before)
+				throw new Error(`the game that runs could not be stopped from saving first (${why(error)})`);
+			}
 			const imported = [];
 			try {
 				for (const { id, files, configs, remove = [] } of parts.entries) {

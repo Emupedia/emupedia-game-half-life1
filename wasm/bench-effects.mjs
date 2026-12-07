@@ -63,7 +63,7 @@ if (brightness) {
 	const effects = option('effects') ? EFFECTS : ['crt'];
 	for (let round = 0; round < rounds; round++) {
 		const order = round % 2 ? [brightness, 100] : [100, brightness];
-		for (const effect of ['off', ...effects]) for (const percent of order) CONDITIONS.push([effect, 1, percent]);
+		for (const effect of new Set(['off', ...effects])) for (const percent of order) CONDITIONS.push([effect, 1, percent]);
 	}
 }
 
