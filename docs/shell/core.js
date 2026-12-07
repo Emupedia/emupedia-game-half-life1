@@ -13,7 +13,7 @@ export function createCore({ id, canvas }) {
     overlay: $('#overlay'), overlayTitle: $('#overlay-title'), overlayText: $('#overlay-text'), restart: $('#restart'),
     barPanel: $('#bar-panel'), full: $('#b-full'), capture: $('#b-capture'), aspect: $('#b-aspect'), wide: $('#b-wide'), sound: $('#b-sound'), volume: $('#volume'),
     shape: $('#shape'), scaling: $('#scaling'), scale: $('#scale'), smooth: $('#smooth'), scan: $('#scan'), effect: $('#effect'), renderer: $('#renderer'), fpsShow: $('#fpsshow'),
-    brightness: $('#brightness'), subpixel: $('#b-subpixel'), ceSlopes: $('#ce-slopes'), ceWidth: $('#ce-width'), ceColor: $('#ce-color'), autocapture: $('#b-autocapture'), forget: $('#b-forget'),
+    brightness: $('#brightness'), picturesize: $('#picturesize'), subpixel: $('#b-subpixel'), ceSlopes: $('#ce-slopes'), ceWidth: $('#ce-width'), ceColor: $('#ce-color'), autocapture: $('#b-autocapture'), forget: $('#b-forget'),
     control: $('#control'), touchMode: $('#touchmode'), osk: $('#osk'), stickSens: $('#sticksens'),
   };
 

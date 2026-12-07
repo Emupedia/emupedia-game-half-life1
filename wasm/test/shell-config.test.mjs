@@ -54,6 +54,15 @@ test('the two volumes are the engine\'s volume and MP3Volume, set by command', (
 	assert.deepEqual(engine.sent, ['volume 0.5', 'MP3Volume 1', 'volume 0', 'volume 0.33']);
 });
 
+test('the game is asked for a picture size by the engine\'s width and then height, with whole numbers', () => {
+	const engine = fakeEngine();
+	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
+	assert.equal(typeof o.picture.size, 'function');
+	o.picture.size(640, 360);
+	o.picture.size(948, 469);
+	assert.deepEqual(engine.sent, ['width 640', 'height 360', 'width 948', 'height 469']);
+});
+
 test('a volume starts where the saved settings of the entry have it, and has no number without them', () => {
 	const none = options();
 	assert.equal(none.volumes[0].get(), null);

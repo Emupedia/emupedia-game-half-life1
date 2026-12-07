@@ -91,6 +91,12 @@ code, kbd {
 /* A game that draws its own canvas (dom.js, buildStage's canvas option): the frame is the whole window and the game's canvas fills it. */
 .frame.canvas-game { width: 100%; height: var(--room); min-width: 0; aspect-ratio: auto; }
 .frame > canvas.game-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+/* A screen effect (display.js): a canvas of the shell over the game's, under the bar, that takes no pointer events.  The game's canvas is not painted while it shows, but it
+ * stays in the layout: opacity, not visibility, so that it keeps the keyboard focus and the pointer lock. */
+.frame > canvas.display { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
+.frame.effect > canvas.game-canvas { opacity: 0; }
+/* The game draws a smaller picture than the window (canvas-video.js, Picture size): the browser stretches it with sharp pixels, not smoothed. */
+.frame.chunky > canvas.game-canvas { image-rendering: pixelated; }
 
 /* "Stretch to fill": the picture takes the whole frame area whatever its shape. */
 .frame.fill { width: 100%; height: var(--room); min-height: min(240px, var(--room)); aspect-ratio: auto; }
@@ -113,7 +119,7 @@ code, kbd {
 .frame.smooth .gl-screen { image-rendering: auto; }
 #screen.gpu { opacity: 0; }
 /* Brightness (host.js): the picture, under the scanline mask, which keeps its dark rows */
-.frame.bright #screen, .frame.bright .gl-screen { filter: brightness(var(--bright)); }
+.frame.bright #screen, .frame.bright .gl-screen, .frame.bright .game-canvas, .frame.bright .display { filter: brightness(var(--bright)); }
 
 /* what a shortcut key just did (or a hint, such as when the sound starts), for a moment over the picture.  It is over the picture like the bar, so it follows the UI Scale (--u, below);
  * a long one at a large size in a narrow window wraps instead of running out of the picture */
