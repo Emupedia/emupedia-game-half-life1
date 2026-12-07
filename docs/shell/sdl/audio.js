@@ -1,3 +1,4 @@
+// From emupedia-game-half-life1, wasm/web/audio.js at commit 61520765 (GPL-3.0-or-later with the Xash3D FWGS engine it was made for), with createSdlAudio added at the end.
 // Sound without dropouts. The engine plays through Emscripten's SDL2, which hands the browser a ScriptProcessorNode and fills each buffer it
 // asks for from the page's main thread. The engine asks for 1024 frames, 23 ms at 44.1 kHz, and the browser has just one more buffer in hand:
 // when a frame of the game, a garbage collection or an upload to the graphics card keeps the page busy for longer than that, the buffer is
@@ -66,4 +67,52 @@ export function widenOutputBuffers(AudioContextClass, size = 2048) {
 		});
 		return node;
 	};
+}
+
+const GAINED = Symbol('createSdlAudio');
+
+/**
+ * The game's sound with the master volume of the shell on it.  install() widens the buffers (above) and puts the processor node's connection to the speakers through a
+ * GainNode, which the shell's volume and mute then set; out is what shell.sound.attach takes: { setVolume(0..1), setMuted(bool), unlock(), ctx }, where ctx is the
+ * context that made the first processor (null before there is one).  A volume or mute set before the game has any sound is applied when it does.  A node that takes sound
+ * in (the microphone) and a connection to anything but the destination are left alone.  Call install() before the game starts, once; it does nothing for a class that
+ * is not there.
+ */
+export function createSdlAudio(AudioContextClass) {
+  const state = { volume: 1, muted: false, gain: null, ctx: null };
+  const apply = () => { if (state.gain) state.gain.gain.value = state.muted ? 0 : state.volume; };
+  const out = {
+    setVolume(volume) { state.volume = volume; apply(); },
+    setMuted(muted) { state.muted = !!muted; apply(); },
+    unlock() { if (state.ctx && state.ctx.state === 'suspended') state.ctx.resume?.(); },
+    get ctx() { return state.ctx; },
+  };
+
+  function install() {
+    widenOutputBuffers(AudioContextClass);
+    const prototype = AudioContextClass?.prototype;
+    if (!prototype?.createScriptProcessor || Object.hasOwn(prototype, GAINED)) return;
+    const create = prototype.createScriptProcessor;
+    prototype[GAINED] = true;
+    prototype.createScriptProcessor = function createScriptProcessor(bufferSize, inputs, ...rest) {
+      const node = create.call(this, bufferSize, inputs, ...rest);
+      if (inputs !== 0) return node;                                   // (it takes sound in, as widenOutputBuffers reads it too: not the game's output)
+      const context = this;
+      if (!state.ctx) state.ctx = context;
+      const connect = node.connect.bind(node);
+      node.connect = (destination, ...more) => {
+        if (destination !== context.destination) return connect(destination, ...more);
+        if (!state.gain || state.ctx !== context) {                    // (a new context, if the game made one again: its own gain)
+          state.ctx = context;
+          state.gain = context.createGain();
+          state.gain.connect(context.destination);
+          apply();
+        }
+        connect(state.gain);
+        return destination;
+      };
+      return node;
+    };
+  }
+  return { out, install };
 }

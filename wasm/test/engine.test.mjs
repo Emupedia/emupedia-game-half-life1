@@ -313,3 +313,17 @@ test('every game gets extras.pk3 from the site, counted in the progress', async 
 		assert.equal(loaded, total, id);
 	}
 });
+
+// what the page can do to a running engine: type a console command into it
+test('startEngine answers with a way to type a command into the engine', async () => {
+	const sent = [];
+	const factory = (options) => {
+		const module = { FS: { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {} }, ccall: (...args) => sent.push(args) };
+		queueMicrotask(() => options.onRuntimeInitialized.call(module));
+		return Promise.resolve();
+	};
+	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, onStop: () => {}, target: new EventTarget() });
+	running.command('volume 0.5');
+	running.command('MP3Volume 1');
+	assert.deepEqual(sent, [['Cmd_ExecuteString', null, ['string'], ['volume 0.5']], ['Cmd_ExecuteString', null, ['string'], ['MP3Volume 1']]]);
+});
