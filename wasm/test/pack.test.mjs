@@ -29,7 +29,14 @@ function fakeFolder(files, content) {
 // the verified 1.2.2 build, and the engine rebuilt here with the sound smoothing restored (raw.js and xash.wasm)
 const fakeBuild = () => fakeFolder(ENGINE_FILES.filter((f) => !f.rebuilt), (from) => `content of ${from}`);
 const fakeRebuilt = () => fakeFolder(ENGINE_FILES.filter((f) => f.rebuilt), (from) => `rebuilt ${from}`);
-const build = () => ({ engine: fakeBuild(), rebuilt: fakeRebuilt() });
+// a stand-in for the shell's web/ folder: an entry, its style sheet and nothing else
+function fakeShell() {
+	const dir = temp();
+	fs.writeFileSync(path.join(dir, 'canvas-shell.js'), 'export const shell = 1;\n');
+	fs.writeFileSync(path.join(dir, 'style.css'), 'body {}\n');
+	return dir;
+}
+const build = () => ({ engine: fakeBuild(), rebuilt: fakeRebuilt(), shell: fakeShell() });
 
 const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
 	.filter((e) => e.isFile())
