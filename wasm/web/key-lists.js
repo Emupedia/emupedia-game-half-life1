@@ -41,3 +41,23 @@ export function parseActions(text) {
 export function parseDefaults(text) {
 	return pairs(text).map(([key, action]) => ({ key, action }));
 }
+
+// a line of a cfg file that binds a key: `bind w +forward`, `bind "w" "+forward"`, `bind \ +attack2`, in any case, with a comment after it; an alias that holds a bind is not one
+const BIND = /^\s*bind\s+(?:"([^"]*)"|(\S+))\s+(?:"([^"]*)"|(\S+))\s*(?:\/\/.*)?$/i;
+
+/** The keys a new game of an entry starts with: its kb_def.lst, or, when it has none (Day One), the binds of its default.cfg. */
+export function entryDefaults(kbDefText, defaultCfgText) {
+	const defaults = parseDefaults(kbDefText);
+	return defaults.length ? defaults : parseBindLines(defaultCfgText);
+}
+
+/** The binds of a cfg file (valve/default.cfg, which an entry without kb_def.lst has its first keys from) as [{ key, action }], in the order of the file: a key bound twice ends with the
+ * last, as it does in the engine. */
+export function parseBindLines(text) {
+	const out = [];
+	for (const line of String(text ?? '').split(/\r?\n/)) {
+		const match = BIND.exec(line);
+		if (match) out.push({ key: match[1] ?? match[2], action: match[3] ?? match[4] });
+	}
+	return out;
+}

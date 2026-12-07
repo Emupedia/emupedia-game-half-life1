@@ -453,7 +453,7 @@ let restartNote = false;                               // something was changed:
 // ---- a game's own key provider: the screens of its keys and its mouse buttons, drawn from options.keys (web/gamekeys.js) --------------------------------------------
 const gameKeysOn = () => !!gameKeys && (gameKeys.available?.() ?? true);
 let gameKeysNote = '';                                 // what the last change did to another action, or that the keys were reset
-let swallowRelease = '';                               // the code of the key just given to an action: its release is the bar's too (the game never saw the press)
+const swallowed = new Set();                           // codes of the keys whose press the bar took for a game's keys: their repeats and their release are the bar's too
 const actionName = (command) => gameKeys.actions.find((a) => a.id === command)?.label ?? command;
 // the writes of a plan, the new key first: a key the game cannot take then leaves everything as it was
 function writeGameKeys(ops) {
@@ -461,7 +461,7 @@ function writeGameKeys(ops) {
     for (const op of [...ops].reverse()) gameKeys.bind(op.key, op.action);
     return '';
   } catch (error) {
-    return `${error.message}.`;
+    return error.message || 'The game would not take that.';                 // (the provider says which key: it is the one that failed, not always the one pressed)
   }
 }
 function startGameCapture(action, slot) {
@@ -476,22 +476,26 @@ function bindGameKey(e) {
   if (got.refused) { captureNote = got.refused; render(); return; }
   const plan = planRebind({ bindings: gameKeys.read(), actions: gameKeys.actions, action, slot, key: got.key, label: gameKeys.label });
   const failed = writeGameKeys(plan.ops);
-  if (failed) { captureNote = `${gameKeys.label(got.key)} cannot be used for the game.`; render(); return; }
+  if (failed) { captureNote = failed; render(); return; }
   stopCapture();
-  swallowRelease = e.code;
   gameKeysNote = plan.displaced !== null ? `${gameKeys.label(got.key)} no longer does ${actionName(plan.displaced)}.` : '';
   render();
 }
 function clearGameKey() {
   const { action, slot } = capturing.game;
   const plan = planClear({ bindings: gameKeys.read(), actions: gameKeys.actions, action, slot, label: gameKeys.label });
+  const failed = writeGameKeys(plan.ops);
+  if (failed) { captureNote = failed; render(); return; }                   // (the wait stays open, with what went wrong)
   stopCapture();
-  writeGameKeys(plan.ops);
   render();
 }
 function resetGameKeys() {
-  gameKeys.reset();
-  gameKeysNote = 'The keys are as in a new game.';
+  try {
+    gameKeys.reset();
+    gameKeysNote = 'The keys are as in a new game.';
+  } catch (error) {
+    gameKeysNote = error.message || 'The game would not take all of its keys.';
+  }
   render();
 }
 
@@ -506,9 +510,13 @@ function stopCapture() {
 }
 // while a key is waited for, every key goes here, before anything else on the page (the numpad shortcuts included): this file is loaded before host.js
 addEventListener('keydown', (e) => {
-  if (!capturing) return;
+  if (!capturing) {
+    if (swallowed.has(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }          // (the key is still held: the game never saw its press, so it must not see it start again)
+    return;
+  }
   e.preventDefault();
   e.stopImmediatePropagation();
+  if (capturing.game) swallowed.add(e.code);
   if (e.repeat) return;
   if (e.code === 'Escape') { stopCapture(); render(); return; }
   if (capturing.game) { bindGameKey(e); return; }
@@ -517,11 +525,15 @@ addEventListener('keydown', (e) => {
   bindKey(capturing.key, sc);
 }, true);
 addEventListener('keyup', (e) => {
-  if (!capturing && swallowRelease !== e.code) return;
-  if (swallowRelease === e.code) swallowRelease = '';
+  // the release of a key whose press the bar took is the bar's; a key that was already down when the wait began was the game's, and its release goes to the game.  The wait for an INI key
+  // (Raptor) takes every release, as it always did.
+  const mine = swallowed.has(e.code);
+  if (!mine && !(capturing && !capturing.game)) return;
+  swallowed.delete(e.code);
   e.preventDefault();
   e.stopImmediatePropagation();
 }, true);
+addEventListener('blur', () => swallowed.clear());                  // (a release that happens while the page is not in front never comes)
 
 async function bindKey(key, sc) {
   stopCapture();
