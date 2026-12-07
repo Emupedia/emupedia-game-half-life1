@@ -13,6 +13,7 @@
 import { createBar } from './bar.js';
 import { createCore } from './core.js';
 import { buildStage } from './dom.js';
+import { checkKeysProvider } from './gamekeys.js';
 import { createNativeInput, createNativeVideo } from './native.js';
 import { createPage } from './page.js';
 import { installSdlKit } from './sdl/index.js';
@@ -26,6 +27,7 @@ import { bindVolumes, volumeControls } from './volumes.js';
  * options.stage           see buildStage (dom.js): label, model, about, soundHint, storageHint, texts
  * options.bar             see createBar (bar.js): menu, texts, about, data, restart
  * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
+ * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
  * options.forget          see createPage (page.js): confirm, clear
  * options.fullscreenKeys  see createPage (page.js): the keys Keyboard Lock is asked for in fullscreen (default: Escape)
  * options.sdl             true for an Emscripten and SDL2 game: the SDL kit (sdl/index.js) is installed, and its sound output is the one the shell's volume and mute set
@@ -37,7 +39,8 @@ export function createCanvasShell(options) {
 
   // the game's own volumes: their sliders in the model, and their rows after the ones the game's menu adds to the Sound section
   const stageOptions = { ...options.stage, canvas, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}` };
-  const barOptions = { ...options.bar, menu: { ...options.bar?.menu } };
+  if (options.keys) checkKeysProvider(options.keys);
+  const barOptions = { ...options.bar, menu: { ...options.bar?.menu }, keys: options.keys };
   if (volumes) {
     const own = barOptions.menu.sound;
     barOptions.menu.sound = (d, ui) => { own?.(d, ui); volumes.sound(d, ui); };
