@@ -26,7 +26,8 @@ The root `docs/` is the website; `wasm/docs/` is about the project.
 ## Use
 
 ```bash
-node --test "wasm/test/*.test.mjs"     # tests (Node 24); they need the game data folder (HL_DATA)
+node --test "wasm/test/*.test.mjs"     # tests (Node 24); they need no other repository
+node wasm/check-data.mjs               # one-time, when a data file changes: the sizes in web/games.js against the game data (--data=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
 ```
@@ -90,7 +91,7 @@ About text, what Forget data deletes (the saved games, the key bindings and sett
 ## Game data
 
 None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`), which needs `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `hc-gfx.wad` and `media/`. The sizes in
-`web/games.js` must equal the files: change both together, or the page rejects the download.
+`web/games.js` must equal the files: change both together, or the page rejects the download. `node wasm/check-data.mjs` says whether they do.
 
 ## Publishing
 
