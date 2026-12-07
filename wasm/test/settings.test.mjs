@@ -177,3 +177,17 @@ test('after resume what the engine writes is kept again', () => {
 	settings.keep(fakeFS({ '/rodir/valve/config.cfg': CONFIG }));
 	assert.equal(storage.writes, 1);
 });
+
+test('a stored copy older than this page is read as the page would start with it: the old s_lerping line is gone, and an import that merges onto it does not bring it back', () => {
+	const storage = fakeStorage();
+	const old = written('s_lerping "0"\r\nsensitivity "7"');
+	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': old }));        // (no version: from before the page made it)
+	const read = readStored('hc', storage);
+	assert.ok(!/s_lerping/.test(read['valve/config.cfg']), 'the line is dropped');
+	assert.match(read['valve/config.cfg'], /sensitivity "7"/);
+	assert.equal(Object.keys(read).includes('version'), false);
+	writeStored('hc', { ...read, 'valve/opengl.cfg': OPENGL }, storage);                       // (what an import does: the read texts and what the file has)
+	assert.ok(!/s_lerping/.test(applied(make('hc', { storage }).settings)['valve/config.cfg']), 'and a game that starts with it does not have it either');
+	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': old, version: 2 }));
+	assert.equal(readStored('hc', storage)['valve/config.cfg'], old, 'a copy of this page\'s version is read as it is');
+});

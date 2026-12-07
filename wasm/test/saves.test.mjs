@@ -180,3 +180,22 @@ test('after resume a change is stored again, and a flush waits for the store as 
 	await tick();
 	assert.equal(writes(fs).length, 1);
 });
+
+test('halt() answers when the pass that is running is over, and at once when there is none', async () => {
+	const idle = await restored();
+	const none = idle.saves.halt();
+	assert.ok(none instanceof Promise);
+	await none;
+	const { fs, saves, run } = await restored();
+	saves.changed();
+	run();
+	await tick();
+	assert.equal(writes(fs).length, 1);                // (the pass is running: the engine's file system has not answered)
+	let over = false;
+	const answered = saves.halt().then(() => { over = true; });
+	await tick();
+	assert.equal(over, false);
+	writes(fs)[0].done(null);
+	await answered;
+	assert.equal(over, true);
+});
