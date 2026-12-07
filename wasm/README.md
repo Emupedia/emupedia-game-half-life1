@@ -29,6 +29,7 @@ The root `docs/` is the website; `wasm/docs/` is about the project.
 node --test "wasm/test/*.test.mjs"     # tests (Node 24); they need no other repository
 node wasm/check-data.mjs               # one-time, when a data file changes: the sizes in web/games.js against the data repository next to this one (--data=<folder>)
 node wasm/bench-effects.mjs            # one-time, when the screen effects or the engine's drawing change: what each effect costs on this machine's graphics card (--data=<folder>, --gpu-time), or with --brightness=<percent> what the Brightness setting costs
+node wasm/resize-check.mjs             # one-time, when the engine's menu or web/resize-guard.js change: what resizing the window costs the page, on the real engine (--data=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -38,6 +39,13 @@ The Brightness setting of the game bar is a CSS filter on what shows (the game's
 frames a second, four alternating rounds of 12 s at 100% and at 150%, with no effect and with CRT: the median frame time moved by at most 0.03 ms, the 95th and 99th percentile by at most 0.05 ms, and the average rate and the share of
 slow frames by less than the rounds at 100% differ among themselves. That spread was large (6 to 14 frames a second, 14 to 26 points of slow frames: the machine was not idle: video was playing on the same card), so a cost of a few percent could hide in it; the
 filter does not show as a cost in the frame times, and it is applied only to what shows (the hidden game's canvas has none while an effect shows).
+
+**Resizing the window.** The engine takes the size of its canvas again at every resize event of the window, and its menu then builds all its fonts again whenever the screen's height has moved by more than a
+tenth of 768 pixels since the last time (mainui, `CFontManager::VidInit`), in the game as well as in the menu: a measured 0.3 to 2 s of the page's main thread for each new size, the game stopped. Dragging the edge of the window
+asked for one every few steps. Two things changed it. `web/resize-guard.js` holds the window's resize events back from the engine until the window has been quiet for 300 ms (the shell's own listeners hear every one as before),
+so a drag is one resize for the engine, and the game goes on drawing at the old size, stretched by the browser, meanwhile. And the menu's heavy font blur, most of what a rebuild took, is two passes instead of a sum over the whole square
+around every pixel (`recipe/patches/mainui-font-blur.patch`, the same picture pixel for pixel), which made a rebuild 4 to 5 times cheaper. `node wasm/resize-check.mjs` measures it on the real engine: the first resize to each of five new
+sizes blocked the page for at most 227 ms (with the old menu the same sizes blocked it for 874, 358, 111 and 519 ms, one under 50), and a drag of 25 steps changed the engine's canvas once, with no long task.
 
 `pack-web.mjs` takes the engine from `../xash3d-fwgs-yohimik.git/browser-1.2.2` by default and refuses any file that does not match that folder's `SHA256SUMS`.
 
@@ -97,7 +105,8 @@ before and 4 after; with the page busy for 20 ms, 70 before and none after. The 
 The voices are rough in themselves: the Hazard Course lines are 8-bit at 11025 Hz and hold sharp spikes, about three a second. The engine mixes such sounds up to 44100 Hz by
 doubling the rate twice, and upstream's engine repeats each sample unless `s_lerping` asks for smoothing (1 linear, 2 cubic; default 0), code it removed in `7217c7f1`. Repeated samples add
 tones above half the original rate, 5.5 kHz, that no 11025 Hz sound has. The engine of this page is that code put back, with cubic as the default: `raw.js` and `xash.wasm` are
-rebuilt from this repository's engine with `recipe/patches/engine-sound-smoothing.patch` by `recipe/build-engine.sh`, and checked by `pack-web.mjs` against their own SHA256SUMS.
+rebuilt from this repository's engine with `recipe/patches/engine-sound-smoothing.patch` (and the two other patches of that folder, which `libmenu.wasm` and the key bindings need) by
+`recipe/build-engine.sh`, and checked by `pack-web.mjs` against their own SHA256SUMS.
 Measured on the tutorial's voice lines: what lies between 5.8 and 10.5 kHz fell from -18 to -28 dB relative to the voice, and between 10.5 and 16 kHz from -21 to -44 dB. Why upstream
 removed it, and how the rebuild was checked, are in `recipe/README.md`. `s_lerping 0` in the console brings the old sound back.
 

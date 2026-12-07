@@ -1,0 +1,81 @@
+Makes the menu's fonts cheap to build again: the heavy blur of a font (CBaseFont::ApplyBlur) is two passes, not one over the whole square of every pixel.
+
+The menu (3rdparty/mainui) builds all its fonts again whenever the height of the screen has moved by more than a tenth of 768 pixels since it last did, in the game as well as
+in the menu (CFontManager::VidInit, called for every new size of the window through SCR_VidInit). A font renders the glyphs of its ranges into a page when it is made, and the two
+fonts with a blur (hLightBlur, hHeavyBlur) spend their time in ApplyBlur, which summed a square of (2 * blur) ^ 2 values for each pixel of each glyph: with the heavy blur of
+8 * scale pixels it took most of 0.3 to 2 s of the main thread (Quadro K5100M, Chrome) for each new size, with the game stopped.
+
+The weight is a weight for x times a weight for y, so the sum over the square is the sum over its rows of the sum over its columns: one pass along the rows into a buffer, one
+along the columns out of it. Both passes take the same pixels and the same weights as before (the same clipping at the edges of the glyph), so the result is the same up to the
+order of the additions.  GetBlurValueForPixel is left in the file; nothing uses it now.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/font/BaseFontBackend.cpp b/3rdparty/mainui/font/BaseFontBackend.cpp
+index 212f047..65db1db 100644
+--- a/3rdparty/mainui/font/BaseFontBackend.cpp
++++ b/3rdparty/mainui/font/BaseFontBackend.cpp
+@@ -323,10 +323,7 @@ void CBaseFont::ApplyBlur(Size rgbaSz, byte *rgba)
+ 	if( !m_iBlur )
+ 		return;
+ 
+-	const int size = rgbaSz.w * rgbaSz.h * 4;
+-	byte *src = new byte[size];
+ 	double sigma2;
+-	memcpy( src, rgba, size );
+ 
+ 	sigma2 = 0.5 * m_iBlur;
+ 	sigma2 *= sigma2;
+@@ -341,19 +338,48 @@ void CBaseFont::ApplyBlur(Size rgbaSz, byte *rgba)
+ 		distribution[x] *= m_fBrighten;
+ 	}
+ 
++	// The weight of a pixel is a weight for its distance in x times a weight for its distance in y, so the sum over the square around a pixel (GetBlurValueForPixel,
++	// which costs (2 * m_iBlur) ^ 2 multiplications for each pixel) is the sum over its rows of the sum over its columns: one pass along the rows into a buffer, one along
++	// the columns out of it, 2 * (2 * m_iBlur) multiplications for each pixel, the same result. The menu builds all its fonts again for every new size of the window,
++	// and the heavy blur of 8 * scale pixels was most of what that took.
++	const int w = rgbaSz.w, h = rgbaSz.h;
++	double *rows = new double[w * h];
+ 
+-	for( int y = 0; y < rgbaSz.h; y++ )
++	for( int y = 0; y < h; y++ )
+ 	{
+-		for( int x = 0; x < rgbaSz.w; x++ )
++		for( int x = 0; x < w; x++ )
+ 		{
+-			GetBlurValueForPixel( distribution, src, Point(x, y), rgbaSz, rgba );
++			const int minX = Q_max( x - m_iBlur, 0 );
++			const int maxX = Q_min( x + m_iBlur, w );
++			double accum = 0.0;
++
++			for( int sx = minX; sx < maxX; sx++ )
++				accum += rgba[(sx + y * w) * 4 + 3] * distribution[(sx - x) + m_iBlur];
++
++			rows[x + y * w] = accum;
++		}
++	}
++
++	for( int y = 0; y < h; y++ )
++	{
++		for( int x = 0; x < w; x++ )
++		{
++			const int minY = Q_max( y - m_iBlur, 0 );
++			const int maxY = Q_min( y + m_iBlur, h );
++			double accum = 0.0;
++
++			for( int sy = minY; sy < maxY; sy++ )
++				accum += rows[x + sy * w] * distribution[(sy - y) + m_iBlur];
+ 
+-			rgba += 4;
++			// all the values are the same for fonts, just use the calculated alpha
++			byte *dest = rgba + (x + y * w) * 4;
++			dest[0] = dest[1] = dest[2] = 255;
++			dest[3] = Q_min( (int)(accum + 0.5), 255 );
+ 		}
+ 	}
+ 
++	delete[] rows;
+ 	delete[] distribution;
+-	delete[] src;
+ }
+ 
+ void CBaseFont::GetBlurValueForPixel( double *distribution, const byte *src, Point srcPt, Size srcSz, byte *dest )

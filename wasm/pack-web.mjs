@@ -4,8 +4,8 @@
 //
 //   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--shell=<the shell's web folder>] [--out=docs]
 //
-// The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js and xash.wasm,
-// which are the engine rebuilt with the sound smoothing restored (wasm/recipe/build-engine.sh). Every one of them is checked against the
+// The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js, xash.wasm and libmenu.wasm,
+// which are the engine rebuilt with the sound smoothing restored and the menu's font blur made cheap (wasm/recipe/build-engine.sh). Every one of them is checked against the
 // SHA256SUMS of its build before anything is touched.  The page's shell (the Emupedia shell, a git submodule at wasm/shell) goes to docs/shell/: only the files that its
 // entry for a game with its own canvas imports.
 
@@ -24,6 +24,10 @@ const rebuiltEngine = {
 	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch)',
 	tools: 'emsdk 4.0.23, wasm/recipe/build-engine.sh'
 };
+const rebuiltMenu = {
+	source: 'this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch)',
+	tools: rebuiltEngine.tools
+};
 const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };
 
 export const ENGINE_FILES = [
@@ -32,7 +36,8 @@ export const ENGINE_FILES = [
 	{ from: 'xash.wasm', to: 'xash3d/xash.wasm', rebuilt: true, ...rebuiltEngine },
 	{ from: 'xash3d/filesystem_stdio.wasm', to: 'xash3d/filesystem_stdio.wasm', ...engineBuild },
 	{ from: 'xash3d/libref_webgl2.wasm', to: 'xash3d/libref_webgl2.wasm', ...engineBuild },
-	{ from: 'xash3d/libmenu.wasm', to: 'xash3d/libmenu.wasm', ...engineBuild, source: `${engineBuild.source}, menu from 3rdparty/mainui 0659b939` },
+	// the menu is built by the same run as the engine: the rebuilt folder has it beside raw.js and xash.wasm
+	{ from: 'libmenu.wasm', to: 'xash3d/libmenu.wasm', rebuilt: true, ...rebuiltMenu },
 	{ from: 'xash3d/valve/extras.pk3', to: 'xash3d/valve/extras.pk3', ...engineBuild, source: `${engineBuild.source}, fonts and menu pictures from 3rdparty/extras/xash-extras 0c83a63d` },
 	{ from: 'hlsdk/valve/dlls/hl_emscripten_wasm32.wasm', to: 'hlsdk/dlls/hl_emscripten_wasm32.wasm', ...gameBuild },
 	{ from: 'hlsdk/valve/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm', ...gameBuild }

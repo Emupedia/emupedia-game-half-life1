@@ -70,15 +70,20 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
-## Engine with the sound smoothing and a key binding export (`build-engine.sh`)
+## Engine with the sound smoothing, a key binding export and a cheaper menu font blur (`build-engine.sh`)
 
-The site's `xash.wasm` and `raw.js` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
+The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
 
 - `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
   by (`Key_StringToKeynum` is static). The page reads the player's bindings with it for the game bar's Redefine keys, with `ccall('Wasm_KeyBinding', 'string', ['string'], [name])`.
 - `engine-sound-smoothing.patch` puts back the linear and cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
+- `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
+  columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
+  multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth
+  of 768 pixels since the last time (`CFontManager::VidInit`, reached from every resize of the window through `SCR_VidInit`), and the two fonts with a blur took most of the 0.3 to 2 s of
+  the page's main thread that each new size cost.
 
-Why upstream removed it. The PR says it was "to put upsampling filters out of scope in upcoming mixer rewrite", to get rid of "around 200 lines of code of dubious origin", and that
+Why upstream removed the sound smoothing. The PR says it was "to put upsampling filters out of scope in upcoming mixer rewrite", to get rid of "around 200 lines of code of dubious origin", and that
 "it doesn't mean the feature won't come back". The two developers the maintainer asked had never used it, and a third said he had only seen it in tutorials. `s_lerping` was
 off by default, so for everyone who had not turned it on the engine plays what it played before. Issue 2469 (February 2026, a build after the mixer rewrite) reports
 crackle with `s_lerping 1`; the reporter says GoldSource and earlier Xash3D builds with interpolation did not crackle. The code restored here is from before that rewrite. The same
@@ -99,6 +104,11 @@ Results (2026-12-06, Docker Desktop, Windows):
   `valve/extras.pk3`) are byte-identical to `xash3d/` of the verified 1.2.2 build, so the copy of the source and this machine reproduce the published engine.
 - **Patched.** `xash.wasm` (3,923,825 bytes before, 3,924,876 after) and `raw.js` differ; the other five files are byte-identical to the unpatched build. `raw.js` has the same size
   and differs only in the 24 numbers that name where the module's inline JavaScript is, each 16 higher.
+- **The menu font blur (2026-12-08).** The source with the other two patches reversed (`git apply -R`, on the earlier build's copy of it) is the 1.2.2 engine, and the build from it with all
+  three patches gives `raw.js`, `xash.wasm`, `filesystem_stdio.wasm`, `libref_webgl2.wasm`, `libref_soft.wasm` and `valve/extras.pk3` byte-identical to the two-patch build; only `libmenu.wasm`
+  differs (same size, 284,681 bytes). On the real engine (Hazard Course, Chrome, Quadro K5100M, the same page with each `libmenu.wasm`, measured as `wasm/resize-check.mjs` does), the first resize to a size the engine had not had blocked the page's
+  main thread for 874, 358, 111 and 519 ms with the old menu and 216, 83, 59 and 131 ms with the new one, and the engine's Load game screen, which has the blurred fonts, is the same picture
+  pixel for pixel (the largest difference of any colour channel in 1,040,640 pixels is 0).
 - **What it does to the sound.** The Hazard Course tutorial walked for 40 s in Chrome, with a recorder on what the engine hands to the browser. Relative to the content of the voice
   lines (0.1 to 5 kHz), what lies between 5.8 and 10.5 kHz went from -18.2 dB to -27.6 dB, and what lies between 10.5 and 16 kHz from -21.1 dB to -43.8 dB. Nothing in an 11025 Hz
   sound has any business up there: it is what repeated samples add. The peak stayed at 22907 and nothing reached full scale. Hazard Course, Uplink, Day One and Retail start with
