@@ -17,7 +17,8 @@ const restoreFirst = (saves) => (Module) => {
 	saves.restore(Module.FS).finally(() => Module.removeRunDependency('saves'));
 };
 
-/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), FS }: a console command typed into the running engine, and its file system.
+/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), saveSettings(), FS }: a console command typed into the running engine,
+ * what a key does there (by the engine's name for it), the engine's settings written and a copy kept at once, and its file system.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
@@ -33,15 +34,18 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 		};
 		// The page may be about to close. Escape leaves a settings screen without writing anything, so the engine is asked to write now.
 		const command = (text) => engine.ccall('Cmd_ExecuteString', null, ['string'], [text]);
-		const writeSettings = () => {
+		// what a key does, by the engine's name for it ('w', 'UPARROW', 'MOUSE1'): '' for none (Wasm_KeyBinding is the engine patch of recipe/patches/engine-key-binding-export.patch)
+		const binding = (name) => engine.ccall('Wasm_KeyBinding', 'string', ['string'], [name]);
+		const saveSettings = () => {
 			if (stopped) return;
 			try {
 				command('host_writeconfig');
 			} catch (error) {
 				console.warn(`The engine did not write its settings: ${error}`);
 			}
-			settings.keep(engine.FS);
+			settings?.keep(engine.FS);
 		};
+		const writeSettings = saveSettings;
 		// Quit and fatal errors leave the engine by throwing the number Infinity out of its main loop; no exit is reported for it.
 		// Only that value counts: other uncaught errors, a refused pointer lock for one, leave the game running.
 		const watch = () => {
@@ -79,7 +83,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					this.FS.mkdir('/rwdir');
 					up = true;
 					watch();
-					resolve({ command, FS: this.FS });
+					resolve({ command, binding, saveSettings, FS: this.FS });
 				} catch (error) {
 					reject(error);
 				}

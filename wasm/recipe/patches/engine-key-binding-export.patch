@@ -1,0 +1,43 @@
+Adds one function to the engine, for the game bar's Redefine keys: what a key does, by the name the bind and unbind commands know it by.
+
+Key_StringToKeynum is static, so JavaScript cannot turn "w" or "UPARROW" into a key number; Key_GetBinding is public but takes the number. Wasm_KeyBinding(name)
+does both and answers "" for a key without a binding, or a name that is not a key. It is exported the way Cmd_ExecuteString is (EMSCRIPTEN_KEEPALIVE under XASH_EMSCRIPTEN)
+and read with ccall('Wasm_KeyBinding', 'string', ['string'], [name]).
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`. build-engine.sh applies every patch of this folder in the
+order of their names; this one and engine-sound-smoothing.patch touch different files, so the order does not matter.
+diff --git a/engine/client/keys.c b/engine/client/keys.c
+index 6e6ba204..cc24e618 100644
+--- a/engine/client/keys.c
++++ b/engine/client/keys.c
+@@ -274,6 +274,30 @@ const char *Key_GetBinding( int keynum )
+ 	return keys[keynum].binding;
+ }
+ 
++#if XASH_EMSCRIPTEN
++#include <emscripten.h>
++/*
++===================
++Wasm_KeyBinding
++
++What a key does, by the name that the bind and unbind commands know it by ("w", "UPARROW", "MOUSE1"). The page reads the player's
++bindings with it, to show them in the game bar: Key_StringToKeynum is static, so it cannot be called from JavaScript.
++Returns "" for a key that does nothing and for a name that is not a key.
++===================
++*/
++EMSCRIPTEN_KEEPALIVE const char *Wasm_KeyBinding( const char *keyname )
++{
++	const int keynum = Key_StringToKeynum( keyname );
++	const char *binding;
++
++	if( keynum < 0 || keynum >= ARRAYSIZE( keys ))
++		return "";
++
++	binding = Key_GetBinding( keynum );
++	return binding ? binding : "";
++}
++#endif
++
+ /*
+ ===================
+ Key_GetKey
