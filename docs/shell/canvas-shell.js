@@ -48,11 +48,17 @@ export function createCanvasShell(options) {
   const core = createCore({ id, canvas });
   const bar = createBar(core, barOptions);                      // first: the key it waits for in Redefine keyboard keys comes to it before anything else
   const video = createNativeVideo(core);
-  const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys });
+  // lockOnFullscreen: the game may start fullscreen itself (its own Video menu), and the keys are to be the game's then too
+  const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys, lockOnFullscreen: true });
   const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });
   const bound = volumes ? bindVolumes(options.volumes) : null;
   const kit = options.sdl ? installSdlKit({ frame: core.el.frame }) : null;
-  if (kit) page.sound.attach(kit.audio);
+  if (kit) {
+    page.sound.attach(kit.audio);
+    // what the player left (the volume, Sound: off) is on the game's sound from its first sample, not only after the next click on the bar
+    kit.audio.setVolume(page.sound.volume);
+    kit.audio.setMuted(page.sound.muted);
+  }
 
   return {
     core, store, bar, video, input, kit,

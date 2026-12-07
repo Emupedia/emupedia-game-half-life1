@@ -60,7 +60,7 @@ const MUSIC_HELP = 'The game\'s own volume for its music (the CD tracks).';
 const FORGET = 'Forget all data? This deletes the saved games, the key bindings and the settings of every Half-Life entry kept in this browser, and the choices of this bar. The game files you downloaded stay.';
 
 /** The options createCanvasShell takes for the Half-Life page.
- * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: the volumes are set again then);
+ * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: a slider moved before then reaches nothing);
  * settingsText(): the config of the entry that starts, as the page kept it, or null; halt(): called before Forget deletes anything, so that the running game
  * cannot write its settings back as the page closes. storage and indexedDB are the browser's, replaceable for tests. */
 export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB }) {

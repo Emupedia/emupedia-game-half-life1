@@ -75,5 +75,10 @@ export function createNativeInput(core, { onGesture = () => {}, target = globalT
   target.addEventListener('keydown', onGesture, true);
   target.addEventListener('pointerdown', onGesture, true);
   for (const type of ['keydown', 'keyup', 'keypress', 'mouseup']) core.el.stage.addEventListener(type, keepBarEvents);
+  // A press on the game is the game's keyboard, wherever the focus was (the bar's button, with the keys of the bar).  The browser moves it on the mouse down, which the game may
+  // cancel (SDL can), so it is done here too; and when the game has locked the pointer.
+  const { canvas } = core.el;
+  canvas.addEventListener('pointerdown', () => canvas.focus());
+  canvas.ownerDocument?.addEventListener('pointerlockchange', () => { if (canvas.ownerDocument.pointerLockElement === canvas) canvas.focus(); });
   return { attach() {}, start() {} };
 }
