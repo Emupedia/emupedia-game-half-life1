@@ -40,6 +40,11 @@ const data = createDataFiles({
 	halt: () => {
 		settings?.halt();
 		saves?.halt();
+	},
+	// an import that failed has changed nothing the running game would overwrite: it goes on keeping its settings and saved games
+	resume: () => {
+		settings?.resume();
+		saves?.resume();
 	}
 });
 const shell = createCanvasShell({
