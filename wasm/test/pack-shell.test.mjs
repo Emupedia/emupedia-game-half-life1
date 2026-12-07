@@ -58,14 +58,17 @@ test('the pack puts the files of the canvas entry in docs/shell, with where they
 
 // the real shell, when the submodule is checked out
 const real = path.join(wasm, 'shell', 'web');
-test('the real canvas entry reaches the bar, the stage, the page and the SDL kit, and none of the picture, scaler, renderer or DOS input code', { skip: !fs.existsSync(path.join(real, SHELL_ENTRY)) && 'wasm/shell is not checked out' }, () => {
+test('the real canvas entry reaches the bar, the stage, the page, the SDL kit and the screen effects, and none of the picture, scaler, renderer or DOS input code', { skip: !fs.existsSync(path.join(real, SHELL_ENTRY)) && 'wasm/shell is not checked out' }, () => {
 	const files = shellClosure(SHELL_ENTRY, real);
-	for (const expected of ['canvas-shell.js', 'bar.js', 'dom.js', 'core.js', 'page.js', 'native.js', 'volumes.js', 'store.js', 'prefs.js', 'sdl/index.js', 'sdl/audio.js', 'sdl/pointer.js', 'sdl/fullscreen.js', 'emupedia-logo.png']) {
+	// (the screen effects, display.js and effect-shaders.js, are loaded when a player first chooses one; they are in the pack, and they need no scaler code)
+	for (const expected of ['canvas-shell.js', 'bar.js', 'dom.js', 'core.js', 'page.js', 'native.js', 'volumes.js', 'store.js', 'prefs.js', 'sdl/index.js', 'sdl/audio.js', 'sdl/pointer.js', 'sdl/fullscreen.js', 'emupedia-logo.png',
+		'canvas-video.js', 'picture-size.js', 'display.js', 'effect-shaders.js']) {
 		assert.ok(files.includes(expected), expected);
 	}
-	for (const forbidden of ['video.js', 'input.js', 'touch.js', 'gl-renderer.js', 'gpu-renderer.js', 'effect-shaders.js', 'scaler-shaders.js', 'depixel-worker.js']) {
+	for (const forbidden of ['video.js', 'input.js', 'touch.js', 'gl-renderer.js', 'gpu-renderer.js', 'effect-wgsl.js', 'scaler-shaders.js', 'depixel-worker.js']) {
 		assert.ok(!files.includes(forbidden), forbidden);
 	}
+	assert.deepEqual(files.filter((file) => /scaler|-table\.js$|depixel/.test(file)), []);
 });
 
 // helpers: pack with the build folders of the other tests (a stand-in with the right file names)

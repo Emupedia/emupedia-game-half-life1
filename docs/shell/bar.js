@@ -621,6 +621,8 @@ function effectsRow() {
   const effect = fx && fx.value !== 'off' ? chosen(fx).replace(/\s*\(GPU renderers\)$/, '') : '';
   const lines = !!scan && scan.value !== 'off';
   const value = effect ? (lines ? `${effect} + scanlines` : effect) : lines ? chosen(scan) : 'Off';
+  // (a game with its own canvas has no scanline overlay: the row is the screen effect's own, which opens its list at once)
+  if (!scan && fx) return selectRow(fx);
   return goRow('Effects', 'effects', value, 'Scanlines over the picture, and the screen effects: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture.');
 }
 function describeEffects(d) {
@@ -632,13 +634,13 @@ function describeEffects(d) {
 }
 // the Video section: the scaler and its scale, the renderer, the effects (with the scanlines), the frame rate, the game's own switches and the sub-pixel scroll
 function describeVideo(d) {
-  for (const name of ['renderer', 'smooth', 'shape', 'scale', 'scaling']) {
+  for (const name of ['picturesize', 'renderer', 'smooth', 'shape', 'scale', 'scaling']) {
     const select = sel(name);
     if (select) d.push(selectRow(select));
   }
   if (sel('scan') || sel('effect')) d.push(effectsRow());
   const bright = sel('brightness');                    // (video.js keeps it)
-  if (bright) d.push(sliderRow(bright, 'Brightness', 115));
+  if (bright) d.push(sliderRow(bright, 'Brightness', Number(bright.dataset.default) || 115));       // (a game with its own canvas says its own: 100)
   d.push({ kind: 'sep' });
   menu.video?.(d, ui);
   const subpixel = sel('b-subpixel');                   // greyed while the frame rate is Original (the scroll in between needs the pictures in between)
@@ -1055,7 +1057,7 @@ function describe() {
   }
   if (document.body.dataset.storage === 'problem') d.push({ kind: 'note', label: $('#help-storage').textContent });
   // (a section is listed when the game has something in it: a game with its own canvas has no scaler, no steering and no keys of an INI file to show)
-  const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness'].some((name) => sel(name));
+  const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness', 'picturesize'].some((name) => sel(name));
   const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn();
   for (const section of SECTIONS) {
     if (section === 'video') {

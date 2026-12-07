@@ -1,0 +1,178 @@
+// The screen effects of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects).  The game keeps drawing into its canvas; this
+// makes a WebGL2 canvas of the shell right after it in the frame, copies the game's canvas into a texture on every animation frame (after the game's own draw: this callback
+// is asked for from a timer, so that it is after the game's in every frame, whichever loop began first; a canvas that keeps no picture may not have it once the browser has
+// shown it) and draws the effect on the
+// display, one pixel of the display at a time.  The game's canvas stays in the layout and takes the keyboard and the pointer lock as before, but is not painted (opacity 0)
+// while the display shows; the display takes no pointer events.  With no effect (hide(), or show() never called) there is no display canvas, no loop and no copy.
+//
+//   const display = createDisplay({ frame, source: gameCanvas, onProblem: (message) => ... });
+//   display.show('crt');     // one of EFFECT_NAMES of effect-shaders.js
+//   display.hide();          // no effect
+//
+// The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Picture size), the bigger they are on the screen.
+
+import { EFFECT_NAMES, glslEffect } from './effect-shaders.js';
+import { watchPixelRatio } from './picture-size.js';
+
+const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n';
+
+/**
+ * frame: the element the game's canvas is in (it gets the class `effect` while an effect shows).  source: the game's canvas.  onProblem(message): WebGL 2 is missing, or the
+ * effect does not compile on this card, or it is not one of EFFECT_NAMES; the display then shows nothing.  keepBuffer: the display's context keeps its picture after it is
+ * shown, so that a test can read it.
+ * Returns { show(name), hide(), copies (the frames copied so far), destroy() }.
+ */
+export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer = false }) {
+  let canvas = null, gl = null, observer = null, stopRatio = null;
+  let effect = null, handle = 0, timer = 0, copies = 0, lost = false;
+  let programs = new Map(), texture = null, texSize = [0, 0];
+  let want = [1, 1];                                                         // the size of the display: the frame's box in device pixels
+
+  const measure = () => { want = [Math.max(1, Math.round(frame.clientWidth * devicePixelRatio)), Math.max(1, Math.round(frame.clientHeight * devicePixelRatio))]; };
+  const problem = (message) => { hide(); onProblem(message); };
+
+  function compile(type, text) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, text);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error(log || 'the shader did not compile');
+    }
+    return shader;
+  }
+  // the program of an effect, made when it is first shown (null: it did not compile here)
+  function programOf(name) {
+    if (!programs.has(name)) {
+      let entry = null;
+      try {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, VERTEX));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, glslEffect(name, true)));
+        gl.bindAttribLocation(p, 0, 'aPos');
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        entry = { p, u: Object.fromEntries(['uTex', 'uOut', 'uLogical', 'uAvg'].map((u) => [u, gl.getUniformLocation(p, u)])) };
+      } catch (error) {
+        console.warn(`the screen effect ${name} did not compile: ${error.message}`);
+      }
+      programs.set(name, entry);
+    }
+    return programs.get(name);
+  }
+
+  // what lives in the context (made again when a lost context comes back): one triangle over the whole display, and the texture the game's canvas is copied into
+  function setup() {
+    programs = new Map();
+    texSize = [0, 0];
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const [parameter, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) {
+      gl.texParameteri(gl.TEXTURE_2D, parameter, value);
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);                          // (the effects read the frame bottom row first, as the renderer's own textures have it)
+  }
+
+  function ensureCanvas() {
+    if (canvas) return true;
+    const made = document.createElement('canvas');
+    made.className = 'display';
+    made.setAttribute('aria-hidden', 'true');
+    const context = made.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: keepBuffer });
+    if (!context) {
+      onProblem('WebGL 2 is not available in this browser, so the screen effects cannot be drawn');
+      return false;
+    }
+    canvas = made;
+    gl = context;
+    canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => { setup(); lost = false; });
+    setup();
+    source.after(canvas);
+    if (typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(measure);
+      observer.observe(frame);
+    }
+    stopRatio = watchPixelRatio(measure);                                  // (the same box on another screen is no resize)
+    return true;
+  }
+
+  function draw() {
+    if (lost) return;
+    const w = source.width, h = source.height;
+    if (!w || !h) return;                                                  // (the game's canvas has no size until the engine has made its window)
+    if (canvas.width !== want[0] || canvas.height !== want[1]) { canvas.width = want[0]; canvas.height = want[1]; }
+    const entry = programOf(effect);
+    if (!entry) return problem(`The screen effect ${effect} does not work on this graphics card`);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    if (texSize[0] === w && texSize[1] === h) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      texSize = [w, h];
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(entry.p);
+    gl.uniform1i(entry.u.uTex, 0);
+    gl.uniform2f(entry.u.uOut, canvas.width, canvas.height);
+    gl.uniform2f(entry.u.uLogical, w, h);
+    gl.uniform1f(entry.u.uAvg, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    copies++;
+  }
+
+  // Callbacks of a frame run in the order they were asked for, and this one has to run after the game's draw. The game's loop may have started after this one (a saved effect
+  // starts here when the page does, the engine when the player has clicked and the files are loaded), so the next frame is asked for from a timer: it runs after every callback
+  // of this frame, and the game's callback for the next frame was asked for in this one. (Asked for from here, a display that began first would stay a frame behind the game.)
+  function tick() {
+    handle = 0;
+    if (!effect) return;
+    timer = setTimeout(() => { timer = 0; if (effect) handle = requestAnimationFrame(tick); }, 0);
+    try {
+      draw();
+    } catch (error) {
+      problem(`The screen effect stopped: ${error.message}`);
+    }
+  }
+
+  function hide() {
+    effect = null;
+    if (handle) cancelAnimationFrame(handle);
+    if (timer) clearTimeout(timer);
+    handle = timer = 0;
+    frame.classList.remove('effect');
+    if (canvas) canvas.hidden = true;
+  }
+
+  return {
+    /** Shows the effect (one of EFFECT_NAMES) over the game's canvas, from the next frame on. */
+    show(name) {
+      if (!EFFECT_NAMES.includes(name)) return problem(`${name} is not a screen effect`);
+      if (!ensureCanvas()) return;
+      effect = name;
+      measure();
+      canvas.hidden = false;
+      frame.classList.add('effect');
+      if (!handle && !timer) handle = requestAnimationFrame(tick);
+    },
+    /** No effect: the game's canvas shows as it is, and nothing is copied. */
+    hide,
+    /** The frames copied so far. */
+    get copies() { return copies; },
+    /** Takes the display canvas away. */
+    destroy() {
+      hide();
+      observer?.disconnect();
+      stopRatio?.();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      canvas?.remove();
+      canvas = gl = observer = stopRatio = null;
+    },
+  };
+}

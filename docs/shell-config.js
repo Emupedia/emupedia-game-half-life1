@@ -1,5 +1,6 @@
 // What the Half-Life page tells the Emupedia shell (wasm/shell, see createCanvasShell in its web/canvas-shell.js) about the game: the sound effects and music
-// sliders of the settings panel, the About text, what Forget data deletes, and the keys to ask the browser for in fullscreen.
+// sliders of the settings panel, the About text, what Forget data deletes, the keys to ask the browser for in fullscreen, the key bindings, and how to ask the engine
+// for a smaller picture (Picture size).
 
 import { GAMES } from './games.js';
 import { saveStore } from './saves.js';
@@ -79,6 +80,15 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 			{ id: 'sfx', label: 'Sound effects', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) },
 			{ id: 'music', label: 'Music', help: MUSIC_HELP, dflt: 100, get: () => cvar('MP3Volume'), set: (percent) => engine.command(`MP3Volume ${fraction(percent)}`) }
 		],
+		// the size the player chose for the picture (Picture size of the game bar): the engine's own `width` and `height`, which are the size of its window in CSS pixels (its canvas is
+		// that times the device pixel ratio, so the shell's sizes, the box over the divisor in CSS pixels, need nothing more). The engine takes a new size at once while it runs, and the
+		// whole window again when the window changes, so the shell says it again after every change of the window (the engine does not keep it in config.cfg: the shell does)
+		picture: {
+			size: (width, height) => {
+				engine.command(`width ${width}`);
+				engine.command(`height ${height}`);
+			}
+		},
 		forget: {
 			confirm: FORGET,
 			clear: async () => {
