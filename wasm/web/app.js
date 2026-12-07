@@ -9,6 +9,9 @@ import { createSaves } from './saves.js';
 import { createSettings } from './settings.js';
 import { createCanvasShell } from './shell/canvas-shell.js';
 import { halfLifeShell } from './shell-config.js';
+import { engineKeys } from './engine-keys.js';
+import { QUICK_KEYS } from './keys.js';
+import { parseActions, parseDefaults } from './key-lists.js';
 
 const $ = (selector) => document.querySelector(selector);
 const container = $('.container'), logo = $('.logo'), menu = $('.menu'), progress = $('progress'), status = $('.status'), error = $('.error');
@@ -18,13 +21,21 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 // opens its sound device and asks for the mouse lock when the game starts, and the shell's SDL kit must have taken those over by then.
 
 let settings = null; // of the entry that starts
-let running = null;  // { command } of the engine, once it is up
+let running = null;  // { command, binding, saveSettings } of the engine, once it is up
+// what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
+const engine = {
+	command: (text) => running?.command(text),
+	binding: (name) => running?.binding(name) ?? '',
+	saveSettings: () => running?.saveSettings()
+};
+const keys = engineKeys({ engine, quickKeys: QUICK_KEYS });
 const shell = createCanvasShell({
 	...halfLifeShell({
 		canvas,
-		engine: { command: (text) => running?.command(text) },
+		engine,
 		settingsText: () => settings?.text('valve/config.cfg') ?? null,
-		halt: () => settings?.halt()
+		halt: () => settings?.halt(),
+		keys
 	}),
 	mount
 });
@@ -121,6 +132,9 @@ const launcher = createLauncher({
 		shell.show();
 		shell.start();
 		shell.refreshVolumes(); // the sliders show what this entry has saved
+		// the entry's own lists of actions and default keys, read before the engine takes the files
+		const text = (path) => new TextDecoder().decode(files.get(path) ?? new Uint8Array(0));
+		const lists = { actions: parseActions(text('valve/gfx/shell/kb_act.lst')), defaults: parseDefaults(text('valve/gfx/shell/kb_def.lst')) };
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
 		return startEngine({
 			game,
@@ -134,6 +148,7 @@ const launcher = createLauncher({
 			}
 		}).then((started) => {
 			running = started;
+			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
 		}, (error) => {
 			shell.stop();
 			throw error;

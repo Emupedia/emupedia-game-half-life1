@@ -62,8 +62,8 @@ const FORGET = 'Forget all data? This deletes the saved games, the key bindings 
 /** The options createCanvasShell takes for the Half-Life page.
  * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: a slider moved before then reaches nothing);
  * settingsText(): the config of the entry that starts, as the page kept it, or null; halt(): called before Forget deletes anything, so that the running game
- * cannot write its settings back as the page closes. storage and indexedDB are the browser's, replaceable for tests. */
-export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB }) {
+ * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js). storage and indexedDB are the browser's, replaceable for tests. */
+export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys }) {
 	const cvar = (name) => {
 		const value = readCvar(settingsText?.() ?? null, name);
 		return value === null ? null : Math.round(value * 100);
@@ -88,6 +88,8 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		},
 		// Escape reaches the game's menu, and Ctrl with W, T and N (duck, forward and the browser's own close tab, new tab, new window) the game
 		fullscreenKeys: ['Escape', 'KeyW', 'KeyT', 'KeyN'],
-		sdl: true
+		sdl: true,
+		// the game bar's Redefine keys, on the engine's own bindings (engine-keys.js)
+		...(keys ? { keys } : {})
 	};
 }

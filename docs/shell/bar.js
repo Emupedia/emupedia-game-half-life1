@@ -18,6 +18,7 @@
 // What the game gives is described at createShell (shell.js): its menu rows and views, the keys it can remap, its data for export and import, and its texts.
 
 import { SCANCODES, browserOnlyKey } from './keymap.js';
+import { groupActions, keysByAction, planClear, planRebind } from './gamekeys.js';
 import * as ini from './ini.js';
 import { makeZip, readZip } from './zip.js';
 
@@ -50,6 +51,7 @@ const { id, el } = core;
 const menu = options.menu || {};
 const remap = options.remap || null;
 const settingsFileOf = options.ini || null;             // { available(), text(), write(text) }
+const gameKeys = options.keys || null;                  // a game that keeps its own key bindings (web/gamekeys.js): its provider, instead of an INI file
 const data = options.data || null;
 const T = { ...TEXTS, ...options.texts };
 const $ = (sel) => document.querySelector(sel);
@@ -444,9 +446,54 @@ function keyLabel(sc) {
 }
 const keyOf = (key, def) => iniNumber(KEY_SECTION, key, def);
 
-let capturing = null;                                  // { key } while the panel waits for the key to give an action
+let capturing = null;                                  // { key } (an INI key) or { game: { action, slot } } while the panel waits for the key to give an action
 let captureNote = '';
 let restartNote = false;                               // something was changed: the game has to restart to use it
+
+// ---- a game's own key provider: the screens of its keys and its mouse buttons, drawn from options.keys (web/gamekeys.js) --------------------------------------------
+const gameKeysOn = () => !!gameKeys && (gameKeys.available?.() ?? true);
+let gameKeysNote = '';                                 // what the last change did to another action, or that the keys were reset
+let swallowRelease = '';                               // the code of the key just given to an action: its release is the bar's too (the game never saw the press)
+const actionName = (command) => gameKeys.actions.find((a) => a.id === command)?.label ?? command;
+// the writes of a plan, the new key first: a key the game cannot take then leaves everything as it was
+function writeGameKeys(ops) {
+  try {
+    for (const op of [...ops].reverse()) gameKeys.bind(op.key, op.action);
+    return '';
+  } catch (error) {
+    return `${error.message}.`;
+  }
+}
+function startGameCapture(action, slot) {
+  capturing = { game: { action, slot } };
+  captureNote = '';
+  gameKeysNote = '';
+  render();
+}
+function bindGameKey(e) {
+  const { action, slot } = capturing.game;
+  const got = gameKeys.fromEvent(e);
+  if (got.refused) { captureNote = got.refused; render(); return; }
+  const plan = planRebind({ bindings: gameKeys.read(), actions: gameKeys.actions, action, slot, key: got.key, label: gameKeys.label });
+  const failed = writeGameKeys(plan.ops);
+  if (failed) { captureNote = `${gameKeys.label(got.key)} cannot be used for the game.`; render(); return; }
+  stopCapture();
+  swallowRelease = e.code;
+  gameKeysNote = plan.displaced !== null ? `${gameKeys.label(got.key)} no longer does ${actionName(plan.displaced)}.` : '';
+  render();
+}
+function clearGameKey() {
+  const { action, slot } = capturing.game;
+  const plan = planClear({ bindings: gameKeys.read(), actions: gameKeys.actions, action, slot, label: gameKeys.label });
+  stopCapture();
+  writeGameKeys(plan.ops);
+  render();
+}
+function resetGameKeys() {
+  gameKeys.reset();
+  gameKeysNote = 'The keys are as in a new game.';
+  render();
+}
 
 function startCapture(key) {
   capturing = { key };
@@ -464,12 +511,14 @@ addEventListener('keydown', (e) => {
   e.stopImmediatePropagation();
   if (e.repeat) return;
   if (e.code === 'Escape') { stopCapture(); render(); return; }
+  if (capturing.game) { bindGameKey(e); return; }
   const sc = SCANCODES[e.code];
   if (!sc || browserOnlyKey(e)) { captureNote = `${e.key.length === 1 ? e.key.toUpperCase() : e.code} cannot be used for the game.`; render(); return; }
   bindKey(capturing.key, sc);
 }, true);
 addEventListener('keyup', (e) => {
-  if (!capturing) return;
+  if (!capturing && swallowRelease !== e.code) return;
+  if (swallowRelease === e.code) swallowRelease = '';
   e.preventDefault();
   e.stopImmediatePropagation();
 }, true);
@@ -722,6 +771,8 @@ function describeControls(d) {
   }
   const show = sel('touchmode');
   if (show) d.push({ kind: 'go', label: 'Touch controls', value: chosen(show), help: 'The joystick and buttons for phones and tablets: when they show, how sensitive the joystick is, and which on-screen keyboard comes up.', act: () => { view = { label: 'Touch controls', bind: 'touch', parent: view }; render(true); } });
+  if (gameKeysOn()) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: 'Choose the keys of each action: two for most of them. A key does one thing, so a key that another action has is taken from it.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'gamekeys', parent: view }; render(true); } });
+  if (gameKeysOn() && gameKeys.mouse?.buttons.length) d.push({ kind: 'go', label: 'Redefine mouse buttons', help: 'Choose what each button of the mouse, and the wheel, does.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'gamemouse', parent: view }; render(true); } });
   if (KEY_ACTIONS.length) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: remap.keysHelp || 'Choose the key of each action.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'keys', parent: view }; render(true); } });
   if (MOUSE_BUTTONS.length) d.push({ kind: 'go', label: 'Redefine mouse buttons', help: remap.mouseHelp || 'Choose what the left, right and middle button of the mouse do.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'mouse', parent: view }; render(true); } });
   const grab = sel('b-autocapture');                    // (input.js keeps it: a click on the game captures the mouse)
@@ -785,6 +836,55 @@ function describeKeys(d) {
   }
   d.push({ kind: 'sep' });
   d.push({ kind: 'action', label: 'Reset the keys', help: T.resetKeys, act: resetKeys });
+  return d;
+}
+// the keys of a game that has its own bindings: the actions in their groups, each in a row for every key it can have, and a row to give a slot no key while one is waited for
+function describeGameKeys(d) {
+  if (!gameKeysOn()) { d.push({ kind: 'note', info: true, label: 'The game has not started yet.' }); return d; }
+  const by = keysByAction(gameKeys.read(), gameKeys.actions, gameKeys.label);
+  if (capturing?.game) {
+    d.push({ kind: 'note', info: !captureNote, label: captureNote || 'Press the key to use, or Esc to leave it as it is.' });
+    d.push({ kind: 'action', label: 'Leave this key empty', help: 'The action has no key in this place.', act: clearGameKey });
+  } else if (gameKeysNote) d.push({ kind: 'note', info: true, label: gameKeysNote });
+  for (const { group, actions } of groupActions(gameKeys.actions)) {
+    d.push({ kind: 'grp', label: group });
+    for (const action of actions) {
+      const have = by.get(action.id);
+      for (let slot = 0, rows = Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {       // (a row for every key it has, and always an empty one to add another)
+        const key = have[slot];
+        const listening = capturing?.game?.action === action.id && capturing.game.slot === slot;
+        d.push({
+          kind: 'bind', label: slot ? `${action.label} (key ${slot + 1})` : action.label, value: listening ? 'Press a key…' : key === undefined ? '—' : gameKeys.label(key),
+          listening, help: action.help || '', act: () => startGameCapture(action.id, slot),
+        });
+      }
+    }
+  }
+  d.push({ kind: 'sep' });
+  d.push({ kind: 'action', label: 'Reset the keys', help: 'Give every key the action it has in a new game.', act: resetGameKeys });
+  return d;
+}
+// the mouse buttons of a game that has its own bindings: what each does, and a list of the actions to choose from
+function describeGameMouse(d) {
+  const bindings = gameKeys.read();
+  for (const { key, label } of gameKeys.mouse.buttons) {
+    const command = bindings[key];
+    d.push({
+      kind: 'go', label, value: command === undefined ? 'Nothing' : actionName(command),
+      help: `What the ${label.toLowerCase()} does in the game.`,
+      act: () => { view = { label, parent: view, mouseChoice: key }; render(true); },
+    });
+  }
+  return d;
+}
+function describeGameMouseChoice(d) {
+  const key = view.mouseChoice, now = gameKeys.read()[key];
+  const choose = (action) => { try { gameKeys.bind(key, action); } catch { /* the game cannot take it: the button keeps what it did */ } view = view.parent; render(true); };
+  d.push({ kind: 'opt', label: 'Nothing', checked: now === undefined, help: 'The button does nothing in the game.', act: () => choose(null) });
+  for (const { group, actions } of groupActions(gameKeys.actions)) {
+    d.push({ kind: 'grp', label: group });
+    for (const action of actions) d.push({ kind: 'opt', label: action.label, checked: now === action.id, help: action.help || '', act: () => choose(action.id) });
+  }
   return d;
 }
 function describeMouse(d) {
@@ -886,7 +986,7 @@ const aboutHtml = (block) => {
 function describe() {
   const d = [];
   if (view) {
-    d.push({ kind: 'back', label: view.label, act: () => { stopCapture(); view = view.parent || null; render(true); } });
+    d.push({ kind: 'back', label: view.label, act: () => { stopCapture(); gameKeysNote = ''; view = view.parent || null; render(true); } });
     if (view.html !== undefined) { d.push({ kind: 'text', html: view.html }); return d; }
     if (view.bind === 'video') return describeVideo(d);
     if (view.bind === 'effects') return describeEffects(d);
@@ -898,6 +998,9 @@ function describe() {
     if (view.bind === 'sound') return describeSound(d);
     if (view.bind === 'touch') return describeTouch(d);
     if (view.bind === 'keys') return describeKeys(d);
+    if (view.bind === 'gamekeys') return describeGameKeys(d);
+    if (view.bind === 'gamemouse') return describeGameMouse(d);
+    if (view.mouseChoice !== undefined) return describeGameMouseChoice(d);
     if (view.bind === 'mouse') return describeMouse(d);
     if (view.bind === 'game') return menu.game.rows(d, ui);
     if (view.bind) return menu.views[view.bind](d, ui);
@@ -941,7 +1044,7 @@ function describe() {
   if (document.body.dataset.storage === 'problem') d.push({ kind: 'note', label: $('#help-storage').textContent });
   // (a section is listed when the game has something in it: a game with its own canvas has no scaler, no steering and no keys of an INI file to show)
   const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness'].some((name) => sel(name));
-  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length;
+  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn();
   for (const section of SECTIONS) {
     if (section === 'video') {
       if (!hasVideo) continue;
@@ -1360,6 +1463,7 @@ function closePanel(focusCanvas = true) {
     closeTimer = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); }, 150);
   }
   stopCapture();
+  gameKeysNote = '';
   hideTip();
   clearInterval(poll);
   gear.setAttribute('aria-expanded', 'false');

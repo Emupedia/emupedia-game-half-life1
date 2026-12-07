@@ -11,6 +11,8 @@ export function engineKeys({ engine, quickKeys = {} }) {
 	let defaults = [];
 	let started = false;
 	const bindLine = (key, action) => engine.command(`bind "${key}" "${action}"`);
+	// the menu names a key by the exact words of its own action: Day One's quick save is "echo Quicksaving...; wait; save quick", where the other entries have "save quick"
+	const asTheEntryWords = (command) => actions.find((a) => a.id === command || a.id.split(';').some((part) => part.trim() === command))?.id ?? command;
 
 	return {
 		actions,
@@ -57,7 +59,7 @@ export function engineKeys({ engine, quickKeys = {} }) {
 			if (defaults.length) for (const { key, action } of defaults) bindLine(key, action);
 			else engine.command('resetkeys');
 			for (const [key, action] of Object.entries(quickKeys)) {
-				if (!defaults.some((d) => d.key.toLowerCase() === key.toLowerCase())) bindLine(key, action);
+				if (!defaults.some((d) => d.key.toLowerCase() === key.toLowerCase())) bindLine(key, asTheEntryWords(action));
 			}
 			engine.saveSettings();
 		}
