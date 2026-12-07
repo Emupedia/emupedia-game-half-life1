@@ -88,3 +88,7 @@ test('every name engineKey can give, and every mouse key, is one the page reads 
 	for (const { key, label } of MOUSE_KEYS) { assert.ok(ENGINE_KEYS.includes(key)); assert.equal(label, keyLabel(key)); }
 	assert.equal(new Set(ENGINE_KEYS).size, ENGINE_KEYS.length);
 });
+
+test('the key the engine keeps for its console is refused, because a binding on it never runs', () => {
+	assert.match(refusal('Backquote'), /console/);
+});

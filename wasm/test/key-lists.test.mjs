@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GROUPS, groupOf, parseActions, parseDefaults } from '../web/key-lists.js';
+import { GROUPS, groupOf, entryDefaults, parseActions, parseBindLines, parseDefaults } from '../web/key-lists.js';
 
 // the shape of valve/gfx/shell/kb_act.lst of the retail data: tabs or spaces between the two quoted texts
 const RETAIL_ACTIONS = [
@@ -63,4 +63,38 @@ test('text that is not a pair of quoted texts is ignored, and no text is no list
 	assert.deepEqual(parseActions('// only a comment\nnot quoted at all\n"one text"\n'), []);
 	assert.deepEqual(parseDefaults(''), []);
 	assert.deepEqual(parseActions(undefined), []);
+});
+
+// the shape of valve/default.cfg of Day One, which has no kb_def.lst: CRLF, bare and quoted words, a spaced key, a key that is a backslash, a command in capitals, a bind written binD,
+// aliases that hold a bind, other commands, and no newline at the end
+const DEFAULT_CFG = [
+	'// default.cfg',
+	'unbindall',
+	'bind w +forward',
+	'bind "a" "+moveleft"',
+	'binD s +back',
+	'bind ENTER +ATTACK',
+	'bind \\ +attack2',
+	'bind  "F6"\t"echo Quicksaving...; wait; save quick"  ',
+	'bind MOUSE1 "+attack" // the left button',
+	'alias +zoom "bind F11 something"',
+	'alias both "wait;bind F12 +x"',
+	'sensitivity 3',
+	'bind only_a_key',
+	'bind e +use'
+].join('\r\n');
+
+test('parseBindLines reads the binds of a cfg file in order, whatever the case, quoting and spacing, and nothing else', () => {
+	assert.deepEqual(parseBindLines(DEFAULT_CFG), [
+		{ key: 'w', action: '+forward' }, { key: 'a', action: '+moveleft' }, { key: 's', action: '+back' }, { key: 'ENTER', action: '+ATTACK' }, { key: '\\', action: '+attack2' },
+		{ key: 'F6', action: 'echo Quicksaving...; wait; save quick' }, { key: 'MOUSE1', action: '+attack' }, { key: 'e', action: '+use' }
+	]);
+	assert.deepEqual(parseBindLines(undefined), []);
+	assert.deepEqual(parseBindLines('// nothing to bind here\r\nunbindall'), []);
+});
+
+test("an entry's defaults are its kb_def.lst, or the binds of its default.cfg when it has none (Day One), or nothing", () => {
+	assert.deepEqual(entryDefaults(DEFAULTS, DEFAULT_CFG).map((d) => d.key), ["w", "UPARROW", "SPACE", ";", "\\", "MOUSE1", "F6"]);
+	assert.deepEqual(entryDefaults("", DEFAULT_CFG).map((d) => d.key), ["w", "a", "s", "ENTER", "\\", "F6", "MOUSE1", "e"]);
+	assert.deepEqual(entryDefaults(undefined, undefined), []);
 });
