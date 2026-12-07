@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addQuickSaveKeys } from '../web/keys.js';
+import { QUICK_KEYS, addQuickSaveKeys } from '../web/keys.js';
 
 const bytes = (text) => new TextEncoder().encode(text);
 const text = (data) => new TextDecoder().decode(data);
@@ -37,4 +37,8 @@ test('data without a config.cfg gets one that holds just the two keys', () => {
 	addQuickSaveKeys(files);
 	assert.equal(text(files.get('valve/config.cfg')), `\n${F6}\n${F7}\n`);
 	assert.equal(text(files.get('valve/default.cfg')), 'unbindall\n');
+});
+
+test('the quick save keys are given to the game bar as F6 and F7, worded as the menu looks them up', () => {
+	assert.deepEqual(QUICK_KEYS, { F6: 'save quick', F7: 'load quick' });
 });
