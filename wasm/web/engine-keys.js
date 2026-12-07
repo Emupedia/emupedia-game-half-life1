@@ -4,15 +4,19 @@
 
 import { ENGINE_KEYS, MOUSE_KEYS, engineKey, keyLabel, refusal } from './key-names.js';
 
+// the console's parser reads a backslash in quotes as the start of an escape, so bind and unbind cannot take that key by its name: the engine takes any key by its hex number too
+const consoleName = (key) => (key === '\\' ? '0x5c' : key);
+
 /** engine: { command(text), binding(name), saveSettings() } (what startEngine answers with); quickKeys: { key: command }, the keys the page binds for Quick save and Quick load (keys.js),
  * worded as the in-game menu looks them up. start({ actions, defaults }) is called when a menu entry starts, with its own lists (key-lists.js). */
 export function engineKeys({ engine, quickKeys = {} }) {
 	const actions = [];
 	let defaults = [];
 	let started = false;
-	const bindLine = (key, action) => engine.command(`bind "${key}" "${action}"`);
-	// the menu names a key by the exact words of its own action: Day One's quick save is "echo Quicksaving...; wait; save quick", where the other entries have "save quick"
-	const asTheEntryWords = (command) => actions.find((a) => a.id === command || a.id.split(';').some((part) => part.trim() === command))?.id ?? command;
+	const bindLine = (key, action) => engine.command(`bind "${consoleName(key)}" "${action}"`);
+	// the menu names a key by the exact words of its own action: Day One's quick save is "echo Quicksaving...; wait; save quick", where the other entries have "save quick"; and a default
+	// may be written in other case ("+ATTACK"), which is the same command to the engine and another action to the screen
+	const asTheEntryWords = (command) => actions.find((a) => a.id.toLowerCase() === command.toLowerCase() || a.id.split(';').some((part) => part.trim().toLowerCase() === command.toLowerCase()))?.id ?? command;
 
 	return {
 		actions,
@@ -47,21 +51,26 @@ export function engineKeys({ engine, quickKeys = {} }) {
 		},
 
 		bind(key, action) {
-			if (action === null) engine.command(`unbind "${key}"`);
+			if (action === null) engine.command(`unbind "${consoleName(key)}"`);
 			else bindLine(key, action);
 			// the engine may not take a key (the console parser, a name it does not know): then nothing is kept
-			if (engine.binding(key) !== (action ?? '')) throw new Error('That key cannot be used for the game');
+			if (engine.binding(key) !== (action ?? '')) throw new Error(`${keyLabel(key)} cannot be used for the game.`);
 			engine.saveSettings();
 		},
 
 		reset() {
 			engine.command('unbindall');
-			if (defaults.length) for (const { key, action } of defaults) bindLine(key, action);
+			const wanted = [];
+			if (defaults.length) for (const { key, action } of defaults) wanted.push([key, asTheEntryWords(action)]);
 			else engine.command('resetkeys');
 			for (const [key, action] of Object.entries(quickKeys)) {
-				if (!defaults.some((d) => d.key.toLowerCase() === key.toLowerCase())) bindLine(key, asTheEntryWords(action));
+				if (!defaults.some((d) => d.key.toLowerCase() === key.toLowerCase())) wanted.push([key, asTheEntryWords(action)]);
 			}
+			for (const [key, action] of wanted) bindLine(key, action);
 			engine.saveSettings();
+			// what the engine would not take is said, once everything else is in place
+			const failed = wanted.filter(([key, action]) => engine.binding(key) !== action).map(([key]) => keyLabel(key));
+			if (failed.length) throw new Error(`${[...new Set(failed)].join(', ')} could not be set.`);
 		}
 	};
 }

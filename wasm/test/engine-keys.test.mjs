@@ -10,10 +10,11 @@ function fakeEngine({ refuse = [], bound = {} } = {}) {
 		log,
 		command(text) {
 			log.push(text);
+			const name = (key) => (key === '0x5c' ? '\\' : key);
 			const bind = /^bind "([^"]*)" "([^"]*)"$/.exec(text);
-			if (bind) { if (!refuse.includes(bind[1])) map.set(bind[1], bind[2]); return; }
+			if (bind) { if (!refuse.includes(name(bind[1]))) map.set(name(bind[1]), bind[2]); return; }
 			const unbind = /^unbind "([^"]*)"$/.exec(text);
-			if (unbind) { map.delete(unbind[1]); return; }
+			if (unbind) { map.delete(name(unbind[1])); return; }
 			if (text === 'unbindall') map.clear();
 			if (text === 'resetkeys') { map.clear(); map.set('SPACE', '+jump'); map.set('F6', 'savequick'); }
 		},
@@ -60,7 +61,7 @@ test('a bind that does not read back throws, and the settings are left alone', (
 	const engine = fakeEngine({ refuse: ['\\'] });
 	const keys = started(engine);
 	assert.throws(() => keys.bind('\\', '+use'), /cannot be used/);
-	assert.deepEqual(engine.log, ['bind "\\" "+use"']);
+	assert.deepEqual(engine.log, ['bind "0x5c" "+use"']);
 });
 
 test('reset starts from unbindall, applies the entry\'s defaults and the quick save keys they lack, and saves once', () => {
@@ -116,4 +117,38 @@ test("reset words a quick save key as the entry's own action does: Day One's is 
 	keys.reset();
 	assert.deepEqual(engine.log, ['unbindall', 'bind "w" "+forward"', 'bind "F6" "echo Quicksaving...; wait; save quick"', 'bind "F7" "load quick"', 'save']);
 	assert.equal(keys.read().F6, 'echo Quicksaving...; wait; save quick');
+});
+
+test('a backslash goes to the console by its hex name, which the parser can take, and is read back by its own', () => {
+	const engine = fakeEngine();
+	const keys = started(engine);
+	keys.bind('\\', '+use');
+	assert.deepEqual(engine.log, ['bind "0x5c" "+use"', 'save']);
+	assert.equal(keys.read()['\\'], '+use');
+	engine.log.length = 0;
+	keys.bind('\\', null);
+	assert.deepEqual(engine.log, ['unbind "0x5c"', 'save']);
+	assert.equal(keys.read()['\\'], undefined);
+});
+
+test('a key the engine does not take is named in the error', () => {
+	const keys = started(fakeEngine({ refuse: ['x'] }));
+	assert.throws(() => keys.bind('x', '+use'), /^Error: X cannot be used for the game\.$/);
+});
+
+test('reset words the defaults as the entry\'s own list does, whatever their case, and uses the hex name for a backslash', () => {
+	const engine = fakeEngine();
+	const keys = engineKeys({ engine, quickKeys: {} });
+	keys.start({ actions: [{ id: '+attack', label: 'Primary attack', group: 'Actions' }, { id: '+attack2', label: 'Secondary attack', group: 'Actions' }], defaults: [{ key: 'ENTER', action: '+ATTACK' }, { key: '\\', action: '+attack2' }] });
+	keys.reset();
+	assert.deepEqual(engine.log, ['unbindall', 'bind "ENTER" "+attack"', 'bind "0x5c" "+attack2"', 'save']);
+	assert.deepEqual(keys.read(), { ENTER: '+attack', '\\': '+attack2' });
+});
+
+test('reset reads each key back, saves what was set, and says which keys the engine would not take', () => {
+	const engine = fakeEngine({ refuse: ['e', 'w'] });
+	const keys = started(engine);
+	assert.throws(() => keys.reset(), /^Error: W, E could not be set\.$/);
+	assert.equal(engine.log.at(-1), 'save');
+	assert.equal(engine.log.filter((l) => l === 'save').length, 1);
 });

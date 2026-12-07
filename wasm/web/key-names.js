@@ -30,6 +30,8 @@ export function engineKey(code) {
 export function refusal(code) {
 	if (code === 'Escape') return 'Esc opens the game\'s menu, so it cannot be given to an action.';
 	if (code === 'F11') return 'F11 is the browser\'s fullscreen.';
+	// the engine opens its console on this key before it looks at any binding, and the player can never unbind it
+	if (code === 'Backquote') return 'The game keeps this key for its console.';
 	if (['MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'ContextMenu'].includes(code)) return 'The browser or the system keeps that key.';
 	return null;
 }
