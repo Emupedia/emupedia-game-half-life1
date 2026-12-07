@@ -29,7 +29,7 @@ body {
 	user-select: none;
 }
 
-.intro {
+.container .intro {
 	position: absolute;
 	inset: 0;
 	width: 640px;
@@ -39,17 +39,17 @@ body {
 	cursor: pointer;
 }
 
-.logo {
+.container .logo {
 	position: relative;
 	top: 70px;
 	height: 100px;
 }
 
-.logo video {
+.container .logo video {
 	max-height: 100px;
 }
 
-.menu {
+.container .menu {
 	position: relative;
 	top: 60px;
 	left: 80px;
@@ -58,11 +58,11 @@ body {
 	list-style: none;
 }
 
-.menu li {
+.container .menu li {
 	margin-bottom: 7px;
 }
 
-.menu button {
+.container .menu button {
 	background: none;
 	border: 0;
 	padding: 0;
@@ -71,43 +71,43 @@ body {
 	cursor: pointer;
 }
 
-.menu button:hover, .menu button:focus-visible {
+.container .menu button:hover, .container .menu button:focus-visible {
 	color: #ffff5a;
 	text-shadow: 0 0 3px #e19d26;
 }
 
-.menu button:disabled {
+.container .menu button:disabled {
 	color: #7f7f7f;
 	text-shadow: none;
 	cursor: default;
 }
 
-progress, .status, .error {
+.container progress, .container .status, .container .error {
 	position: absolute;
 	left: 80px;
 	width: 480px;
 	margin: 0;
 }
 
-progress {
+.container progress {
 	bottom: 52px;
 	height: 14px;
 	accent-color: #ff7300;
 }
 
-.status, .error {
+.container .status, .container .error {
 	bottom: 28px;
 	font-size: 14px;
 }
 
 /* the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */
-.status {
+.container .status {
 	min-height: 0;
 	color: inherit;
 	text-align: left;
 }
 
-.error {
+.container .error {
 	color: #ff6a4d;
 }
 

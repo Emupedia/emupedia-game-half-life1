@@ -21,26 +21,26 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `menu-text.js` | wasm/web/menu-text.js | copied | b73443782375f2cd27afec448b25ce05c8e527fa8a0e97bb973957fa8270b633 |
 | `saves.js` | wasm/web/saves.js | copied | cfbf8ca251a3f321b11a05452ff61c827f919dce587b41922e63bccfb3ad542a |
 | `settings.js` | wasm/web/settings.js | copied | a9748eb21673caf78c184d92e5759b817f31ce0277a59b0163af4faedba042ce |
-| `shell-config.js` | wasm/web/shell-config.js | copied | 48d01c585d1e423d3080902713f6e9712554e7b5fecc2cb382a410a01d28a644 |
-| `shell/bar.js` | wasm/shell at a531967 | copied | e4f8b09ae55a9513f1e184aa3c19352c2ddb006d1dd56f19515beb704e5e75b3 |
-| `shell/canvas-shell.js` | wasm/shell at a531967 | copied | 21255c8f55cb7efabbb2e90d4f510f8b2e05ac2a6dafee26ef10a774c2160b99 |
-| `shell/core.js` | wasm/shell at a531967 | copied | ceb4ae3ecf85495eab0d9ac03fa25c3c8ca3adecc42de632dcee5c5a4de51ace |
-| `shell/dom.js` | wasm/shell at a531967 | copied | 6d3ecd682162da89ac3cd990726ff02414f6ff8b3add16eb1780f7ca9c8037b1 |
-| `shell/emupedia-logo.png` | wasm/shell at a531967 | copied | 0b3b5414bc4b24d4248589a796e4e65c6f959336a6377fe4f065473d708d1612 |
-| `shell/ini.js` | wasm/shell at a531967 | copied | 8cce7e903fa3423c98124c0f445ca4190a64007c0326b7dc92b195d704fc7ac6 |
-| `shell/keymap.js` | wasm/shell at a531967 | copied | e89f439a3f08ce806f9ca721b89871fceddc0e6dbf29d71d46c00e459f042aa9 |
-| `shell/native.js` | wasm/shell at a531967 | copied | fb0a9a114ef414de09e4de0f3ed958f78897d07a3fe1202f3db8954778bde552 |
-| `shell/page.js` | wasm/shell at a531967 | copied | 3ee282daf7a96afadfb6b2aa1624e5dec34ecf47280314b134217b56dff48dd4 |
-| `shell/prefs.js` | wasm/shell at a531967 | copied | 65dace39609a3fbd8d15a069eefbc5c4d37d9ee8d3ee07fdddf64b94902cb5c8 |
-| `shell/sdl/audio.js` | wasm/shell at a531967 | copied | c2ae5b4f69ecd1c0a9a81c48d3f5423b7c741bb378bfc2b37c15c84a40641af0 |
-| `shell/sdl/fullscreen.js` | wasm/shell at a531967 | copied | 3a0b00e9e90ee42e4214520cdf85f37e4729acee59de4ded6a39bef4169d4a8e |
-| `shell/sdl/index.js` | wasm/shell at a531967 | copied | feed30862c3ea44c6099fd6f5eba9852ccea49c32e497c6152153ead96c3d165 |
-| `shell/sdl/pointer.js` | wasm/shell at a531967 | copied | 833ecb955b8b5202215f229eab4e988af33c62a67ed5d8438b9af375550a377d |
-| `shell/store.js` | wasm/shell at a531967 | copied | 560be0ef6545c1e9c5805afed45be4bb85e272531cf1ba99ee30d4141eaa35b8 |
-| `shell/style.css` | wasm/shell at a531967 | copied | 0231bc206118e40d9e951e822d21827f28e7dc727e063e1a487d02d55ff7400c |
-| `shell/volumes.js` | wasm/shell at a531967 | copied | ea699abf991254cbf740c95d265e0dc311596b6082ab96cc819870a68a1f9796 |
-| `shell/zip.js` | wasm/shell at a531967 | copied | 231c5ad846995594e6df10517f4a331e1743147a0114f51f94720be2e9672725 |
-| `style.css` | wasm/web/style.css | copied | e5454ec33bbbcf79f97e13c3bd7c633515bccf5bfb1e83ca99044105ac3ac8e9 |
+| `shell-config.js` | wasm/web/shell-config.js | copied | fe19ffcd9338e746142b0dbc789cc165d45a0e4f59bc713e208ec6c3a7ade03c |
+| `shell/bar.js` | wasm/shell at 91f82ab | copied | e4f8b09ae55a9513f1e184aa3c19352c2ddb006d1dd56f19515beb704e5e75b3 |
+| `shell/canvas-shell.js` | wasm/shell at 91f82ab | copied | 233bdc3b55185d9ae882b9152e27d267ee5e8e70871ecb52964d879b8ff4a51d |
+| `shell/core.js` | wasm/shell at 91f82ab | copied | ceb4ae3ecf85495eab0d9ac03fa25c3c8ca3adecc42de632dcee5c5a4de51ace |
+| `shell/dom.js` | wasm/shell at 91f82ab | copied | 6d3ecd682162da89ac3cd990726ff02414f6ff8b3add16eb1780f7ca9c8037b1 |
+| `shell/emupedia-logo.png` | wasm/shell at 91f82ab | copied | 0b3b5414bc4b24d4248589a796e4e65c6f959336a6377fe4f065473d708d1612 |
+| `shell/ini.js` | wasm/shell at 91f82ab | copied | 8cce7e903fa3423c98124c0f445ca4190a64007c0326b7dc92b195d704fc7ac6 |
+| `shell/keymap.js` | wasm/shell at 91f82ab | copied | e89f439a3f08ce806f9ca721b89871fceddc0e6dbf29d71d46c00e459f042aa9 |
+| `shell/native.js` | wasm/shell at 91f82ab | copied | 11d92b59121fb968dd9e30d1f2c3db2c8ed927393b2892efbef1fdb74e202dc3 |
+| `shell/page.js` | wasm/shell at 91f82ab | copied | fcc1d28bdae52ec2c9b0fa97b1abd8df2e7cd53b785f8811fa908e88dd83c44e |
+| `shell/prefs.js` | wasm/shell at 91f82ab | copied | 65dace39609a3fbd8d15a069eefbc5c4d37d9ee8d3ee07fdddf64b94902cb5c8 |
+| `shell/sdl/audio.js` | wasm/shell at 91f82ab | copied | c2ae5b4f69ecd1c0a9a81c48d3f5423b7c741bb378bfc2b37c15c84a40641af0 |
+| `shell/sdl/fullscreen.js` | wasm/shell at 91f82ab | copied | 3a0b00e9e90ee42e4214520cdf85f37e4729acee59de4ded6a39bef4169d4a8e |
+| `shell/sdl/index.js` | wasm/shell at 91f82ab | copied | feed30862c3ea44c6099fd6f5eba9852ccea49c32e497c6152153ead96c3d165 |
+| `shell/sdl/pointer.js` | wasm/shell at 91f82ab | copied | 833ecb955b8b5202215f229eab4e988af33c62a67ed5d8438b9af375550a377d |
+| `shell/store.js` | wasm/shell at 91f82ab | copied | 560be0ef6545c1e9c5805afed45be4bb85e272531cf1ba99ee30d4141eaa35b8 |
+| `shell/style.css` | wasm/shell at 91f82ab | copied | 0231bc206118e40d9e951e822d21827f28e7dc727e063e1a487d02d55ff7400c |
+| `shell/volumes.js` | wasm/shell at 91f82ab | copied | ea699abf991254cbf740c95d265e0dc311596b6082ab96cc819870a68a1f9796 |
+| `shell/zip.js` | wasm/shell at 91f82ab | copied | 231c5ad846995594e6df10517f4a331e1743147a0114f51f94720be2e9672725 |
+| `style.css` | wasm/web/style.css | copied | 24ca7fccaa42ca503172568279f679a7e8a918680348a8534f31576a2288b721 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `training.js` | wasm/web/training.js | copied | a7a05a83f57df6be156f5219392a839f8cf97d29207a96b1eb7583cd75075cb0 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |
