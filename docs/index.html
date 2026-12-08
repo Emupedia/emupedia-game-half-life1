@@ -11,10 +11,14 @@
 	<!-- the shell's style sheet first: the page's own comes after it and wins where both say something -->
 	<link rel="stylesheet" href="shell/style.css">
 	<link rel="stylesheet" href="style.css">
+	<!-- the menu's font, asked for now so that the entries are not first written in another -->
+	<link rel="preload" href="fonts/FiraSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
 	<script src="xash3d/raw.js"></script>
 </head>
 <body>
 	<div class="container">
+		<!-- the HD background of the game's menu, painted by backdrop.js -->
+		<canvas class="backdrop"></canvas>
 		<div class="logo"></div>
 		<ul class="menu"></ul>
 		<progress hidden></progress>

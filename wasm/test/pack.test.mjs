@@ -154,6 +154,7 @@ test('the local server gives a picture the type that the browser needs to draw i
 	fs.mkdirSync(data);
 	fs.writeFileSync(path.join(docs, 'W.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
 	fs.writeFileSync(path.join(docs, 'logo.png'), 'png');
+	fs.writeFileSync(path.join(docs, 'menu.ttf'), 'ttf');
 	const server = createServer({ docs, data });
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const { port } = server.address();
@@ -163,6 +164,7 @@ test('the local server gives a picture the type that the browser needs to draw i
 	try {
 		assert.equal(await type('W.svg'), 'image/svg+xml');
 		assert.equal(await type('logo.png'), 'image/png');
+		assert.equal(await type('menu.ttf'), 'font/ttf');                                  // (the menu's font: the page asks for it as a font)
 	} finally {
 		server.close();
 	}

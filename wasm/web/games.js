@@ -13,6 +13,8 @@ const plain = (url, bytes, into) => ({ url, bytes, into, zip: false });
 // Half-Life 25th anniversary update: every entry has them, and first, so that a game whose data brings its own replaces them (animated-title.js and hd-background.js turn them on)
 const TITLE = zip('animated-title.zip', 246279);
 const BACKGROUND = zip('hd-background.zip', 3835465);
+// (the page's menu paints it too: backdrop.js)
+export const HD_BACKGROUND = BACKGROUND;
 
 export const GAMES = [
 	// hc.zip has no gfx.wad, which this engine will not start without: hc-gfx.wad is the one from uplink.zip
