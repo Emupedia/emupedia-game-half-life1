@@ -35,6 +35,7 @@ node wasm/menu-art-check.mjs           # one-time, when web/animated-title.js, w
 node wasm/keys-check.mjs              # one-time, when web/keys.js, the launcher or the games' data change: that every entry starts with the keys of its kb_def.lst and no others, on the real engine (--data=<folder>)
 node wasm/howto-touch-check.mjs       # one-time, when web/shell-config.js, web/touch.js or the shell change: How to play (the mouse, the clusters of keys, the key pictures) and the touch controls of the game bar, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/video-check.mjs             # one-time, when web/shell-config.js, the shell or the engine's menu change: the game bar's Video (Renderer, Frame rate, Aspect ratio, Widescreen filler, Brightness, Gamma), Sound and About sections, on the real engine (--data=<folder>, --keep=<folder>)
+node wasm/capture-check.mjs           # one-time, when web/shell-config.js, the shell or the engine change: the mouse capture of the game bar (the Capture mouse button, Capture mouse on click in Controls: on and off), on the real engine (--data=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -100,7 +101,7 @@ Key bindings and settings are kept per entry too, in localStorage under `emupedi
 
 Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
 
-**Export data and Import data** (the game bar's Game section; `web/data-files.js`) take the saved games and the stored settings of every menu entry, the one that runs and the others, in one ZIP:
+**Export data and Import data** (the game bar's Game section, in Saved Data, which says how many games the engine has saved and lists them; `engine.js` reads them from `valve/save`; `web/data-files.js`) take the saved games and the stored settings of every menu entry, the one that runs and the others, in one ZIP:
 `<entry>/valve/save/NAME.sav` and `NAME.bmp` for each saved game, `<entry>/valve/config.cfg` and `opengl.cfg` for the stored settings (the engine's own text), and the shell's
 `half-life-web-settings.json` for the choices of the game bar. The folders are named as the game's own, so one can be unpacked into a native Half-Life folder. The saved games of the entries that
 do not run are read straight from their IndexedDB databases (`web/idb-store.js`, which writes IDBFS's own record shape: version 21, the object store `FILE_DATA` with no key path and an index on
@@ -179,10 +180,10 @@ groups, the keys that no cluster drew; Esc and the touch screen; and the page's 
 right half to look. The engine starts with it off on the web, as on a desktop; Automatic turns it on for a device whose main pointer is a finger (`(pointer: coarse)`), On always, Off never. It is typed into the engine when it
 is up and at every change (a game on a network keeps the input devices it connected with; the menu and a single-player game take a change at once), kept in the shell's prefs (`half-life.touch`) and in Export data.
 
-**Video, Sound and About** are laid out as Raptor's are. Video: Renderer (WebGL 2, as the engine is started with `-ref webgl2`: shown, not chosen), Frame rate (Display rate, which is `gl_vsync 1`: the engine draws when
-the browser asks for a picture; or 120, 90, 60, 45 or 30 fps, which is `gl_vsync 0` with `fps_max`; kept as `half-life.framerate` and typed into the engine when it is up and at every change), Aspect ratio (the
-shell's: Stretch to fill, the start, or 4:3, 16:10, 16:9, 21:9, with Widescreen filler for the bars; the engine is asked to draw at the size of the shape with its `width` and `height`, as for Picture size),
-Picture size, Effects, and the game's own Brightness and Gamma: the engine's `brightness` (0 to 3) and `gamma` (1.8 to 3), as the 0 to 100 of the sliders of its Video options have them, starting from what the
+**Video, Sound and About** are laid out as Raptor's are. Video: Renderer (WebGL 2, as the engine is started with `-ref webgl2`: shown, not chosen), Frame rate (30, 45, 60, 90 or 120 fps, which is `gl_vsync 0` with `fps_max`, and, last, as in Raptor's list, Display rate, which is `gl_vsync 1`: the engine draws when
+the browser asks for a picture, with the rate of the screen in its name, "Display rate (144 fps)"; kept as `half-life.framerate` and typed into the engine when it is up and at every change), Aspect ratio (the
+shell's: Stretch to fill, the start, or 4:3, 16:10, 16:9, 21:9, with Widescreen filler for the bars; the engine is asked to draw at the size of the shape with its `width` and `height`, as for Scale),
+Scale (1x, 0.5x, 0.33x, 0.25x), Effects, and the game's own Brightness and Gamma: the engine's `brightness` (0 to 3) and `gamma` (1.8 to 3), as the 0 to 100 of the sliders of its Video options have them, starting from what the
 entry's saved `config.cfg` has (the engine keeps them there). They move both ways while the game runs: the game bar's sliders are typed into the engine (`brightness`, `gamma`), the sliders of the in-game Video
 options screen follow those cvars (`mainui-video-options-live.patch`), and the game bar reads the cvars back every 120 ms (`Wasm_CvarValue`, `engine-cvar-export.patch`) to move its own sliders with the in-game ones, even
 while they are dragged; the two sliders have labels of the same width, so they are as wide as each other. Sound: Master, Music (`MP3Volume`), Sound FX (`volume`) and Suit voice (`suitvolume`), with the icons that Raptor's rows have (and the same three move both ways, as Brightness and Gamma do: the sliders of the in-game Audio screen follow the game bar's, `mainui-audio-live.patch`, and the game bar reads the cvars back every 120 ms). The rows that have a button in the game bar (Aspect ratio, Widescreen filler, Master) have the drawing of the button. About Half-Life has the icon of the game

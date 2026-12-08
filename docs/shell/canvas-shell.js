@@ -20,6 +20,7 @@ import { createPage } from './page.js';
 import { installSdlKit } from './sdl/index.js';
 import { createStore } from './store.js';
 import { bindVolumes, volumeControls } from './volumes.js';
+import { createNativeCapture } from './capture.js';
 
 /**
  * options.id              the prefix of everything kept in the browser: localStorage <id>.name, IndexedDB <id>-wasm (or options.database)
@@ -29,11 +30,13 @@ import { bindVolumes, volumeControls } from './volumes.js';
  * options.bar             see createBar (bar.js): menu, texts, about, data, restart
  * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
  * options.volumesWatch    for a game that moves its own volumes (a screen of its own with the same sliders): the ms between two reads of volumes[].get() while the game runs, the sliders follow it
- * options.picture         { size(width, height), renderer?, frameRate?, light? }: the game can be told the size, in pixels, to draw its picture at (the Picture size row of the Video section); optional.
+ * options.picture         { size(width, height), renderer?, frameRate?, light? }: the game can be told the size, in pixels, to draw its picture at (the Scale row of the Video section); optional.
  *                         renderer: the name of what draws, shown in the Video section (a row that cannot be opened); frameRate: { choices: [{ value, label, help }], dflt, set(value) }, the Frame rate
  *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
  *                         (watch: ms between two reads of get() while the game runs, for a game that moves them itself: the sliders follow it)
  * options.aspect          true: the game has an Aspect ratio (aspect.js): the Aspect ratio row and bar button, and Widescreen filler, for the bars it makes (needs options.picture.size)
+ * options.capture         true: the game locks the pointer itself (SDL does), and the shell keeps the Capture mouse button of the bar and Controls, Capture mouse on click (capture.js): every lock
+ *                         is raw (requestRawPointerLock), and with the setting off only the button captures the mouse
  * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
  * options.forget          see createPage (page.js): confirm, clear
  * options.fullscreenKeys  see createPage (page.js): the keys Keyboard Lock is asked for in fullscreen (default: Escape)
@@ -47,9 +50,9 @@ export function createCanvasShell(options) {
   const volumes = options.volumes?.length ? volumeControls(options.volumes) : null;
 
   // the game's own volumes: their sliders in the model, and their rows after the ones the game's menu adds to the Sound section; and the picture settings (canvas-video.js:
-  // Picture size when the game can take a size, Screen effect, Brightness), whose rows the bar's Video section builds
+  // Scale when the game can take a size, Screen effect, Brightness), whose rows the bar's Video section builds
   const videoModel = canvasVideoModel({ picture: !!options.picture, aspect: !!options.aspect, renderer: options.picture?.renderer, frameRate: options.picture?.frameRate, light: options.picture?.light });
-  const stageOptions = { ...options.stage, canvas, aspect: !!options.aspect, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}\n${videoModel}` };
+  const stageOptions = { ...options.stage, canvas, aspect: !!options.aspect, capture: !!options.capture, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}\n${videoModel}` };
   if (options.keys) checkKeysProvider(options.keys);
   // the words of the bar that are about a game with a picture of 320x200 and a scaler (Raptor's) are put right for a game with its own canvas; the game's own come over them
   const texts = {
@@ -72,6 +75,7 @@ export function createCanvasShell(options) {
   // lockOnFullscreen: the game may start fullscreen itself (its own Video menu), and the keys are to be the game's then too
   const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys, lockOnFullscreen: true });
   const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });
+  if (options.capture) createNativeCapture(core);                // (before the game starts: its requests for the pointer lock come through it)
   const bound = volumes ? bindVolumes(options.volumes, globalThis.document, { watch: options.volumesWatch }) : null;
   const kit = options.sdl ? installSdlKit({ frame: core.el.frame }) : null;
   if (kit) {
@@ -91,7 +95,7 @@ export function createCanvasShell(options) {
     showEnd: page.showEnd,
     storageProblem: page.storageProblem,
     get running() { return core.running; },
-    /** For a game with options.picture: the game is up, so it is asked for the size of the Picture size choice (the game's page calls this once its engine runs). */
+    /** For a game with options.picture: the game is up, so it is asked for the size of the Scale choice (the game's page calls this once its engine runs). */
     picture: { apply: () => canvasVideo.apply(), get display() { return canvasVideo.display; } },
     /** The game's volumes, and its own Brightness and Gamma, have other values now (another game started): the sliders are set from options.volumes[].get() and options.picture.light again. */
     refreshVolumes() { bound?.refresh(); canvasVideo.refresh(); },
