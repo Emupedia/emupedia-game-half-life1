@@ -3,6 +3,14 @@
 [![Discord Server](https://img.shields.io/discord/355697768582610945?logo=Discord&label=International%20Discord%20chat)](http://fwgsdiscord.mentality.rip/) [![Russian speakers Telegram Chat](https://img.shields.io/badge/Russian_speakers_Telegram_chat-gray?logo=Telegram)](https://t.me/flyingwithgauss) \
 [![Download Daily Build](https://img.shields.io/badge/downloads-testing-orange)](https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous)
 
+> [!IMPORTANT]
+> ## Slopcoded with AI
+>
+> The browser port in [`wasm/`](wasm/) (Half-Life on this engine, compiled to WebAssembly: the web page, the packing script, the local server, the tests, the documents, and the build
+> recipe with its patches to the engine) and the site in [`docs/`](docs/) that it builds were written by an AI (Claude, through Claude Code), with a human giving the directions.
+> It was not written by hand and has had no human code review. See [`wasm/README.md`](wasm/README.md). The engine and game code are other people's work: see
+> [`wasm/docs/half-life-family.html`](wasm/docs/half-life-family.html).
+
 Xash3D ([pronounced](https://ipa-reader.com/?text=ks%C9%91%CA%82) `[ksɑʂ]`) FWGS is a game engine, aimed to provide compatibility with Half-Life Engine and extend it, as well as to give game developers well known workflow.
 
 Xash3D FWGS is a heavily modified fork of an original [Xash3D Engine](https://www.moddb.com/engines/xash3d-engine) by Unkle Mike.
