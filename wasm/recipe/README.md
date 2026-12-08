@@ -70,13 +70,21 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
-## Engine with the sound smoothing, a key binding export and a cheaper menu font blur (`build-engine.sh`)
+## Engine with the sound smoothing, a key binding export, a cheaper menu font blur and the old button pictures drawn right (`build-engine.sh`)
 
 The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
 
 - `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
   by (`Key_StringToKeynum` is static). The page reads the player's bindings with it for the game bar's Redefine keys, with `ccall('Wasm_KeyBinding', 'string', ['string'], [name])`.
 - `engine-sound-smoothing.patch` puts back the linear and cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
+- `mainui-button-art.patch` makes the menu draw the old button pictures of Retail's data (`gfx/shell/btns_main.bmp`, 156 x 26 pixels a picture, three states each) as they were meant
+  to be drawn. `UI_LoadBmpButtons` (`3rdparty/mainui/Btns.cpp`) cleared a row of every picture and the gaps between them with zeros ("fix misaligned gearbox btns"), which is transparent
+  black in the 32-bit art it was written for. In Retail's 8-bit strip the palette starts with yellow (255, 252, 0; black is 255), so every button had a yellow line under it the width of
+  the button: it clears with the darkest colour of the palette now. The pictures were drawn 1.6 times as big or more (they are for 640 x 480 and the menu is laid out for 1024 x 768) by a
+  fraction, which smeared every pixel; each pixel is made a square of 2 x 2 or 3 x 3 first (the least whole number that is not smaller than the enlargement), and the menu draws that a
+  little smaller. The pictures are named with their zoom (`#btns_<n>_<zoom>x.bmp`), because the engine finds a picture again by its name and a new size of the window can have another
+  zoom. A button with a picture of its own (Touch, Gamepad: `SetPicture` with a file name, from `extras.pk3`) took the width of its source rectangle from the strip and would have been
+  squashed by the zoom; it takes the width of its own picture (`controls/PicButton.cpp`).
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth
@@ -109,6 +117,11 @@ Results (2026-12-06, Docker Desktop, Windows):
   differs (same size, 284,681 bytes). On the real engine (Hazard Course, Chrome, Quadro K5100M, the same page with each `libmenu.wasm`, measured as `wasm/resize-check.mjs` does), the first resize to a size the engine had not had blocked the page's
   main thread for 874, 358, 111 and 519 ms with the old menu and 216, 83, 59 and 131 ms with the new one, and the engine's Load game screen, which has the blurred fonts, is the same picture
   pixel for pixel (the largest difference of any colour channel in 1,040,640 pixels is 0).
+- **The old button pictures (2026-12-08).** With the other three patches already in, only `libmenu.wasm` differs (the other six files are byte-identical). On the real engine
+  (Retail, in-game menu, `wasm/menu-check.mjs`): the longest run of pure yellow pixels in the column of buttons went from 264, 199 and 297 pixels (windows of 1280x813, 1000x613 and
+  1500x913) to 0; the mean step between neighbouring gold pixels of the lettering, a measure of sharpness, from 68.1, 99.2 and 54.4 to 81.2, 107.1 and 72.2; Touch and Gamepad of
+  Configuration are 82 and 128 pixels wide at 1500x913 (a first version of the zoom without the change to `PicButton.cpp` made them 41 and 64, which the check catches). Custom game is
+  the picture 62 of the table of buttons and the strip has 62 pictures (0 to 61), so it is written as text, as it always was; the old art has no button for it.
 - **What it does to the sound.** The Hazard Course tutorial walked for 40 s in Chrome, with a recorder on what the engine hands to the browser. Relative to the content of the voice
   lines (0.1 to 5 kHz), what lies between 5.8 and 10.5 kHz went from -18.2 dB to -27.6 dB, and what lies between 10.5 and 16 kHz from -21.1 dB to -43.8 dB. Nothing in an 11025 Hz
   sound has any business up there: it is what repeated samples add. The peak stayed at 22907 and nothing reached full scale. Hazard Course, Uplink, Day One and Retail start with
