@@ -11,17 +11,21 @@ The picture of a heading is big and blurred (736 x 128 units, in CMenuFramework:
 asked for here (SCALE_FONTS is not defined: it is made for a size, and made again when the window's scale moves by more than a tenth, with every character of its set: a font as big as the
 heading, two of them for its blurs, would have been tens of megabytes of an engine whose memory is 256 and fixed). So the heading is written with the fonts of the buttons, magnified:
 CBaseFont::DrawCharacterScaled draws a glyph at the height asked for, which SCALE_FONTS would do for every draw. A blur looks the same at any scale, and the lightly blurred font of the
-buttons (a gaussian of one pixel at 26 units, 4% of the size) is about the picture's. DrawHeadingText does the writing: the characters 88 of the 128 units of the box tall, 10 units
+buttons (a gaussian of one pixel at 26 units, 4% of the size) is about the picture's. DrawHeadingText does the writing: the characters 87 of the 128 units of the box tall, 10 units
 further apart than the font has them, where the picture's are, and, as the picture's lettering is a bold face with a wide glow, each character is drawn by DrawSpread (the character in the
 places of a ring round where it is, each at a fraction of the colour; the copies of the core are laid over the screen, so that where they overlap the colour is more and more of it, the lines are thicker as a bold face has them, and their edge is the font's): the glow in font 2
-(the heavily blurred one) in 0x64FF6000, the core in font 1 (the lightly blurred one) in 0x6EFF9600 (the alpha is that of each of the 9 copies, 5 units off), and the hot colour of the inside of the strokes, 0x78FFE800 in font 1 (the lightly blurred one), added. The
-numbers were found by trying them against the pictures of the headings: a search in a canvas that draws the same layers (scored on the glow, the weight and the sharpness of the lettering of
-several headings), then rounds on the real engine (a build that read them from cvars) with the picture of the same screen beside the text, which were looked at: the size and spacing of the
-letters, their weight, the softness of their edge, the glow and the colour are those of the picture, as far as the font that the menu has can go (its face is not the picture's).
+(the heavily blurred one) in 0x4EFF7400, the core in font 1 (the lightly blurred one) in 0x7DFF9100 (the alpha is that of each of the 9 copies, 6 units off), and the hot colour of the inside of the strokes, 0x71FFD900 in font 1 (the lightly blurred one), added. The
+numbers were found on the real engine (a build that read them from cvars), against the picture of the same screen (the Configuration and the New game screens in the two modes, the same
+window), one number at a time, to make the two differ least: by the squared difference of their pixels and by the difference of their looks (the distributions of the colours and of the
+sharpness of the pixels, and the mass of the orange, blurred), each screen on its own, and these are the means of the two results. The blur is the picture's: its stems, measured on the
+pictures themselves, are a bar with a gaussian of 2 to 3 pixels of the 460 of the picture (3 to 5 units of the heading), which is the lightly blurred font of the buttons magnified (1 pixel
+at 26 units, 3.4 units at this size, and the 1.35 of the magnification) and, for the glow, the heavily blurred one. What a font cannot give is the picture's face: the distance that is left
+is that of the letters, and an optimum for one heading is not one for another (the New game screen, on its own, can be brought to a third of the distance that it has with these numbers, and
+the Configuration screen is then at twice the distance).
 
 Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-title-switch.patch with `git apply -p1`.
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index b96c22a..bf8cb0f 100644
+index b96c22a..9057e2e 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
 @@ -14,6 +14,7 @@ GNU General Public License for more details.
@@ -120,11 +124,11 @@ index b96c22a..bf8cb0f 100644
 +		// In its place the heading is as big as the picture would be, written with the fonts of the buttons magnified; in the animation that takes it from the button that opened the
 +		// screen to its place the box it is drawn in is smaller, and the characters are as big as that box allows (72% of its height, as they are in the picture)
 +		const float scale = uiStatic.scaleY;
-+		const int charH = (int)( sz.h * 88 / 128.0f );
++		const int charH = (int)( sz.h * 87 / 128.0f );
 +
-+		DrawHeadingText( uiStatic.hLightBlur, uiStatic.hHeavyBlur, pt, sz, szName, charH, 10 * charH / 88, 24 * charH / 88, -12 * charH / 88,
-+			0x6EFF9600, 5 * charH / 88, 2, false, 0x64FF6000, 0 * charH / 88, 1, true,
-+			uiStatic.hLightBlur, 0x78FFE800 );
++		DrawHeadingText( uiStatic.hLightBlur, uiStatic.hHeavyBlur, pt, sz, szName, charH, 10 * charH / 87, 24 * charH / 87, -8 * charH / 87,
++			0x7DFF9100, 6 * charH / 87, 2, false, 0x4EFF7400, 0 * charH / 87, 1, true,
++			uiStatic.hLightBlur, 0x71FFD900 );
  	}
  }
  
