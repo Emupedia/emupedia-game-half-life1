@@ -105,3 +105,17 @@ function listing(dir) {
 	return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
 		.map((e) => path.relative(dir, path.join(e.parentPath, e.name)).replace(/\\/g, '/')).sort();
 }
+
+// Windows does not tell A.svg from a.svg, and git there keeps the case that the index already has: the key pictures that were named in capitals and are now named as the speedflips set names
+// them stayed in capitals in the commit, and the page (GitHub Pages is case sensitive) asked for files that were not there. What git has must be spelt as the shell spells it.
+import { execFileSync } from 'node:child_process';
+test('the key pictures that git has in docs/shell/keys are spelt as the shell\'s own (case counts)', { skip: !fs.existsSync(path.join(real, 'keys')) && 'wasm/shell is not checked out' }, (t) => {
+	let tracked;
+	try {
+		tracked = execFileSync('git', ['ls-files', '-z', '--', 'docs/shell/keys'], { cwd: path.resolve(wasm, '..'), encoding: 'utf8' }).split('\0').filter(Boolean).map((f) => path.posix.basename(f)).sort();
+	} catch {
+		return t.skip('git is not available here');
+	}
+	if (!tracked.length) return t.skip('docs/shell/keys is not tracked here');
+	assert.deepEqual(tracked, fs.readdirSync(path.join(real, 'keys')).sort());
+});
