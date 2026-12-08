@@ -273,6 +273,26 @@ test('Brightness and Gamma are the engine\'s own cvars, mapped as its Video opti
 	assert.equal(out.gamma.get(), 0);
 });
 
+test('Brightness and Gamma are read from the running engine (its Video options move them too), and from the saved config.cfg until there is one', () => {
+	const live = { brightness: 1.5, gamma: 2.4 };
+	const engine = { ...fakeEngine(), cvar: (name) => live[name] ?? NaN };
+	const light = halfLifeShell({ canvas: {}, engine, settingsText: () => written('brightness "0.75"\r\ngamma "3"') }).picture.light;
+	assert.equal(light.brightness.get(), 50);                                           // (the engine's own number, not the file's 25)
+	assert.equal(light.gamma.get(), 50);
+	live.brightness = 3;
+	live.gamma = 1.8;
+	assert.equal(light.brightness.get(), 100);                                          // (and again: it is read each time)
+	assert.equal(light.gamma.get(), 0);
+	// an engine that is not up, or has not the function, answers NaN: what the file kept is shown
+	const down = halfLifeShell({ canvas: {}, engine: { ...fakeEngine(), cvar: () => NaN }, settingsText: () => written('brightness "0.75"\r\ngamma "2.4"') }).picture.light;
+	assert.equal(down.brightness.get(), 25);
+	assert.equal(down.gamma.get(), 50);
+	const none = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null }).picture.light;
+	assert.equal(none.brightness.get(), null);
+	// the game bar looks again a few times a second
+	assert.ok(halfLifeShell({ canvas: {}, engine, settingsText: () => null }).picture.light.watch >= 50);
+});
+
 test('the Sound rows have the icons that Raptor\'s have, and About Half-Life has its own', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.menu.icons.Music, 'note');
