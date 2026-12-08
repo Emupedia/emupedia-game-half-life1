@@ -22,7 +22,8 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `key-lists.js` | wasm/web/key-lists.js | copied | 9b5c8f74650fa1e7baa61bf63e956c23c63bd470c9ceb0891a79c921fb63586f |
 | `key-names.js` | wasm/web/key-names.js | copied | 53902f906843db41ecbce2ff69d2c96a24eeceda012268ee28131c51f99e9b5d |
 | `keys.js` | wasm/web/keys.js | copied | c252a764f1bdfa2dda6756d237cf51b725d549ecc208a69a7c192bbf1b889908 |
-| `launcher.js` | wasm/web/launcher.js | copied | c1eac43c47a34ef624d64c6f8ee0231ad6bb1c8bc46817f461040668543d5078 |
+| `launcher.js` | wasm/web/launcher.js | copied | 850cb1736bc1be7abbf2c4388081a906470d1eecbd9ad3e436e90ccb53bef413 |
+| `menu-art.js` | wasm/web/menu-art.js | copied | 1c7096fadc497b96e6c56fd563002b28f08b6ce8b90d354c88b3d48d49af558b |
 | `menu-text.js` | wasm/web/menu-text.js | copied | b73443782375f2cd27afec448b25ce05c8e527fa8a0e97bb973957fa8270b633 |
 | `resize-guard.js` | wasm/web/resize-guard.js | copied | e98cd95b0ff7e102a72f9afca2bc4dffa5596fda3c1dd3a22c914bdbc89f6d65 |
 | `saves.js` | wasm/web/saves.js | copied | a072679c5eda8e0f724d3a264f8955b2bd6d955833d4fd5fc1c863ded3a614e9 |
