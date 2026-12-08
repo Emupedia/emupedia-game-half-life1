@@ -83,6 +83,7 @@ test('raw.js, xash.wasm and libmenu.wasm come from the rebuilt engine, the other
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
 	const menu = rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |'));
 	assert.match(menu, /mainui-font-blur\.patch/);
+	assert.match(menu, /mainui-button-art\.patch/);
 	assert.doesNotMatch(menu, /sound smoothing/);
 });
 
