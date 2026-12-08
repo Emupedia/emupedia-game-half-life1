@@ -105,7 +105,7 @@ code, kbd {
  * stays in the layout: opacity, not visibility, so that it keeps the keyboard focus and the pointer lock. */
 .frame > canvas.display { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
 .frame.effect > canvas.game-canvas { opacity: 0; }
-/* The game draws a smaller picture than the window (canvas-video.js, Picture size): the browser stretches it with sharp pixels, not smoothed. */
+/* The game draws a smaller picture than the window (canvas-video.js, Scale): the browser stretches it with sharp pixels, not smoothed. */
 .frame.chunky > canvas.game-canvas { image-rendering: pixelated; }
 
 /* "Stretch to fill": the picture takes the whole frame area whatever its shape. */

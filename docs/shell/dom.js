@@ -291,8 +291,9 @@ const MODEL = `<label class="pick" title="How the 320x200 picture is enlarged (n
 // made from STAGE and MODEL by line, so that the text of the picture kind stays exactly as it is.
 const PICTURE_ONLY_STAGE = ['backdrop', 'screen', 'scanmask', 'b-capture', 'b-wide', 'b-aspect'];
 const CANVAS_MODEL = ['fpsshow', 'barpos', 'barcorner', 'pick-import', 'b-forget'];
-// (a game with an Aspect ratio of its own, canvas-video.js, keeps the buttons of Widescreen filler and Aspect ratio: it has bars to fill and a shape to choose)
-const canvasStage = (aspect) => STAGE.split('\n').filter((line) => !PICTURE_ONLY_STAGE.filter((id) => !(aspect && (id === 'b-wide' || id === 'b-aspect'))).some((id) => line.includes(`id="${id}"`))).join('\n')
+// (a game with an Aspect ratio of its own, canvas-video.js, keeps the buttons of Widescreen filler and Aspect ratio: it has bars to fill and a shape to choose; a game whose mouse capture
+// the shell keeps, capture.js, keeps the Capture mouse button, and its setting, Capture mouse on click, in the model)
+const canvasStage = (aspect, capture) => STAGE.split('\n').filter((line) => !PICTURE_ONLY_STAGE.filter((id) => !((aspect && (id === 'b-wide' || id === 'b-aspect')) || (capture && id === 'b-capture'))).some((id) => line.includes(`id="${id}"`))).join('\n')
   .replace('<div id="frame" class="frame">', '<div id="frame" class="frame canvas-game">');
 // the controls of the model: a <label> spans several lines, every other control is one line
 function modelBlocks(text) {
@@ -305,7 +306,7 @@ function modelBlocks(text) {
   }
   return blocks;
 }
-const MODEL_CANVAS = `${modelBlocks(MODEL).filter((block) => CANVAS_MODEL.some((id) => block.includes(`id="${id}"`))).join('\n')}\n`;
+const modelCanvas = (capture) => `${modelBlocks(MODEL).filter((block) => [...CANVAS_MODEL, ...(capture ? ['b-autocapture'] : [])].some((id) => block.includes(`id="${id}"`))).join('\n')}\n`;
 
 // About Emupedia (the game gives its own block, which comes first).
 const ABOUT_EMUPEDIA = `<section class="about-block" data-about="emupedia">
@@ -339,14 +340,14 @@ export function applyTexts(stage, texts = {}) {
  * nothing.  texts: see applyTexts.
  * canvas: the game's own canvas, for a game that draws its picture itself and reads its own keyboard and mouse (canvas-shell.js).  It takes the place of the 320x200
  * picture in the frame, and the stage and the settings model are the smaller ones that fit it. aspect: such a game that has an Aspect ratio (canvas-video.js) keeps the Widescreen filler
- * and Aspect ratio buttons of the bar.
+ * and Aspect ratio buttons of the bar. capture: such a game whose mouse capture the shell keeps (canvas-shell.js, options.capture) keeps the Capture mouse button and the Capture mouse on click setting.
  */
-export function buildStage(mount, { label, model = '', about = '', soundHint, storageHint, texts, canvas, aspect = false } = {}) {
+export function buildStage(mount, { label, model = '', about = '', soundHint, storageHint, texts, canvas, aspect = false, capture = false } = {}) {
   const section = document.createElement('section');
   section.id = 'stage';
   section.hidden = true;
-  section.innerHTML = `${canvas ? canvasStage(aspect) : STAGE}<div id="settings-model" hidden>
-${canvas ? MODEL_CANVAS : MODEL}${model}
+  section.innerHTML = `${canvas ? canvasStage(aspect, capture) : STAGE}<div id="settings-model" hidden>
+${canvas ? modelCanvas(capture) : MODEL}${model}
 <div id="help-about">
 ${about}
 ${ABOUT_EMUPEDIA}</div>

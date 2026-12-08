@@ -1,6 +1,6 @@
 // What the Half-Life page tells the Emupedia shell (wasm/shell, see createCanvasShell in its web/canvas-shell.js) about the game: the music, sound effects and suit voice
 // sliders of the settings panel, the About text, what Forget data deletes, the keys to ask the browser for in fullscreen, the key bindings, and how to ask the engine
-// for a smaller picture (Picture size).
+// for a smaller picture (Scale).
 
 import { GAMES } from './games.js';
 import { saveStore } from './saves.js';
@@ -63,9 +63,10 @@ const ABOUT = `<section class="about-block" data-about="game">
 </section>`;
 
 // the Frame rate of the Video section: the engine draws a picture each time the browser asks for one (gl_vsync 1: the display rate), or at most so many a second (fps_max, with gl_vsync 0)
+// (the slowest first and the display rate last, as in Raptor's list; the shell says the rate of the screen in the name of the display rate: display)
 const FRAME_RATES = [
-	{ value: '0', label: 'Display rate', help: 'The game draws a picture each time your screen shows one: as many a second as your screen can show, which is the smoothest. The default.' },
-	...[120, 90, 60, 45, 30].map((fps) => ({ value: String(fps), label: `${fps} fps`, help: `The game draws at most ${fps} pictures a second: easier on the processor and the graphics card than the display rate, and less smooth.` }))
+	...[30, 45, 60, 90, 120].map((fps) => ({ value: String(fps), label: `${fps} fps`, help: `The game draws at most ${fps} pictures a second: easier on the processor and the graphics card than the display rate, and less smooth.` })),
+	{ value: '0', label: 'Display rate', display: true, help: 'The game draws a picture each time your screen shows one: as many a second as your screen can show, which is the smoothest. The default.' }
 ];
 
 // the ranges of the in-game Video options: brightness 0 to 3 and gamma 1.8 to 3 are the 0 to 100 of its two sliders (menus/VideoOptions.cpp), and so of the game bar's
@@ -86,7 +87,8 @@ const FORGET = 'Forget all data? This deletes the saved games, the key bindings 
 // the help of Ask before closing the page: the shell's has the mission of Raptor in it
 const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not lose the game you are in; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.';
 
-const GAME_HELP = "How the game's menu looks (its lettering, background and title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
+const SAVED_HELP = 'The games saved in this browser, exporting and importing them together with all your settings, and deleting everything the browser keeps: the saved games, the key bindings and the settings. The game files you downloaded stay.';
+const GAME_HELP ="How the game's menu looks (its lettering, background and title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
 const MENU_LOOK_HELP = "How the game's menu looks: its lettering, background and title.";
 
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
@@ -131,6 +133,8 @@ const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class=
  * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js); data: Export data and Import data (data-files.js; without it the
  * game bar has no Game section). storage and indexedDB are the browser's, replaceable for tests. */
 export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys, data }) {
+	// the games the running engine has saved ({ name, size } each): none while the page's engine object has no engine up (or no such function)
+	const savedGames = () => engine.savedGames?.() ?? [];
 	// what a cvar has in the running engine now: null when it is not up (the page's engine object answers NaN), has not the function or has not made the cvar yet
 	const liveCvar = (name) => {
 		const value = engine.cvar?.(name);
@@ -166,7 +170,22 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 							const button = ui.sel(id);
 							if (button) d.push(ui.toggleRow(button));
 						}
-						return data ? ui.dataRows(d) : d;
+						if (!data) return d;
+						// Saved Data, as Raptor's Game section has it: a row that says how many games the engine has saved, and opens them with Export data, Import data and Forget data
+						const saved = savedGames().length;
+						d.push({ kind: 'sep' });
+						d.push(ui.goRow('Saved Data', 'saved', saved ? `${saved} saved ${saved === 1 ? 'game' : 'games'}` : 'no saved games', SAVED_HELP));
+						return d;
+					}
+				},
+				views: {
+					// the view of Saved Data: the games the engine has saved, each with the size of its file, then the buttons that export, import and forget the data
+					saved: (d, ui) => {
+						d.push({ kind: 'grp', label: 'Game saves' });
+						const games = savedGames();
+						if (!games.length) d.push({ kind: 'note', info: true, label: 'No saved games yet: Quick save and the game\'s own Save game screen make them.' });
+						for (const game of games) d.push({ kind: 'info', label: game.name, value: `${Math.max(1, Math.round(game.size / 1024))} KB`, help: `${game.name}.sav, ${game.size} bytes: a game the engine saved.` });
+						return ui.dataRows(d);
 					}
 				}
 			},
@@ -180,11 +199,14 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		// the game's own Audio screen has sliders for the same three cvars and writes them as they are dragged, and takes them from the game bar's console commands (mainui-audio-live.patch):
 		// the game bar's sliders look again every this many ms, while the game runs
 		volumesWatch: 120,
-		// the size the player chose for the picture (Picture size of the game bar): the engine's own `width` and `height`, which are the size of its window in CSS pixels (its canvas is
+		// the size the player chose for the picture (Scale of the game bar): the engine's own `width` and `height`, which are the size of its window in CSS pixels (its canvas is
 		// that times the device pixel ratio, so the shell's sizes, the box over the divisor in CSS pixels, need nothing more). The engine takes a new size at once while it runs, and the
 		// whole window again when the window changes, so the shell says it again after every change of the window (the engine does not keep it in config.cfg: the shell does)
 		// the Aspect ratio of the game bar (the shell's aspect.js): the picture at a shape in the middle of the window, which the game is asked to draw at with the size below
 		aspect: true,
+		// the engine locks the pointer itself (SDL does, when the game wants the mouse for looking): the shell keeps the Capture mouse button of the game bar and Controls, Capture mouse on click, as
+		// it does for Raptor, and asks for every lock with raw movement (capture.js)
+		capture: true,
 		picture: {
 			size: (width, height) => {
 				engine.command(`width ${width}`);

@@ -384,3 +384,28 @@ test('saveSettings has the engine write its config and keeps the copy at once, n
 	running.saveSettings();
 	assert.deepEqual(log, [WRITE, ['keep', true]]);
 });
+
+// what the page can read of a running engine: the games it has saved (valve/save/NAME.sav, with NAME.bmp beside each), for the Saved Data of the game bar
+test('startEngine answers with the saved games of the engine: the names of the .sav files and their sizes, without the pictures', async () => {
+	const files = { 'quick.sav': 1500, 'quick.bmp': 90000, 'autosave.sav': 1200, 'HL1-0001.SAV': 800, 'notes.txt': 4 };
+	const factory = (options) => {
+		const module = {
+			FS: { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {}, readdir: (dir) => { assert.equal(dir, '/rodir/valve/save'); return ['.', '..', ...Object.keys(files)]; }, stat: (path) => ({ size: files[path.split('/').pop()] }) },
+			ccall() {}
+		};
+		queueMicrotask(() => options.onRuntimeInitialized.call(module));
+		return Promise.resolve();
+	};
+	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, onStop: () => {}, target: new EventTarget() });
+	assert.deepEqual(running.savedGames(), [{ name: 'autosave', size: 1200 }, { name: 'HL1-0001', size: 800 }, { name: 'quick', size: 1500 }]);
+});
+
+test('an engine with no folder of saved games yet has none', async () => {
+	const factory = (options) => {
+		const module = { FS: { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {}, readdir() { throw new Error('ENOENT'); } }, ccall() {} };
+		queueMicrotask(() => options.onRuntimeInitialized.call(module));
+		return Promise.resolve();
+	};
+	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, onStop: () => {}, target: new EventTarget() });
+	assert.deepEqual(running.savedGames(), []);
+});

@@ -1,17 +1,18 @@
-// The picture settings of a game that draws its own canvas: Picture size (how large the game draws, picture-size.js), Screen effect (the 19 effects of effect-shaders.js, drawn by
+// The picture settings of a game that draws its own canvas: Scale (how large the game draws, as a fraction of the window: 1x, 0.5x, 0.33x, 0.25x; picture-size.js), Screen effect (the 19 effects of effect-shaders.js, drawn by
 // display.js over the game's canvas) and Brightness.  The settings panel builds a row for each control of the settings model it finds, so this makes the controls for the
 // model (canvasVideoModel) and the texts of the effects (EFFECT_CHOICES); the rows come from the bar's own Video section.
 //
 // This file does not import effect-shaders.js or display.js statically: a game that never chooses an effect loads none of the shader code.
 
 import { ASPECT_CHOICES, aspectOf, fitBox, nextAspect, ratioOf } from './aspect.js';
+import { createRateMeter } from './display-rate.js';
 import { divisorOf, pictureSize } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // what every effect that draws cells says last: a game's picture at the size of the window has the pixels of the screen, so a cell of it is one of them
-const CELLS = 'At Full size a cell of the picture is one screen pixel and this shows little; a smaller Picture size shows it.';
-// the same for a game that cannot take a size: it draws at the size of the window, and has no smaller Picture size to offer
+const CELLS = 'At 1x a cell of the picture is one screen pixel and this shows little; a smaller Scale shows it.';
+// the same for a game that cannot take a size: it draws at the size of the window, and has no smaller Scale to offer
 const CELLS_WINDOW = 'At the size of the window a cell of the picture is one screen pixel and this shows little.';
 
 const GROUPS = [
@@ -45,7 +46,7 @@ const EFFECTS = [
 ];
 
 /** The 19 screen effects, in the order of the list: { value (the name in effect-shaders.js), label, group, what (what it does), help (what it does, and for the ones that draw cells the
- * sentence about a smaller Picture size), cells (it draws cells, so it needs a picture smaller than the window) }. */
+ * sentence about a smaller Scale), cells (it draws cells, so it needs a picture smaller than the window) }. */
 export const EFFECT_CHOICES = EFFECTS.map(([value, label, group, what]) => ({
   value, label, group: GROUPS[group].label, cells: GROUPS[group].cells, what, help: GROUPS[group].cells ? `${what} ${CELLS}` : what,
 }));
@@ -57,14 +58,14 @@ export function effectOf(value) {
 }
 
 const SIZES = [
-  ['1', 'Full', 'The game draws at the size of your window or screen: the sharpest picture, and how the game always looks.'],
-  ['2', 'Half', 'The game draws half as wide and half as high as the window and the page stretches it with sharp pixels: a chunkier picture, and easier on a slow card. A cell of a screen effect is 2 screen pixels.'],
-  ['3', 'Third', 'The game draws a third as wide and a third as high as the window, stretched with sharp pixels: a chunky, retro picture. A cell of a screen effect is 3 screen pixels.'],
-  ['4', 'Quarter', 'The game draws a quarter as wide and a quarter as high as the window, stretched with sharp pixels: the chunkiest picture. A cell of a screen effect is 4 screen pixels.'],
+  ['1', '1x', 'The game draws at the size of your window or screen: the sharpest picture, and how the game always looks.'],
+  ['2', '0.5x', 'The game draws half as wide and half as high as the window (0.5 times its size) and the page stretches it with sharp pixels: a chunkier picture, and easier on a slow card. A cell of a screen effect is 2 screen pixels.'],
+  ['3', '0.33x', 'The game draws a third as wide and a third as high as the window (0.33 times its size), stretched with sharp pixels: a chunky, retro picture. A cell of a screen effect is 3 screen pixels.'],
+  ['4', '0.25x', 'The game draws a quarter as wide and a quarter as high as the window (0.25 times its size), stretched with sharp pixels: the chunkiest picture. A cell of a screen effect is 4 screen pixels.'],
 ];
 
-const SIZE_TITLE = 'How large the game draws its picture. A smaller picture is stretched to the window with sharp pixels: a chunkier, retro look, and the cells that the screen effects need. Full is the size of the window.';
-const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. At Full size the game\'s picture has the pixels of your screen, so the effects that draw cells show little: choose a smaller Picture size for them. The Brightness setting still applies.';
+const SIZE_TITLE = 'How large the game draws its picture, as a multiple of the size of your window: 1x is the window itself. A smaller picture is stretched to the window with sharp pixels: a chunkier, retro look, and the cells that the screen effects need.';
+const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. At 1x the game\'s picture has the pixels of your screen, so the effects that draw cells show little: choose a smaller Scale for them. The Brightness setting still applies.';
 const EFFECT_TITLE_WINDOW = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. The game draws at the size of your window, so its picture has the pixels of your screen and the effects that draw cells show little. The Brightness setting still applies.';
 const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leaves it as the game draws it.';
 
@@ -75,17 +76,18 @@ const BRIGHTNESS_ENGINE_TITLE = 'How bright the game draws the picture, as in th
 const GAMMA_TITLE = 'The gamma of the game\'s picture, as in the Video options of its own menu: higher is a lighter picture in the dark parts. Double-click the slider to go back to the default.';
 
 /**
- * The controls of the settings model, as HTML for options.stage.model: Picture size (only for a game that can take a size: `picture`), Screen effect and Brightness; and what a game
+ * The controls of the settings model, as HTML for options.stage.model: Scale (only for a game that can take a size: `picture`), Screen effect and Brightness; and what a game
  * asks for besides:
  *   aspect      the Aspect ratio select (the choices of aspect.js; the bar's button and Widescreen filler come with it, dom.js)
  *   renderer    the name of what draws, as a select that cannot be changed
- *   frameRate   { choices: [{ value, label, help }], dflt }: the Frame rate select
+ *   frameRate   { choices: [{ value, label, help, display? }], dflt }: the Frame rate select (the slowest choice first and the display rate last, as Raptor's list has them; display: the choice
+ *               that follows the screen: its name says the rate of the screen once the game runs, "Display rate (144 fps)", read from the animation frames, display-rate.js)
  *   light       { brightness: { dflt }, gamma: { dflt } }: sliders from 0 to 100 that the game itself acts on (its own Brightness and Gamma), instead of the filter of 50 to 200
  */
 export function canvasVideoModel({ picture = false, aspect = false, renderer = '', frameRate = null, light = null } = {}) {
   const size = picture ? `<label class="pick" title="${escape(SIZE_TITLE)}">
-  <span>Picture size</span>
-  <select id="picturesize" aria-label="Picture size">
+  <span>Scale</span>
+  <select id="picturesize" aria-label="Scale">
 ${SIZES.map(([value, label, help]) => `    <option value="${value}" data-help="${escape(help)}">${label}</option>`).join('\n')}
   </select>
 </label>
@@ -107,7 +109,7 @@ ${ASPECT_CHOICES.map((c) => `    <option value="${c.id}" data-help="${escape(c.h
   const rate = frameRate ? `<label class="pick" title="${escape(FRAME_RATE_TITLE)}">
   <span>Frame rate</span>
   <select id="smooth" aria-label="Frame rate" data-default="${escape(frameRate.dflt)}">
-${frameRate.choices.map((c) => `    <option value="${escape(c.value)}" data-help="${escape(c.help)}">${escape(c.label)}</option>`).join('\n')}
+${frameRate.choices.map((c) => `    <option value="${escape(c.value)}" data-help="${escape(c.help)}"${c.display ? ' data-display' : ''}>${escape(c.label)}</option>`).join('\n')}
   </select>
 </label>
 ` : '';
@@ -238,6 +240,21 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
     });
   }
 
+  // the choice that follows the screen says the rate of the screen in its name, as the display rate of Raptor's list does: read from the animation frames while the game runs
+  const displayOption = el.smooth ? [...el.smooth.options].find((o) => o.hasAttribute('data-display')) : null;
+  let measuring = 0;
+  const measure = () => {
+    if (!displayOption || measuring) return;
+    const meter = createRateMeter(), name = displayOption.textContent, win = el.frame.ownerDocument.defaultView;
+    const tick = (t) => {
+      const hz = meter.note(t);
+      if (hz) displayOption.textContent = `${name} (${hz} fps)`;
+      measuring = win.requestAnimationFrame(tick);
+    };
+    measuring = win.requestAnimationFrame(tick);
+  };
+  const stopMeasuring = () => { if (measuring) el.frame.ownerDocument.defaultView.cancelAnimationFrame(measuring); measuring = 0; };
+
   // ---- Aspect ratio and Widescreen filler
   let shape = aspect && el.aspect && el.shape ? aspectOf(prefs.get('aspect', 'fill')) : 'fill';
   let wide = prefs.get('wide', '0') === '1', filler = null;
@@ -280,7 +297,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
     if (el.wide) el.wide.addEventListener('click', () => { wide = !wide; prefs.set('wide', wide ? '1' : '0'); applyFiller(); el.canvas.focus(); });
   }
 
-  // ---- Picture size
+  // ---- Scale
   let up = false, asked = false, timer = 0;
   function ask() {
     if (!picture || !up || !el.picturesize) return;
@@ -313,12 +330,12 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
   }
 
   return {
-    apply() { up = true; ask(); if (rate) rate.set(rateOf(prefs.get('framerate', rate.dflt))); watchLight(); },
+    apply() { up = true; ask(); if (rate) rate.set(rateOf(prefs.get('framerate', rate.dflt))); watchLight(); measure(); },
     refresh() { showLight(); },
     get display() { return display; },
     /** The game has ended: the display stops copying (its effect stays on the last picture), and nothing is read from the game. */
-    stop() { stopped = true; display?.pause(); filler?.pause(); clearInterval(watching); watching = 0; },
+    stop() { stopped = true; display?.pause(); filler?.pause(); clearInterval(watching); watching = 0; stopMeasuring(); },
     /** The game runs (again). */
-    start() { stopped = false; display?.resume(); filler?.play().catch(() => {}); if (up) watchLight(); },
+    start() { stopped = false; display?.resume(); filler?.play().catch(() => {}); if (up) { watchLight(); measure(); } },
   };
 }

@@ -30,13 +30,15 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 
 let settings = null; // of the entry that starts
 let saves = null;    // the same: its saved games (an import stops both from writing, see data below)
-let running = null;  // { command, binding, cvar, saveSettings } of the engine, once it is up
+let running = null;  // { command, binding, cvar, savedGames, saveSettings } of the engine, once it is up
 // what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
 const engine = {
 	command: (text) => running?.command(text),
 	binding: (name) => running?.binding(name) ?? '',
 	// what a cvar has now, in the running engine: NaN while there is none (the game bar then shows what the entry's config.cfg had)
 	cvar: (name) => running?.cvar(name) ?? NaN,
+	// the games it has saved ({ name, size } each): none while there is no engine (the Saved Data of the game bar lists them)
+	savedGames: () => running?.savedGames() ?? [],
 	saveSettings: () => running?.saveSettings()
 };
 const keys = engineKeys({ engine, quickKeys: QUICK_KEYS });
@@ -222,7 +224,7 @@ const launcher = createLauncher({
 		}).then((started) => {
 			running = started;
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
-			shell.picture.apply();                      // the engine is up: it is asked for the picture size the player chose (Full asks nothing)
+			shell.picture.apply();                      // the engine is up: it is asked for the Scale the player chose (1x asks nothing)
 			menuLook.apply();                           // and told how the player wants its menu lettered (it starts with text)
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
 			touch.apply();                              // and whether its touch controls are used (it starts without)

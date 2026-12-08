@@ -10,7 +10,7 @@
 //   display.hide();          // no effect
 //   display.pause();         // the game has ended: the loop stops, the effect and the last picture stay; display.resume() goes on
 //
-// The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Picture size), the bigger they are on the screen.
+// The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Scale), the bigger they are on the screen.
 
 import { EFFECT_NAMES, glslEffect } from './effect-shaders.js';
 import { watchPixelRatio } from './picture-size.js';
