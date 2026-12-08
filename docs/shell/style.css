@@ -166,6 +166,10 @@ code, kbd {
 .frame:is(:fullscreen, .browser-full) { width: 100vw; height: 100vh; aspect-ratio: auto; display: grid; place-items: center; }
 /* F11 (bar.js, the class browser-full) looks as the page's own fullscreen does: the browser gives that one these by itself (the whole window, no least or greatest size) */
 .frame.browser-full { margin: 0; width: 100%; height: 100dvh; min-width: 0; min-height: 0; max-width: none; }
+/* A game with its own canvas (canvas-video.js and display.js size it to the frame) needs no centred picture: its canvas is the whole frame. In the grid above the canvas's 100% height is the
+ * height of an automatic row, which is as tall as the shape of the canvas's own picture makes it at this width: a picture that has not caught up with the new size (the engine takes it a moment
+ * after the window changes) made the canvas taller than the screen, and the game then took that for its size. */
+.frame.canvas-game:is(:fullscreen, .browser-full) { display: block; }
 /* The backdrop is positioned, and a positioned element paints over one that is not, whatever their order: out of fullscreen the
  * picture is absolutely placed (above), in fullscreen it sits in the grid and the backdrop would blur all of it. */
 .frame.wide:is(:fullscreen, .browser-full) #screen { position: relative; }
