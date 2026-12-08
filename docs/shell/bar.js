@@ -1206,7 +1206,7 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
   contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
-  lambda: '<path d="M6 4h3.5l7.5 16M13.5 9.5L6.5 20"/>',
+  lambda: '<path d="M6.9 2.5V5.5H9.4L10.4 8.7 2.8 20.5H6.6L12 12.5 15.6 21.5 21.2 19.7 20.3 17 17.7 17.8 11.6 2.5z"/>',       // (the outline of the lambda of Orange_lambda.svg on Wikimedia Commons, as a line drawing)
 };
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
 // (a tick), the lists of pilots and the texts have none
