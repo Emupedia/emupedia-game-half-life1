@@ -21,11 +21,11 @@ const web = path.join(wasm, 'web');
 
 const engineBuild = { source: 'this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits)', tools: 'emsdk 4.0.23' };
 const rebuiltEngine = {
-	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch)',
+	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch) and a function to read a cvar (wasm/recipe/patches/engine-cvar-export.patch)',
 	tools: 'emsdk 4.0.23, wasm/recipe/build-engine.sh'
 };
 const rebuiltMenu = {
-	source: 'this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch), and the cvar ui_render_text for text instead of pictures (wasm/recipe/patches/mainui-menu-text.patch), and the cvar ui_animated_title that switches the animated title off (wasm/recipe/patches/mainui-title-switch.patch), and the hotkey underline and the big heading of the menu in text mode (wasm/recipe/patches/mainui-underline-heading.patch)',
+	source: 'this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch), and the cvar ui_render_text for text instead of pictures (wasm/recipe/patches/mainui-menu-text.patch), and the cvar ui_animated_title that switches the animated title off (wasm/recipe/patches/mainui-title-switch.patch), and the hotkey underline and the big heading of the menu in text mode (wasm/recipe/patches/mainui-underline-heading.patch), and the sliders of Video options that follow the cvars (wasm/recipe/patches/mainui-video-options-live.patch)',
 	tools: rebuiltEngine.tools
 };
 const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };

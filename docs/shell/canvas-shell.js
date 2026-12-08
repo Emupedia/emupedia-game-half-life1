@@ -30,7 +30,8 @@ import { bindVolumes, volumeControls } from './volumes.js';
  * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
  * options.picture         { size(width, height), renderer?, frameRate?, light? }: the game can be told the size, in pixels, to draw its picture at (the Picture size row of the Video section); optional.
  *                         renderer: the name of what draws, shown in the Video section (a row that cannot be opened); frameRate: { choices: [{ value, label, help }], dflt, set(value) }, the Frame rate
- *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... } }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
+ *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
+ *                         (watch: ms between two reads of get() while the game runs, for a game that moves them itself: the sliders follow it)
  * options.aspect          true: the game has an Aspect ratio (aspect.js): the Aspect ratio row and bar button, and Widescreen filler, for the bars it makes (needs options.picture.size)
  * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
  * options.forget          see createPage (page.js): confirm, clear

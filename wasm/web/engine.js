@@ -17,8 +17,8 @@ const restoreFirst = (saves) => (Module) => {
 	saves.restore(Module.FS).finally(() => Module.removeRunDependency('saves'));
 };
 
-/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), saveSettings(), FS }: a console command typed into the running engine,
- * what a key does there (by the engine's name for it), the engine's settings written and a copy kept at once, and its file system.
+/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), cvar(name), saveSettings(), FS }: a console command typed into the running engine,
+ * what a key does there (by the engine's name for it), the value of a cvar there now, the engine's settings written and a copy kept at once, and its file system.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
@@ -36,6 +36,14 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 		const command = (text) => engine.ccall('Cmd_ExecuteString', null, ['string'], [text]);
 		// what a key does, by the engine's name for it ('w', 'UPARROW', 'MOUSE1'): '' for none (Wasm_KeyBinding is the engine patch of recipe/patches/engine-key-binding-export.patch)
 		const binding = (name) => engine.ccall('Wasm_KeyBinding', 'string', ['string'], [name]);
+		// the value of a cvar, as the engine has it now (Wasm_CvarValue is the engine patch of recipe/patches/engine-cvar-export.patch): NaN from an engine that has not got the function
+		const cvar = (name) => {
+			try {
+				return engine.ccall('Wasm_CvarValue', 'number', ['string'], [name]);
+			} catch {
+				return NaN;
+			}
+		};
 		const saveSettings = () => {
 			if (stopped) return;
 			try {
@@ -83,7 +91,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					this.FS.mkdir('/rwdir');
 					up = true;
 					watch();
-					resolve({ command, binding, saveSettings, FS: this.FS });
+					resolve({ command, binding, cvar, saveSettings, FS: this.FS });
 				} catch (error) {
 					reject(error);
 				}
