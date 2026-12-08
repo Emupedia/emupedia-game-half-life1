@@ -169,7 +169,7 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	assert.equal(o.bar.data, data);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
-	// (the menu's lettering, then the switches of its background and title, then Saved Data, which opens the saved games and Export, Import and Forget, as Raptor's Game section has it)
+	// (the In-Game Menu Renderer, then the switches of its background and title, then Saved Data, which opens the saved games and Export, Import and Forget, as Raptor's Game section has it)
 	assert.deepEqual(rows.slice(0, 3), ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
 	assert.deepEqual(rows[3], { kind: 'sep' });
 	assert.deepEqual([rows[4].go, rows[4].bind, rows[4].value], ['Saved Data', 'saved', 'no saved games']);
@@ -220,7 +220,7 @@ test('Saved Data says how many games the engine has saved, and opens a view of t
 	assert.equal(rows.at(-1).value, 'no saved games');
 });
 
-test('without data there is no data and the Game section has only the menu\'s lettering, background and title', () => {
+test('without data there is no data and the Game section has only the In-Game Menu Renderer, background and title', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.data, undefined);
 	const rows = [];
@@ -228,7 +228,7 @@ test('without data there is no data and the Game section has only the menu\'s le
 	assert.deepEqual(rows, ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
 });
 
-test('the menu\'s lettering, background and title are controls of the settings model, and the Game section has no row for one the model has none of', () => {
+test('the In-Game Menu Renderer, background and title are controls of the settings model, and the Game section has no row for one the model has none of', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	for (const id of ['menulook', 'hdbackground', 'animatedtitle']) assert.equal(o.stage.model.split(`id="${id}"`).length - 1, 1, id);
 	const some = [];
