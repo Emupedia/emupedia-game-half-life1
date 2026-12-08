@@ -290,3 +290,12 @@ test('About Half-Life is laid out as About Raptor is: its icon, its name, and wh
 	assert.match(o.stage.about, /Xash3D FWGS/);
 	assert.equal(o.stage.about.split('<p>').length - 1, 4);
 });
+
+// the number in the game bar is the pictures that the game draws (the shell's native.js counts them), and the bubble of it says so and says what limits it
+test('the bubble of the frame counter says it counts the pictures the game draws, and the Frame rate limits it', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	const title = o.stage.texts.stats.title;
+	assert.match(title, /pictures the game draws/);
+	assert.match(title, /Frame rate/);
+	assert.doesNotMatch(title, /scaler|renderer|320x200/i);
+});

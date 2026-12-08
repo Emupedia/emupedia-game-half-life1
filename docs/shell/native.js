@@ -3,8 +3,13 @@
 
 const CORNERS = ['off', 'bar', 'tl', 'tr', 'bl', 'br'];
 
-/** The FPS counter of the stage: its choice (the FPS counter setting, kept as video.js keeps it) and the number, which is the frames this page showed in the last
- * second.  attach(module) and relayout() are there for what createShell asks of a video; they do nothing. */
+// The calls of a WebGL context that put something on the canvas: the ticks of the browser in which one was made are the pictures that the game drew.
+const DRAWS = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'];
+
+/** The FPS counter of the stage: its choice (the FPS counter setting, kept as video.js keeps it) and the number, which is the pictures that the game drew in the last second: the
+ * ticks of the browser in which its WebGL context was drawn on (the context is watched from the moment it is made, which is after this: an engine makes it when it starts), and every
+ * tick for a canvas that has no such context. A game limited to 60 pictures a second on a screen of 144 shows 60, not the 144 ticks that the page had.  attach(module) and relayout()
+ * are there for what createShell asks of a video; they do nothing. */
 export function createNativeVideo(core) {
   const { el, prefs } = core;
   let corner = prefs.get('fpscorner', 'bar');
@@ -18,18 +23,34 @@ export function createNativeVideo(core) {
     el.canvas.focus();
   });
 
+  // the game's canvas is watched for its drawing: its getContext is wrapped, and the draw calls of a WebGL context it gives are marked
+  let watching = false, drew = false;
+  const getContext = el.canvas.getContext;
+  el.canvas.getContext = function (type, ...rest) {
+    const gl = getContext.call(this, type, ...rest);
+    if (gl && /^webgl/.test(String(type)) && !gl.__drawWatched) {
+      gl.__drawWatched = watching = true;
+      for (const name of DRAWS) {
+        const original = gl[name];
+        if (typeof original === 'function') gl[name] = function (...args) { drew = true; return original.apply(this, args); };
+      }
+    }
+    return gl;
+  };
+
   let running = false, handle = 0, frames = 0, since = null;
   function frame(t) {
     if (!running) return;
     if (since === null) since = t;
     else {
-      frames++;                                   // (the frame that ends a second belongs to it, the next second starts from it)
+      if (!watching || drew) frames++;            // (the frame that ends a second belongs to it, the next second starts from it)
       if (t - since >= 1000) {
         el.stats.textContent = el.fps.textContent = `${Math.round(frames / ((t - since) / 1000))} fps`;
         frames = 0;
         since = t;
       }
     }
+    drew = false;
     handle = requestAnimationFrame(frame);
   }
   return {
