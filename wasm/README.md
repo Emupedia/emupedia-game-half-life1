@@ -110,6 +110,8 @@ rebuilt from this repository's engine with `recipe/patches/engine-sound-smoothin
 Measured on the tutorial's voice lines: what lies between 5.8 and 10.5 kHz fell from -18 to -28 dB relative to the voice, and between 10.5 and 16 kHz from -21 to -44 dB. Why upstream
 removed it, and how the rebuild was checked, are in `recipe/README.md`. `s_lerping 0` in the console brings the old sound back.
 
+Retail's data (`hl1.zip`) carries the menu art of the first Xash3D under `valve/gfx/shell`: a strip of buttons with their words in it (`btns_main.bmp`, 755 KB) and a picture for the heading of each screen (25 `head_*.bmp`). The menu draws a button or heading from them whenever they are there, and the other four entries have none. Stretched to the window they were soft with unevenly spaced letters ("Resum e"), the headings were smears, and the buttons the old art lacks (Touch, Gamepad, Update, Custom game) were written as text beside them without the rule under the pictures. `web/menu-art.js` drops those 26 files before the engine starts (the way `training.js` drops Day One's missing training map), so the menu writes its own buttons and headings in one font, as it does for every other entry. The glowing, blurred headings are that menu's own style and are the same in all five.
+
 Day One's `gameinfo.txt` names a training map that `dayone.zip` does not have, and choosing "Hazard course" in the in-game menu then never loaded. The page drops that line
 after unpacking when the map is missing (`web/training.js`). Hazard Course has its own entry on the page.
 
