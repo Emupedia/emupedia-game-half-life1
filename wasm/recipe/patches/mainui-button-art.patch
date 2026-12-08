@@ -11,6 +11,10 @@ The menu draws a button from the strip of pictures in btns_main.bmp whenever tha
     again by its name and a new size of the window can have another zoom.
   - A button with a picture of its own (Touch, Gamepad: CMenuPicButton::SetPicture with a file name) took the width of its source rectangle from the strip. It is the width of its own
     picture now, so that the zoom of the strip does not squash it.
+  - A button keeps the picture it had when it was made (CMenuPicButton::SetPicture: hPic = uiStatic.buttonsPics[ID]), and UI_LoadBmpButtons runs again each time the screen changes, which makes the
+    strip anew with another zoom when the size is another (a picture of another name is another picture). A button then drew the old strip, zoom 2 at 1280 x 813, with the rectangles of the new one,
+    zoom 1 at 640 x 407: the top left corner of every button, which showed when the game was told to draw at a smaller size (the Scale of the game bar) with the menu drawn from its pictures.
+    CMenuPicButton::DrawButton takes the picture of the strip that is there now, each time it draws.
 
 Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
 diff --git a/3rdparty/mainui/Btns.cpp b/3rdparty/mainui/Btns.cpp
@@ -159,10 +163,21 @@ index 422d7c2..d1c2940 100644
  		}
  
 diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
-index f2ae19c..0de6800 100644
+index f2ae19c..8e531af 100644
 --- a/3rdparty/mainui/controls/PicButton.cpp
 +++ b/3rdparty/mainui/controls/PicButton.cpp
-@@ -286,7 +286,8 @@ void CMenuPicButton::Draw( )
+@@ -218,7 +218,9 @@ CMenuPicButton::DrawButton
+ */
+ void CMenuPicButton::DrawButton( int r, int g, int b, int a, wrect_t *rects, int state )
+ {
+-	EngFuncs::PIC_Set( hPic, r, g, b, a );
++	// the strip is made again when the screen changes (UI_LoadBmpButtons: another zoom is another picture, with another name), and the button took its picture when it was made: it takes the
++	// current one each time it is drawn, so that it is drawn with the rectangles of the picture that is there (the old one, with the new rectangles, showed a corner of every button)
++	EngFuncs::PIC_Set( button_id >= 0 && uiStatic.buttonsPics[button_id] ? uiStatic.buttonsPics[button_id] : hPic, r, g, b, a );
+ #ifdef ALT_PICBUTTON_FOCUS_ANIM
+ 	UI::PushScissor( m_scPos.x, m_scPos.y, uiStatic.buttons_draw_width * flFill, uiStatic.buttons_draw_height );
+ #endif
+@@ -286,7 +288,8 @@ void CMenuPicButton::Draw( )
  				rects[i].bottom = round( EngFuncs::PIC_Height( hPic ) * ( i + 1 ) / 3.0f );
  			}
  			rects[i].left = 0;

@@ -8,6 +8,7 @@
 //
 // A Chrome with a window placed off the screen starts the entry (Retail by default, the only one whose data has the old pictures), opens the in-game menu with Escape and looks at it:
 //   - the option: the game bar's Game section has In-game menu, which lists the Renderer, it starts at Fonts, and nothing is kept until it is changed;
+//   - the pictures are whole at a Scale of 0.5x and 0.33x and back at 1x (the strip of pictures is made again with another zoom: every button was a corner of itself);
 //   - it acts at once: Bitmaps, chosen in the game bar, changes what the open menu shows (many pixels of its column of buttons), and Fonts brings the first picture back;
 //   - the headings follow: the Configuration screen (opened with a click on its button, as a player does) has another heading with the pictures than with the text;
 //   - it is kept: the choice is in the shell's prefs (half-life.menulook);
@@ -281,6 +282,25 @@ try {
 		check(`no line under the buttons at ${label}`, seen.longestYellowRun < 100, `(the longest run of yellow is ${seen.longestYellowRun} pixels)`);
 		check(`the buttons are drawn at ${label}`, seen.goldPixels > 1500, `(${seen.goldPixels} gold pixels in the column of buttons)`);
 		console.log(`      sharp: the mean step between neighbouring gold pixels is ${seen.meanStep.toFixed(1)}`);
+	}
+
+	// ---- the pictures stay whole when the game is told to draw smaller, and when it is told to draw the whole window again (the Scale of the game bar: the engine takes another size, the menu
+	// makes the strip of its pictures again with another zoom, and a button that kept the old picture drew a corner of it: the top left quarter of every button)
+	const scaleTo = (value) => chrome.evaluate(`(() => { const s = document.getElementById('picturesize'); s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+	const shape = async (name) => {
+		const png = await shot();
+		save(`scale-${name}`, png);
+		const seen = await chrome.evaluate(LOOK(png, BANDS));
+		const first = seen.bands.slice(0, 3), mean = (of) => first.reduce((n, b) => n + of(b), 0) / Math.max(1, first.length);
+		return { size: seen.size, bands: seen.bands.length, height: mean((b) => b.bottom - b.top + 1) / seen.size[1], width: mean((b) => b.right - b.left + 1) / seen.size[0] };
+	};
+	const whole = await shape('1x');
+	for (const [value, name] of [['2', '0.5x'], ['3', '0.33x'], ['1', '1x again']]) {
+		await scaleTo(value);
+		await sleep(3000);
+		const now = await shape(name.replace(' ', '-'));
+		check(`the pictures of the buttons are whole at ${name}: as tall and as wide, for the size of the screen, as at 1x (within 30%)`,
+			now.bands >= 6 && Math.abs(now.height / whole.height - 1) <= 0.3 && Math.abs(now.width / whole.width - 1) <= 0.3, `(${now.size.join('x')}: ${(now.height * 100).toFixed(1)}% tall and ${(now.width * 100).toFixed(1)}% wide of the screen against ${(whole.height * 100).toFixed(1)}% and ${(whole.width * 100).toFixed(1)}% at 1x; ${now.bands} bands)`);
 	}
 
 	// Configuration, opened as a player opens it: a click on its button in the main menu (the heading is then the name of that button, which the menu keeps)
