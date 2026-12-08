@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addHdBackground, HD_LAYOUT, layoutTiles } from '../web/hd-background.js';
+import { addHdBackground, HD_LAYOUT, layoutTiles, parseLayout } from '../web/hd-background.js';
 
 const INFO = 'valve/gameinfo.txt';
 const enc = (text) => new TextEncoder().encode(text);
@@ -90,4 +90,24 @@ test('the bytes of the gameinfo that are not ASCII stay as they were', () => {
 	const files = withLayout(own);
 	addHdBackground(files);
 	assert.deepEqual([...files.get(INFO).slice(0, own.length)], [...own]);
+});
+
+test('a layout gives its resolution and the place of every tile', () => {
+	assert.deepEqual(parseLayout(enc(LAYOUT)), {
+		width: 3840, height: 1600,
+		tiles: [{ path: TILES[0], x: 0, y: 0 }, { path: TILES[1], x: 256, y: 0 }, { path: TILES[2], x: 0, y: 256 }]
+	});
+});
+
+test('the numbers of a layout are read as the menu reads them (atoi: what is not a number is 0, and a number stops at the first other character)', () => {
+	const layout = parseLayout(enc('resolution 3840x 1600\na.tga fit 12px -4'));
+	assert.deepEqual([layout.width, layout.height], [3840, 1600]);
+	assert.deepEqual(layout.tiles, [{ path: 'valve/a.tga', x: 12, y: -4 }]);
+	assert.deepEqual(parseLayout(enc('resolution wide tall\na.tga fit left top')).tiles, [{ path: 'valve/a.tga', x: 0, y: 0 }]);
+});
+
+test('a layout the menu would not take is not a layout', () => {
+	for (const bad of ['', 'resolution 3840', 'resolution 3840 1600', 'a.tga fit 0 0', 'size 3840 1600\na.tga fit 0 0', 'resolution 3840 1600\na.tga fit 0']) {
+		assert.equal(parseLayout(enc(bad)), null, JSON.stringify(bad));
+	}
 });

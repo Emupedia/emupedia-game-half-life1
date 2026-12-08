@@ -7,21 +7,24 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
 | `animated-title.js` | wasm/web/animated-title.js | copied | 77127af6c5ecf4aa9f64fbc875e98c82ecd8a04318855fe2a41f4dd860db3682 |
-| `app.js` | wasm/web/app.js | copied | a36475e806316c2b462fa6f3395eb235a7fe6fed32c872806f7469e0a08578e9 |
+| `app.js` | wasm/web/app.js | copied | c441cf877822a8c4fb4e93bf53afbc42e82ecbcf96ec3dfa83c6290a10daaa57 |
+| `backdrop.js` | wasm/web/backdrop.js | copied | 05ff1fba4bc33f329a2ce4dc69e6575c51d2edccd59312e48c89cb05d586cda6 |
 | `data-files.js` | wasm/web/data-files.js | copied | 197a2615443d0a72da5ef747f996f13c1dd82fe253e742cba3cd2207f509680d |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine-keys.js` | wasm/web/engine-keys.js | copied | 1069ce8f020c69b7e7d428e76fde722e2b40bb3186ab39b7a769cf7c43bd62c8 |
 | `engine.js` | wasm/web/engine.js | copied | d727f2eec39d50e8777d0fd48d0ec395bd70dea01dbf8048d10777e871e6916e |
+| `fonts/FiraSans-OFL.txt` | wasm/web/fonts/FiraSans-OFL.txt | copied | 35ec788cc2563811b2c6547847233f64cf48a8af86f05de6316f431d74937300 |
+| `fonts/FiraSans-Regular.ttf` | wasm/web/fonts/FiraSans-Regular.ttf | copied | 3dabf3d48bf4599f95cffd92f99ea426a014d5311f52a5eb5ec3af265e97cd97 |
 | `gameinfo-key.js` | wasm/web/gameinfo-key.js | copied | 7135bc9ce2993f778267169e090ffbc8ee21e0f6cfe87825a03406412263dba7 |
-| `games.js` | wasm/web/games.js | copied | b3119a6dc1d6d4d16ac3ab7db777dd0e375a0a28cfcd7a9de50abc3f309c2e56 |
-| `hd-background.js` | wasm/web/hd-background.js | copied | 359f4fcd2c3a7d74803f212955c0aa4c57c52c61120230beae6d9491c6e9ef1f |
+| `games.js` | wasm/web/games.js | copied | 559b1053aa0cb24a9910d64b1b70fec58d92485a6834c69fd6c62e0329be4b33 |
+| `hd-background.js` | wasm/web/hd-background.js | copied | 081d1cbacc039bc706736018c31656ea82951de1eaa1eb82deab3cbda46f8183 |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
 | `idb-store.js` | wasm/web/idb-store.js | copied | a019fbce55f78bdbf3ba3cf90f6e89fccf23e1db72661ff5f851b92fe80d2c7f |
 | `images/bg.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | 41e8b444a6975cca4e3821709cca96387f923cb539d219d9597354a97a698cc1 |
 | `images/favicon.ico` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | a645fe12279264468639039f1503d6dc801e977547d53cd9122e6e3bbfb913a1 |
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
-| `index.html` | wasm/web/index.html | copied | 8e3af0fb8e2475085214ae0e6f85d3dc4980873069550ec088ba4c3730867222 |
+| `index.html` | wasm/web/index.html | copied | 771035f87380bbe536209442cb696907e62b9e14db12f85bd736fc062aa8ce5a |
 | `key-lists.js` | wasm/web/key-lists.js | copied | 9b5c8f74650fa1e7baa61bf63e956c23c63bd470c9ceb0891a79c921fb63586f |
 | `key-names.js` | wasm/web/key-names.js | copied | 53902f906843db41ecbce2ff69d2c96a24eeceda012268ee28131c51f99e9b5d |
 | `keys.js` | wasm/web/keys.js | copied | c252a764f1bdfa2dda6756d237cf51b725d549ecc208a69a7c192bbf1b889908 |
@@ -155,8 +158,9 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `shell/style.css` | wasm/shell at 5050090 | copied | f67d6a800dac7f7e2d61ba4adc9b8cc2f13a9503de853b42ca2c7736395ce14f |
 | `shell/volumes.js` | wasm/shell at 5050090 | copied | ea699abf991254cbf740c95d265e0dc311596b6082ab96cc819870a68a1f9796 |
 | `shell/zip.js` | wasm/shell at 5050090 | copied | de4400467b9b098cef90807ff9e0a4bd8c6935a802d1f31e7a71d2b22dba27bc |
-| `style.css` | wasm/web/style.css | copied | 24ca7fccaa42ca503172568279f679a7e8a918680348a8534f31576a2288b721 |
+| `style.css` | wasm/web/style.css | copied | da27bcc9680382eea5541cf47e9fb1885b1bab9914a06e22dba122dd3536ed17 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
+| `tga.js` | wasm/web/tga.js | copied | 55f14ba4f0fc0be5b1150d7e5efad521c5dfbc2e0ca9e7443db66901a4f38974 |
 | `training.js` | wasm/web/training.js | copied | a7a05a83f57df6be156f5219392a839f8cf97d29207a96b1eb7583cd75075cb0 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |
 | `xash3d/libmenu.wasm` | this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch), and the cvar ui_render_text for text instead of pictures (wasm/recipe/patches/mainui-menu-text.patch), and the cvar ui_animated_title that switches the animated title off (wasm/recipe/patches/mainui-title-switch.patch) | emsdk 4.0.23, wasm/recipe/build-engine.sh | 2ff084bdc4b0051f583416c3530c0371c6570c125d5e2f2a9cfebb679e71856f |
