@@ -43,16 +43,18 @@ test('the shell options name the page, the canvas, the SDL kit and the keys to l
 	assert.match(o.stage.about, /data-about="game"/);
 });
 
-// the same two sliders, in the same order and under the same names as Raptor's Sound section has them (Music, Sound FX), with the icons that the page gives those names
-test('the two volumes are Music and Sound FX, the engine\'s MP3Volume and volume, set by command', () => {
+// the same two sliders, in the same order and under the same names as Raptor's Sound section has them (Music, Sound FX), with the icons that the page gives those names, and the third
+// of the game's own Audio screen after them (Suit voice, the HEV suit's)
+test('the three volumes are Music, Sound FX and Suit voice, the engine\'s MP3Volume, volume and suitvolume, set by command', () => {
 	const engine = fakeEngine();
 	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
-	assert.deepEqual(o.volumes.map((v) => [v.id, v.label, v.dflt]), [['music', 'Music', 100], ['sfx', 'Sound FX', 70]]);
+	assert.deepEqual(o.volumes.map((v) => [v.id, v.label, v.dflt]), [['music', 'Music', 100], ['sfx', 'Sound FX', 70], ['suit', 'Suit voice', 25]]);
 	o.volumes[1].set(50);
 	o.volumes[0].set(100);
 	o.volumes[1].set(0);
 	o.volumes[1].set(33);
-	assert.deepEqual(engine.sent, ['volume 0.5', 'MP3Volume 1', 'volume 0', 'volume 0.33']);
+	o.volumes[2].set(60);
+	assert.deepEqual(engine.sent, ['volume 0.5', 'MP3Volume 1', 'volume 0', 'volume 0.33', 'suitvolume 0.6']);
 });
 
 test('the game is asked for a picture size by the engine\'s width and then height, with whole numbers', () => {
@@ -68,9 +70,29 @@ test('a volume starts where the saved settings of the entry have it, and has no 
 	const none = options();
 	assert.equal(none.volumes[0].get(), null);
 	assert.equal(none.volumes[1].get(), null);
-	const kept = options({ settingsText: () => written('volume "0.35"\r\nMP3Volume "0.8"') });
+	assert.equal(none.volumes[2].get(), null);
+	const kept = options({ settingsText: () => written('volume "0.35"\r\nMP3Volume "0.8"\r\nsuitvolume "0.4"') });
 	assert.equal(kept.volumes[1].get(), 35);
 	assert.equal(kept.volumes[0].get(), 80);
+	assert.equal(kept.volumes[2].get(), 40);
+});
+
+test('the volumes are read from the running engine (its Audio screen moves them too), and from the saved config.cfg until there is one', () => {
+	const live = { MP3Volume: 0.25, volume: 0.55, suitvolume: 1 };
+	const engine = { ...fakeEngine(), cvar: (name) => live[name] ?? NaN };
+	const saved = written('volume "0.35"\r\nMP3Volume "0.8"\r\nsuitvolume "0.4"');
+	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => saved });
+	assert.deepEqual(o.volumes.map((v) => v.get()), [25, 55, 100]);                    // (the engine's own numbers, not the file's)
+	live.volume = 0;
+	live.MP3Volume = 0.05;
+	assert.deepEqual(o.volumes.map((v) => v.get()), [5, 0, 100]);                      // (and again: they are read each time; 0 is a number)
+	// an engine that is not up, has not the function or has not made the cvar yet answers NaN: what the file kept is shown
+	const down = halfLifeShell({ canvas: {}, engine: { ...fakeEngine(), cvar: () => NaN }, settingsText: () => saved });
+	assert.deepEqual(down.volumes.map((v) => v.get()), [80, 35, 40]);
+	assert.deepEqual(halfLifeShell({ canvas: {}, engine, settingsText: () => null }).volumes.map((v) => v.get()), [5, 0, 100]);
+	assert.deepEqual(halfLifeShell({ canvas: {}, engine: { ...fakeEngine(), cvar: () => NaN }, settingsText: () => null }).volumes.map((v) => v.get()), [null, null, null]);
+	// the game bar looks again a few times a second, as it does for Brightness and Gamma
+	assert.ok(o.volumesWatch >= 50);
 });
 
 // storage and databases of the page, as fakes
@@ -297,6 +319,7 @@ test('the Sound rows have the icons that Raptor\'s have, and About Half-Life has
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.menu.icons.Music, 'note');
 	assert.equal(o.bar.menu.icons['Sound FX'], 'sparkles');
+	assert.equal(o.bar.menu.icons['Suit voice'], 'voice');
 	assert.equal(o.bar.menu.icons['About Half-Life'], 'lambda');
 });
 

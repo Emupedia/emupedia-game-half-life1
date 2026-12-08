@@ -114,6 +114,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
 - `mainui-video-options-live.patch` makes the sliders of the in-game Video options screen (Gamma and Brightness) follow their cvars while the screen is open (`CMenuVidOptions::Draw`: each frame it compares them
   with `gamma` and `brightness`, and reads them again, with the preview picture, when they are apart): the game bar's sliders set the cvars with console commands, and the screen heard of that only when it was opened again.
   The other way needs nothing here: the screen's sliders write the cvars as they are dragged (`UpdateConfig`), and the page reads them with `Wasm_CvarValue`.
+- `mainui-audio-live.patch` does the same for the three sliders of the in-game Audio screen (Sound effects, Music and Suit voice volume: `CMenuAudio::Draw` compares each with `volume`, `MP3Volume` and
+  `suitvolume` every frame and reads it again when they are apart); the game bar's volume sliders are typed into the engine, and the other way the screen's sliders write the cvars as they are dragged
+  (`WriteCvarCb`). `engine-cvar-export.patch`'s `Wasm_CvarValue` answers NaN for a cvar that does not exist yet, so that the page shows what the saved `config.cfg` has until the engine has made its cvars.
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth

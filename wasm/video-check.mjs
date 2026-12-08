@@ -8,7 +8,7 @@
 //
 // For each entry, started with nothing kept:
 //   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Picture size, Effects, Brightness and Gamma, in that order;
-//   - Sound lists Master, Music and Sound FX, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
+//   - Sound lists Master, Music, Sound FX and Suit voice, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
 //     loaded, its name and four paragraphs;
 //   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept, and the counter
 //     of the game bar shows the same (it counts the pictures the game draws, not the ticks of the browser: 144 on a screen of 144 whatever the limit);
@@ -16,7 +16,9 @@
 //   - Widescreen filler: with a shape there is a video of the canvas under it, and the bars are not black (a mean brightness over 6 where the game draws nothing), with Stretch to fill there is none;
 //   - Brightness and Gamma: the engine's cvars follow the sliders (the world, with the menu closed and the game paused, gets lighter with Brightness at 100 than at 0, and with Gamma at 100 than at 0: a higher gamma lifts the dark parts);
 //   - the same two numbers in the game's own Video options screen (menu_vidoptions), both ways: its sliders follow the game bar's (their orange thumbs are further right at 100 than at 0), and the game's
-//     Gamma slider, dragged with the mouse, moves the game bar's slider and the row of its open Video list while the button is still down, and they agree with the engine's cvar (Wasm_CvarValue).
+//     Gamma slider, dragged with the mouse, moves the game bar's slider and the row of its open Video list while the button is still down, and they agree with the engine's cvar (Wasm_CvarValue);
+//   - the same for the three volumes, Sound FX, Music and Suit voice, in the game's own Audio screen (menu_audio): its sliders follow the game bar's, and each of its sliders, dragged, moves the
+//     game bar's slider (and, for Suit voice, the row of its open Sound list) while the button is still down, and they agree with the engine's cvars (volume, MP3Volume, suitvolume).
 // Exit code 1 on a MISS.
 
 import fs from 'node:fs';
@@ -68,14 +70,16 @@ const MEAN = (png, x0, y0, x1, y1) => chrome.evaluate(`(async () => {
 	let sum = 0; for (let k = 0; k < d.length; k += 4) sum += (d[k] + d[k + 1] + d[k + 2]) / 3;
 	return sum / (d.length / 4);
 })()`);
-// the orange thumbs of the sliders of the game's Video options in a picture of the screen (they are in its left third, between a quarter and a half of its height; the Gamma slider is above
-// the Brightness one): [{ x, y, height, n }], x and y as fractions of the picture's width and height, y the top row of the thumb, from the top down
-const THUMBS = (png) => chrome.evaluate(`(async () => {
+// the orange thumbs of the sliders of a screen of the game in a picture of the screen, in the part of it that area has, [left, top, right, bottom] as fractions of its width and height (the
+// Video options have theirs in the left third, between a quarter and a half of the height, the Gamma slider above the Brightness one: the default; the Audio screen has three one under the
+// other, in its middle and lower part, the Sound effects slider on top): [{ x, y, height, n }], x and y as fractions of the picture's width and height, y the top row of the thumb, from the top down
+const THUMBS = (png, area = [0, 0.25, 0.3, 0.5]) => chrome.evaluate(`(async () => {
 	const image = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = 'data:image/png;base64,${png}'; });
 	const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
 	const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
-	const W = image.width, H = image.height, w = Math.floor(W * 0.3), y0 = Math.floor(H * 0.25), h = Math.floor(H * 0.25);
-	const d = g.getImageData(0, y0, w, h).data;
+	const [a0, b0, a1, b1] = ${JSON.stringify(area)};
+	const W = image.width, H = image.height, x0 = Math.floor(W * a0), w = Math.floor(W * (a1 - a0)), y0 = Math.floor(H * b0), h = Math.floor(H * (b1 - b0));
+	const d = g.getImageData(x0, y0, w, h).data;
 	const rows = new Map();
 	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
 		const k = (y * w + x) * 4;
@@ -83,7 +87,7 @@ const THUMBS = (png) => chrome.evaluate(`(async () => {
 	}
 	const groups = [];
 	for (const y of [...rows.keys()].sort((a, b) => a - b)) { const last = groups.at(-1); if (last && y - last.at(-1) <= 3) last.push(y); else groups.push([y]); }
-	return groups.map((ys) => { let n = 0, sx = 0; for (const y of ys) { n += rows.get(y).n; sx += rows.get(y).sx; } return { x: sx / n / W, y: (y0 + ys[0]) / H, height: ys.length, n }; }).filter((t) => t.n > 30);
+	return groups.map((ys) => { let n = 0, sx = 0; for (const y of ys) { n += rows.get(y).n; sx += rows.get(y).sx; } return { x: (x0 + sx / n) / W, y: (y0 + ys[0]) / H, height: ys.length, n }; }).filter((t) => t.n > 30);
 })()`);
 // how many pictures the engine draws a second: the ticks of the page in which its WebGL context was drawn on
 const DRAWN = async (seconds = 3) => {
@@ -125,8 +129,18 @@ try {
 			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && byLabel('Frame rate')?.value === 'Display rate' && byLabel('Aspect ratio')?.value === 'Stretch to fill'
 			&& byLabel('Brightness')?.value === '0%' && byLabel('Gamma')?.value === '58%', JSON.stringify(video.map((r) => [r.label, r.value, r.disabled])));
 		const sound = await chrome.evaluate(`(async () => { ${PANEL} await open('Sound'); const rows = rowsOf(); await back(); return rows; })()`);
-		check(`${entry}: Sound lists Master, Music and Sound FX, each with its icon, as Raptor's does`,
-			JSON.stringify(sound.map((r) => r.label)) === JSON.stringify(['Master', 'Music', 'Sound FX']) && sound.every((r) => r.icon), JSON.stringify(sound.map((r) => [r.label, r.value, r.icon])));
+		check(`${entry}: Sound lists Master, Music and Sound FX, as Raptor's does, and the Suit voice of the game's own Audio screen, each with its icon`,
+			JSON.stringify(sound.map((r) => r.label)) === JSON.stringify(['Master', 'Music', 'Sound FX', 'Suit voice']) && sound.every((r) => r.icon), JSON.stringify(sound.map((r) => [r.label, r.value, r.icon])));
+		// the rows that have a button in the game bar have its drawing: Aspect ratio (Video) and Master (Sound; the speaker without the waves crossing it out)
+		const drawings = await chrome.evaluate(`(async () => { ${PANEL}
+			const drawn = (svg) => svg.innerHTML.replace(/<g class="ic-off">.*?<\\/g>/, '').replace(/<\\/?g[^>]*>/g, '');
+			const row = (label) => [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].find((e) => e.querySelector('.rl')?.textContent.trim() === label);
+			const out = [['Aspect ratio', 'b-aspect', 'Video'], ['Master', 'b-sound', 'Sound']];
+			const same = [];
+			for (const [label, id, section] of out) { await open(section); same.push([label, drawn(row(label).querySelector('.ico svg')) === drawn(document.querySelector('#' + id + ' svg'))]); await back(); }
+			return same;
+		})()`);
+		check(`${entry}: the Aspect ratio and Master rows have the drawing of their buttons in the game bar`, drawings.every(([, same]) => same), JSON.stringify(drawings));
 		const aboutList = await chrome.evaluate(`(async () => { ${PANEL} await open('About'); return rowsOf(); })()`);
 		save(entry, 'about-list', await shot());
 		await chrome.evaluate(`(async () => { ${PANEL} await open('About Half-Life'); })()`);
@@ -252,6 +266,61 @@ try {
 		await chrome.evaluate(`(async () => { ${PANEL} await back(); })()`);
 		await SLIDE('gamma', 58);
 		await SLIDE('brightness', 0);
+
+		// ---- the three volumes in the game's own Audio screen (menu_audio), both ways, as the two above are in its Video options: its sliders have an orange thumb on a grey bar, the Sound effects
+		// one on top, then Music, then Suit voice (the game bar's Sound FX, Music and Suit voice), in the middle of the screen. The settings panel is closed for the pictures: it covers the right of
+		// the screen, and its highlighted row is as orange as a thumb is
+		const AUDIO = [0.2, 0.3, 1, 0.58];
+		const VOLUMES = [['sfx', 'volume', 'Sound FX', 70], ['music', 'MP3Volume', 'Music', 100], ['suit', 'suitvolume', 'Suit voice', 25]];
+		if (await chrome.evaluate(`document.querySelector('#bar-panel').getBoundingClientRect().width > 0`)) await chrome.evaluate(`document.querySelector('#b-settings').click()`);
+		await command('menu_audio');
+		await sleep(2500);
+		for (const [id] of VOLUMES) await SLIDE(`vol-${id}`, 0);
+		const quiet = await THUMBS(await shot(), AUDIO);
+		for (const [id] of VOLUMES) await SLIDE(`vol-${id}`, 100);
+		const loud = await THUMBS(await shot(), AUDIO);
+		save(entry, 'audio-100', await shot());
+		check(`${entry}: the sliders of the game's Audio screen follow the game bar's: Sound FX, Music and Suit voice at 100 have their thumbs to the right of where they are at 0`,
+			quiet.length === 3 && loud.length === 3 && [0, 1, 2].every((i) => loud[i].x - quiet[i].x > 0.08), JSON.stringify({ quiet, loud }));
+		// the other way, for each of them: its thumb is dragged with the mouse, and the game bar's slider moves while it is held (and the engine agrees)
+		for (const [id] of VOLUMES) await SLIDE(`vol-${id}`, 20);
+		const grabs = (await THUMBS(await shot(), AUDIO)).slice(0, 3);
+		const room = await chrome.evaluate('({ width: window.innerWidth, height: window.innerHeight })');
+		const dragThumb = async (grabbed, read, picture) => {
+			const [vx, vy] = [Math.round(grabbed.x * room.width), Math.round((grabbed.y * room.height) + grabbed.height / 2)];
+			const start = await read();
+			await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: vx, y: vy });
+			await chrome.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: vx, y: vy, button: 'left', buttons: 1, clickCount: 1 });
+			for (let step = 1; step <= 6; step++) {
+				await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: vx + Math.round(step * 0.012 * room.width), y: vy, button: 'left', buttons: 1 });
+				await sleep(150);
+			}
+			await sleep(300);
+			const holding = await read();                                                                  // (the button is still down)
+			if (picture) save(entry, picture, await shot());
+			await chrome.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: vx + Math.round(0.072 * room.width), y: vy, button: 'left', buttons: 0, clickCount: 1 });
+			await sleep(400);
+			return { start, holding, released: await read() };
+		};
+		const volumeOf = (id, label) => () => chrome.evaluate(`({ model: Number(document.getElementById('vol-${id}').value), row: Number([...document.querySelectorAll('#bar-panel .prange')].find((r) => r.querySelector('.rl').textContent.trim() === ${JSON.stringify(label)})?.querySelector('input').value ?? NaN) })`);
+		const engineValue = (name) => chrome.evaluate(`__mod.ccall('Wasm_CvarValue', 'number', ['string'], [${JSON.stringify(name)}])`);
+		for (const [index, [id, name, label]] of VOLUMES.entries()) {
+			const { start, holding, released } = await dragThumb(grabs[index], volumeOf(id, label), index === 1 ? 'audio-drag' : '');
+			const cvarNow = await engineValue(name);
+			check(`${entry}: the game bar's ${label} slider moves while the game's own slider is dragged, and agrees with the engine`,
+				grabs.length === 3 && holding.model > start.model + 15 && Math.abs(released.model - Math.round(cvarNow * 100)) <= 1,
+				`(before ${start.model}, held ${holding.model}, let go ${released.model}, the engine's ${name} ${cvarNow.toFixed(3)})`);
+		}
+		// and its row in the Sound list, which is open now (the Suit voice slider is under the list's bubble and the list: its thumb at the left end is clear of both)
+		await SLIDE('vol-suit', 20);
+		await chrome.evaluate(`(async () => { ${PANEL} const bar = document.querySelector('#bar-panel'); if (!bar.getBoundingClientRect().width) { document.querySelector('#b-settings').click(); await wait(600); } })()`);
+		save(entry, 'settings-list', await shot());                                                       // (the sections, each with its icon: Game has a die)
+		await chrome.evaluate(`(async () => { ${PANEL} await open('Sound'); })()`);
+		save(entry, 'sound-list', await shot());                                                          // (the volumes, one under the other, each with its icon)
+		const { start: suitStart, holding: suitHolding } = await dragThumb(grabs[2], volumeOf('suit', 'Suit voice'), '');
+		check(`${entry}: the Suit voice row of the open Sound list moves with the game's own slider while it is dragged`, suitHolding.row > suitStart.row + 15 && Math.abs(suitHolding.row - suitHolding.model) <= 1, `(before ${JSON.stringify(suitStart)}, held ${JSON.stringify(suitHolding)})`);
+		await chrome.evaluate(`(async () => { ${PANEL} await back(); })()`);
+		for (const [id, name, label, start] of VOLUMES) await SLIDE(`vol-${id}`, start);
 		await chrome.evaluate(`['aspect', 'wide', 'framerate'].forEach((key) => localStorage.removeItem('half-life.' + key))`);
 	}
 } catch (error) {

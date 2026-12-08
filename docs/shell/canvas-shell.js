@@ -28,6 +28,7 @@ import { bindVolumes, volumeControls } from './volumes.js';
  * options.stage           see buildStage (dom.js): label, model, about, soundHint, storageHint, texts
  * options.bar             see createBar (bar.js): menu, texts, about, data, restart
  * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
+ * options.volumesWatch    for a game that moves its own volumes (a screen of its own with the same sliders): the ms between two reads of volumes[].get() while the game runs, the sliders follow it
  * options.picture         { size(width, height), renderer?, frameRate?, light? }: the game can be told the size, in pixels, to draw its picture at (the Picture size row of the Video section); optional.
  *                         renderer: the name of what draws, shown in the Video section (a row that cannot be opened); frameRate: { choices: [{ value, label, help }], dflt, set(value) }, the Frame rate
  *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
@@ -71,7 +72,7 @@ export function createCanvasShell(options) {
   // lockOnFullscreen: the game may start fullscreen itself (its own Video menu), and the keys are to be the game's then too
   const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys, lockOnFullscreen: true });
   const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });
-  const bound = volumes ? bindVolumes(options.volumes) : null;
+  const bound = volumes ? bindVolumes(options.volumes, globalThis.document, { watch: options.volumesWatch }) : null;
   const kit = options.sdl ? installSdlKit({ frame: core.el.frame }) : null;
   if (kit) {
     page.sound.attach(kit.audio);
@@ -102,6 +103,7 @@ export function createCanvasShell(options) {
       core.running = true;
       video.start();
       canvasVideo.start();
+      bound?.start();
       core.el.canvas.focus();
     },
     /** The game does not run any more (it exited or failed). */
@@ -109,6 +111,7 @@ export function createCanvasShell(options) {
       core.running = false;
       video.stop();
       canvasVideo.stop();
+      bound?.stop();
     },
   };
 }

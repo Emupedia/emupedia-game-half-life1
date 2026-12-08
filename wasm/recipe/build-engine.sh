@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Rebuilds the engine of the webxash3d-fwgs 1.2.2 build (xash.wasm, raw.js and the libraries beside them) with the sound smoothing
 # restored, functions to read a key's binding and a cvar, a cheaper blur for the menu's fonts, the old button pictures drawn right, text for the menu's buttons with the underline and the big heading of the pictures, a switch for its animated
-# title, and the sliders of its Video options that follow the cvars: every patch of patches/ (engine-cvar-export.patch, engine-key-binding-export.patch, engine-sound-smoothing.patch, mainui-button-art.patch,
-# mainui-font-blur.patch, mainui-menu-text.patch, mainui-title-switch.patch, mainui-underline-heading.patch, mainui-video-options-live.patch) is applied to a copy of the engine source before it is compiled. It is the
+# title, and the sliders of its Video options and Audio screens that follow the cvars: every patch of patches/ (engine-cvar-export.patch, engine-key-binding-export.patch, engine-sound-smoothing.patch, mainui-audio-live.patch,
+# mainui-button-art.patch, mainui-font-blur.patch, mainui-menu-text.patch, mainui-title-switch.patch, mainui-underline-heading.patch, mainui-video-options-live.patch) is applied to a copy of the engine source before it is compiled. It is the
 # xash3d-fwgs step of build-wasm.sh and nothing else: the same pinned container, Dockerfile and build date, from the same source
 # without a .git, so that, unpatched, it gives the files of the published 1.2.2 package again (see README.md).
 #
