@@ -20,6 +20,11 @@ test('the font of the page\'s menu is the engine\'s own Fira Sans, with its lice
 	}
 });
 
+// git would turn the line ends of the licence into the platform's (the warning "CRLF will be replaced by LF"), and a copy made on another system would not be the engine's file any more
+test('git keeps the font files byte for byte', () => {
+	assert.match(fs.readFileSync(path.join(wasm, 'web/fonts/.gitattributes'), 'utf8'), /^\* -text\s*$/m);
+});
+
 test('the style sheet gives the menu that font under a name of its own, and the page asks for the file before the style sheet needs it', () => {
 	assert.match(css(), /@font-face\s*\{[^}]*font-family:\s*'Half-Life Menu'[^}]*url\(fonts\/FiraSans-Regular\.ttf\)/);
 	assert.match(css(), /\.container[^{]*\{[^}]*font:[^;}]*'Half-Life Menu'/);
