@@ -7,24 +7,24 @@ const PATH = 'valve/resource/gameui_english.txt';
 const GAME_UI = {
 	// main menu, new game, saved games
 	GameMenu_ResumeGame: 'Resume game', GameMenu_Disconnect: 'Disconnect', GameMenu_Quit: 'Quit', QuitConfirmationText: 'Quit and return to the game list?',
-	NewGame: 'New game', TrainingRoom: 'Hazard course', PlayGame_Alt: 'Demo chapter', Easy: 'Easy', Medium: 'Medium', Hard: 'Hard',
-	Options: 'Options', Multiplayer: 'Multiplayer', ChangeGame: 'Custom game', Console: 'Console',
+	NewGame: 'New game', TrainingRoom: 'Hazard course', PlayGame_Alt: 'Demo chapter', Easy: 'Easy', Medium: 'Medium', Hard: 'Difficult',
+	Options: 'Configuration', Multiplayer: 'Multiplayer', ChangeGame: 'Custom game', Console: 'Console',
 	LoadGame: 'Load game', LoadGameHelp: 'Continue from a saved game', SaveGame: 'Save game', SaveGameHelp: 'Save the game you are playing',
 	Load: 'Load', Save: 'Save', Time: 'Time', Game: 'Game', ElapsedTime: 'Elapsed',
 	SaveGame_Current: 'Now', SaveGame_NewSavedGame: 'New saved game', SaveGame_New: 'New',
 	// shared buttons
-	OK: 'OK', Cancel: 'Cancel', Apply: 'Apply', UseDefaults: 'Use defaults',
+	OK: 'Ok', Cancel: 'Cancel', Apply: 'Apply', UseDefaults: 'Use Defaults',
 	// keyboard and mouse
 	Action: 'Action', KeyButton: 'Key or button', Alternate: 'Alternate', KeyboardSettingsText: 'Reset all keys to their defaults?',
 	ReverseMouse: 'Reverse mouse', ReverseMouseLabel: 'Move the mouse back to look up', MouseLook: 'Mouse look', MouseLookLabel: 'Look around with the mouse',
 	MouseFilter: 'Mouse filter', MouseFilterLabel: 'Smooth the mouse movement', AutoAim: 'Auto-aim', AutoaimLabel: 'Help aim at enemies',
 	RawInput: 'Raw input', RawInputLabel: 'Read the mouse without acceleration', MouseSensitivity: 'Mouse sensitivity',
-	Joystick: 'Joystick', JoystickLabel: 'Joystick',
+	Joystick: 'Gamepad', JoystickLabel: 'Joystick',
 	// sound and picture
 	Audio: 'Audio', SoundEffectVolume: 'Sound effects volume', MP3Volume: 'Music volume', HEVSuitVolume: 'Suit voice volume',
 	Video: 'Video', Resolution: 'Resolution', VSync: 'Vertical sync', Renderer: 'Renderer', Gamma: 'Gamma', Brightness: 'Brightness',
 	// multiplayer and custom games
-	GameMenu_Customize: 'Customize', GameMenu_CreateServer: 'Create server', PlayerName: 'Player name', HighModels: 'High quality models',
+	GameMenu_Customize: 'Customize', GameMenu_CreateServer: 'Create game', PlayerName: 'Player name', HighModels: 'High quality models',
 	MultiplayerAdvanced: 'Advanced options',
 	EnableVoice: 'Enable voice chat', VoiceTransmitVolume: 'Microphone volume', VoiceReceiveVolume: 'Voice chat volume',
 	ServerName: 'Server name', MaxPlayers: 'Maximum players', Map: 'Map', RandomMap: 'Random map', Type: 'Type',
@@ -39,8 +39,9 @@ const COLOURS = { Blue: 'Blue', Brown: 'Brown', Dkgray: 'Dark grey', Green: 'Gre
 
 const lines = (prefix, words) => Object.entries(words).map(([name, value]) => `"${prefix}_${name}" "${value}"`);
 
-// a name the menu asks for by its own words and not by a GameUI_ name: the label of the saved games button (Main.cpp, L("Save\\Load Game"))
-const BY_WORDS = ['"Save\\Load Game" "Save/load game"'];
+// names the menu asks for by its own words and not by a GameUI_ name, which are short for what the pictures of the buttons say: the saved games button (Main.cpp, L("Save\\Load Game")),
+// Advanced controls, Advanced options and Internet games
+const BY_WORDS = ['"Save\\Load Game" "Save/load game"', '"Adv. Controls" "Advanced controls"', '"Adv. Options" "Advanced options"', '"Internet game" "Internet games"'];
 
 // A saved game is named after its chapter, as "#C0A0TITLE", and the menu looks that up like any other name. The words are the game's own:
 // titles.txt has each as the name on a line, then the text between braces.
