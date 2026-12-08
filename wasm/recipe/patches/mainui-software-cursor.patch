@@ -1,0 +1,97 @@
+The menu can draw its own mouse cursor, which the page that runs the engine turns on while it holds the pointer: the cvar ui_draw_cursor.
+
+A browser hides the mouse pointer while a page holds it for a game (pointer lock), so that a player who captures the mouse over the menu has nothing to point with: the menu still follows
+the relative movement (SDL adds it up as the position of the pointer, and the buttons are lit as the pointer passes them, as on the real engine) but nothing shows where it is. UI_UpdateMenu
+now ends with UI_DrawSoftwareCursor(), which, when ui_draw_cursor is not 0 (and the engine has not hidden the cursor with UI_ShowCursor), draws a black-edged white arrow with its tip at
+uiStatic.cursorX and uiStatic.cursorY, with FillRGBA, over what the menu has drawn: 12 x 18 pixels, and as many times as large as the screen has 800 pixels in its height, from 1. The cvar is
+registered with 0 when the menu first draws and is not saved (FCVAR_ARCHIVE is not set): the page sets it to 1 when it holds the pointer, and to 0 when it lets go (web/menu-cursor.js).
+In a game the menu is not drawn, so nothing changes there.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+index 9d72bd2..d61d012 100644
+--- a/3rdparty/mainui/BaseMenu.cpp
++++ b/3rdparty/mainui/BaseMenu.cpp
+@@ -535,6 +535,72 @@ void UI_DrawMouseCursor( void )
+ 	EngFuncs::SetCursor( hCursor );
+ }
+ 
++/*
++=================
++UI_DrawSoftwareCursor
++
++The page that runs the engine in a browser hides the mouse pointer while it holds the mouse for the game (pointer lock): the menu still gets the movement, and its buttons are lit as the
++cursor passes them, but there is nothing to see. With ui_draw_cursor 1 (the page says it while it holds the pointer, and 0 when it lets go) the menu draws an arrow of its own at the
++position of its cursor, over everything it has drawn. Registered with 0, not saved.
++=================
++*/
++static void UI_DrawSoftwareCursor( void )
++{
++	static cvar_t *ui_draw_cursor = nullptr;
++
++	if( ui_draw_cursor == nullptr )
++		ui_draw_cursor = EngFuncs::CvarRegister( "ui_draw_cursor", "0", 0 );
++
++	if( ui_draw_cursor->value == 0.0f || uiStatic.hideCursor )
++		return;
++
++	// the arrow: X is the black outline, W the white inside, a space nothing. The tip is the position of the cursor.
++	static const char *arrow[] =
++	{
++		"X           ",
++		"XX          ",
++		"XWX         ",
++		"XWWX        ",
++		"XWWWX       ",
++		"XWWWWX      ",
++		"XWWWWWX     ",
++		"XWWWWWWX    ",
++		"XWWWWWWWX   ",
++		"XWWWWWWWWX  ",
++		"XWWWWWWWWWX ",
++		"XWWWWWWXXXXX",
++		"XWWXWWX     ",
++		"XWX XWWX    ",
++		"XX  XWWX    ",
++		"X    XWWX   ",
++		"     XWWX   ",
++		"      XX    ",
++	};
++	const int rows = V_ARRAYSIZE( arrow );
++	const int scale = ( ScreenHeight / 800 > 1 ) ? ScreenHeight / 800 : 1;	// the size of an ordinary pointer on a large screen
++
++	for( int row = 0; row < rows; row++ )
++	{
++		for( int col = 0; arrow[row][col] != '\0'; )
++		{
++			const char c = arrow[row][col];
++			int run = 1;
++
++			while( arrow[row][col + run] == c )
++				run++;
++
++			if( c != ' ' )
++			{
++				const int value = ( c == 'X' ) ? 0 : 255;
++
++				EngFuncs::FillRGBA( uiStatic.cursorX + col * scale, uiStatic.cursorY + row * scale, run * scale, scale, value, value, value, 255 );
++			}
++
++			col += run;
++		}
++	}
++}
++
+ // =====================================================================
+ 
+ /*
+@@ -682,6 +748,9 @@ void UI_UpdateMenu( float flTime )
+ 	uiStatic.enableAlphaFactor = enableAlphaFactor;
+ 
+ 	uiStatic.menu.Update();
++
++	// the arrow goes over all of it (ui_draw_cursor)
++	UI_DrawSoftwareCursor();
+ }
+ 
+ /*

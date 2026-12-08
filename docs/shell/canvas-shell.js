@@ -30,7 +30,9 @@ import { createNativeCapture } from './capture.js';
  * options.bar             see createBar (bar.js): menu, texts, about, data, restart
  * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
  * options.volumesWatch    for a game that moves its own volumes (a screen of its own with the same sliders): the ms between two reads of volumes[].get() while the game runs, the sliders follow it
- * options.picture         { size(width, height), renderer?, frameRate?, light? }: the game can be told the size, in pixels, to draw its picture at (the Scale row of the Video section); optional.
+ * options.picture         { size(width, height), density?, min?, renderer?, frameRate?, light? }: the game can be told the size, in pixels, to draw its picture at (the Scale row of the Video section); optional.
+ *                         density: () => number, the pixels the game draws for each one it is asked for (the device pixel ratio for a game that draws at device resolution, 1 when left out): the Scale labels
+ *                         say the resolution each size gives, "0.5x (960×540)", with it. min: { width, height }, the smallest size the game can draw (a smaller Scale asks for the smallest of the shape of the window).
  *                         renderer: the name of what draws, shown in the Video section (a row that cannot be opened); frameRate: { choices: [{ value, label, help }], dflt, set(value) }, the Frame rate
  *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
  *                         (watch: ms between two reads of get() while the game runs, for a game that moves them itself: the sliders follow it)
