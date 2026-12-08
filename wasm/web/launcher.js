@@ -1,5 +1,6 @@
 // From a menu click to a running game: fetch the entry's files, unpack them, start the engine. No DOM here.
 
+import { addAnimatedTitle } from './animated-title.js';
 import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
 import { addQuickSaveKeys } from './keys.js';
 import { addMenuText } from './menu-text.js';
@@ -63,6 +64,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 				}
 				addQuickSaveKeys(files);
 				addMenuText(files);
+				addAnimatedTitle(files);
 				dropMissingTraining(files);
 				show.status('Starting…');
 				await start({ game, files });

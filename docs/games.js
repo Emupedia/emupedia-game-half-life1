@@ -9,13 +9,17 @@ export const ENGINE_EXTRAS = { url: './xash3d/valve/extras.pk3', into: 'valve/ex
 const zip = (url, bytes, into = '') => ({ url, bytes, into, zip: true });
 const plain = (url, bytes, into) => ({ url, bytes, into, zip: false });
 
+// the pictures of the menu's animated title (valve/resource/logo*.tga, 11 files, from the Half-Life 25th anniversary update): every entry has them, and first, so that a game whose
+// data brings its own replaces them (animated-title.js turns the title on)
+const TITLE = zip('animated-title.zip', 246279);
+
 export const GAMES = [
 	// hc.zip has no gfx.wad, which this engine will not start without: hc-gfx.wad is the one from uplink.zip
-	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', map: 't0a0', files: [zip('hc.zip', 23391374), plain('hc-gfx.wad', 86608, 'valve/gfx.wad')] },
-	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', map: 'hldemo1', files: [zip('uplink.zip', 30578171)] },
-	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', map: 'c0a0', files: [zip('dayone.zip', 78804629)] },
-	{ id: 'hl1', title: 'Half-Life: Retail', map: 'c0a0', files: [zip('hl1.zip', 98961457), zip('hl1maps.zip', 72994264, 'valve/maps/')] },
-	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', map: 'crossfire', files: [zip('hldm.zip', 64654514)], disabled: 'Multiplayer is coming later' }
+	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', map: 't0a0', files: [TITLE, zip('hc.zip', 23391374), plain('hc-gfx.wad', 86608, 'valve/gfx.wad')] },
+	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', map: 'hldemo1', files: [TITLE, zip('uplink.zip', 30578171)] },
+	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', map: 'c0a0', files: [TITLE, zip('dayone.zip', 78804629)] },
+	{ id: 'hl1', title: 'Half-Life: Retail', map: 'c0a0', files: [TITLE, zip('hl1.zip', 98961457), zip('hl1maps.zip', 72994264, 'valve/maps/')] },
+	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', map: 'crossfire', files: [TITLE, zip('hldm.zip', 64654514)], disabled: 'Multiplayer is coming later' }
 ];
 
 export const totalBytes = (game) => game.files.reduce((sum, file) => sum + file.bytes, 0);
