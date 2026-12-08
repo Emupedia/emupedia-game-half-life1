@@ -157,7 +157,7 @@ after unpacking when the map is missing (`web/training.js`). Hazard Course has i
 
 Once a game starts, the page is the Emupedia shell (EmuShell, the submodule `shell/`, its `canvas-shell.js` entry) around the engine's own canvas: the game bar with Fullscreen and Capture mouse,
 the settings panel with the master volume and mute, an Ask before closing the page choice and Forget data. `web/shell-config.js` is what the page tells it about the game: the
-**Sound effects** and **Music** volumes (the engine's `volume` and `MP3Volume`, typed into the running engine as console commands and started from what the entry's saved `config.cfg` has), the
+**Music**, **Sound FX** and **Suit voice** volumes (the engine's `MP3Volume`, `volume` and `suitvolume`, typed into the running engine as console commands and started from what the entry's saved `config.cfg` has), the
 About text, what Forget data deletes (the saved games, the key bindings and settings of all entries, and the choices of the bar; the downloaded game files stay) and the keys to lock in fullscreen.
 
 **Keys.** The game bar's Controls has Redefine keyboard keys and Redefine mouse buttons, on the engine's own bindings (`web/engine-keys.js`). What a key can do is the entry's own
@@ -185,7 +185,7 @@ shell's: Stretch to fill, the start, or 4:3, 16:10, 16:9, 21:9, with Widescreen 
 Picture size, Effects, and the game's own Brightness and Gamma: the engine's `brightness` (0 to 3) and `gamma` (1.8 to 3), as the 0 to 100 of the sliders of its Video options have them, starting from what the
 entry's saved `config.cfg` has (the engine keeps them there). They move both ways while the game runs: the game bar's sliders are typed into the engine (`brightness`, `gamma`), the sliders of the in-game Video
 options screen follow those cvars (`mainui-video-options-live.patch`), and the game bar reads the cvars back every 120 ms (`Wasm_CvarValue`, `engine-cvar-export.patch`) to move its own sliders with the in-game ones, even
-while they are dragged; the two sliders have labels of the same width, so they are as wide as each other. Sound: Master, Music (`MP3Volume`) and Sound FX (`volume`), with the icons that Raptor's rows have. About Half-Life has the icon of the game
+while they are dragged; the two sliders have labels of the same width, so they are as wide as each other. Sound: Master, Music (`MP3Volume`), Sound FX (`volume`) and Suit voice (`suitvolume`), with the icons that Raptor's rows have (and the same three move both ways, as Brightness and Gamma do: the sliders of the in-game Audio screen follow the game bar's, `mainui-audio-live.patch`, and the game bar reads the cvars back every 120 ms). The rows that have a button in the game bar (Aspect ratio, Widescreen filler, Master) have the drawing of the button. About Half-Life has the icon of the game
 (`web/images/half-life-icon.png`, the icon of Half-Life on the EmuOS desktop), its name and four paragraphs. `node wasm/video-check.mjs` looks at all of it on the real engine.
 
 **How to play** is drawn from the engine's bindings as they are when it opens (the provider's `code(key)` is `codeOf` of `web/key-names.js`, the reverse of `engineKey`), with the key pictures of the shell's `keys/`
