@@ -22,7 +22,7 @@ const STAGE = `<div id="frame" class="frame">
     <a id="b-logo" class="bb logo" href="https://emupedia.net/beta/emuos/" target="_blank" rel="noopener" aria-label="Emupedia Shell (EmuShell) 1.0"><img class="bar-logo" src="${asset('emupedia-logo.png')}" width="22" height="22" alt="" draggable="false"><span class="tip"><b class="tip-label">Emupedia Shell (EmuShell) 1.0</b><span class="tip-help">Opens emupedia.net</span></span></a>
     <button id="b-capture" type="button" class="bb" aria-pressed="false" aria-label="Capture mouse"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v7.5M6 10h12"/></svg><span class="tip"><b class="tip-label">Capture mouse</b><span class="tip-help">Lock the pointer to the game; Esc releases it</span></span></button>
     <button id="b-wide" type="button" class="bb" aria-pressed="false" aria-label="Widescreen filler"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="5.5" width="20" height="13" rx="2"/><path d="M6.5 12h11M9 9.5L6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5"/></svg><span class="tip"><b class="tip-label">Widescreen filler</b><span class="tip-help">A 16:9 stage. The picture keeps its own shape in the middle and a blurred copy of it fills the sides.</span></span></button>
-    <button id="b-aspect" type="button" class="bb" aria-label="Shape"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M7.5 9H11M7.5 9v3.5M16.5 15H13M16.5 15v-3.5"/></svg><span class="tip"><b class="tip-label"><span class="tip-dyn">Shape: 16:10 (square pixels)</span></b><span class="tip-help">Original monitors showed 320x200 at 4:3 (tall pixels). Click to cycle: 4:3, 16:10 square pixels, stretch to fill the window.</span></span></button>
+    <button id="b-aspect" type="button" class="bb" aria-label="Aspect ratio"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M7.5 9H11M7.5 9v3.5M16.5 15H13M16.5 15v-3.5"/></svg><span class="tip"><b class="tip-label"><span class="tip-dyn">Aspect ratio: 16:10 (square pixels)</span></b><span class="tip-help">Original monitors showed 320x200 at 4:3 (tall pixels). Click to cycle: 4:3, 16:10 square pixels, stretch to fill the window.</span></span></button>
     <span class="bar-spacer"></span>
     <span id="stats" class="stats" title="The true frame rate of this page: the frames it produces each second, up to your screen's refresh rate, fewer when the Frame rate setting limits it or the scaler or renderer is too slow for it.">&nbsp;</span>
     <div class="vol-group">
@@ -146,9 +146,9 @@ const MODEL = `<label class="pick" title="How the 320x200 picture is enlarged (n
     <option value="8" data-help="8 times as large (2560x1600). The 2x scalers (but HQ2x) run three times for it, Scale4k, HQ4x, HQ4x Smart, LQ4x, ScaleHQ 4x, xBR 4x and xSoft double their 4x; RotSprite makes only this size; Depixelizing at 8x takes a fifth of a second a picture.">8x</option>
   </select>
 </label>
-<label class="pick" title="The shape of the picture. Original monitors showed 320x200 at 4:3, which makes the pixels taller than wide; 16:10 shows square pixels; stretch to fill takes the whole window. The Shape button of the bar cycles through the three.">
-  <span>Shape</span>
-  <select id="shape" aria-label="Shape">
+<label class="pick" title="The shape of the picture. Original monitors showed 320x200 at 4:3, which makes the pixels taller than wide; 16:10 shows square pixels; stretch to fill takes the whole window. The Aspect ratio button of the bar cycles through the three.">
+  <span>Aspect ratio</span>
+  <select id="shape" aria-label="Aspect ratio">
     <option value="4:3" data-help="The original shape: the game draws 320x200 for a 4:3 monitor, so its pixels are taller than wide.">4:3 (original)</option>
     <option value="16:10" data-help="Square pixels: the picture as 320x200 really is, 16:10. The default.">16:10 (square pixels)</option>
     <option value="fill" data-help="The picture takes the whole window whatever its shape: an ultrawide screen gets a very wide picture.">Stretch to fill</option>
@@ -287,11 +287,12 @@ const MODEL = `<label class="pick" title="How the 320x200 picture is enlarged (n
 `;
 
 // A game that draws its own canvas (buildStage's `canvas` option) gets the same stage and model without what is only for the 320x200 picture: its canvases, the
-// buttons of the bar that are about that picture (Capture mouse, Widescreen filler, Shape), and every model control but the few that are about the page.  They are
+// buttons of the bar that are about that picture (Capture mouse, Widescreen filler, Aspect ratio), and every model control but the few that are about the page.  They are
 // made from STAGE and MODEL by line, so that the text of the picture kind stays exactly as it is.
 const PICTURE_ONLY_STAGE = ['backdrop', 'screen', 'scanmask', 'b-capture', 'b-wide', 'b-aspect'];
 const CANVAS_MODEL = ['fpsshow', 'barpos', 'barcorner', 'pick-import', 'b-forget'];
-const STAGE_CANVAS = STAGE.split('\n').filter((line) => !PICTURE_ONLY_STAGE.some((id) => line.includes(`id="${id}"`))).join('\n')
+// (a game with an Aspect ratio of its own, canvas-video.js, keeps the buttons of Widescreen filler and Aspect ratio: it has bars to fill and a shape to choose)
+const canvasStage = (aspect) => STAGE.split('\n').filter((line) => !PICTURE_ONLY_STAGE.filter((id) => !(aspect && (id === 'b-wide' || id === 'b-aspect'))).some((id) => line.includes(`id="${id}"`))).join('\n')
   .replace('<div id="frame" class="frame">', '<div id="frame" class="frame canvas-game">');
 // the controls of the model: a <label> spans several lines, every other control is one line
 function modelBlocks(text) {
@@ -337,13 +338,14 @@ export function applyTexts(stage, texts = {}) {
  * <section class="about-block" data-about="game">).  soundHint, storageHint: the toasts about sound waiting for a click and a browser that keeps
  * nothing.  texts: see applyTexts.
  * canvas: the game's own canvas, for a game that draws its picture itself and reads its own keyboard and mouse (canvas-shell.js).  It takes the place of the 320x200
- * picture in the frame, and the stage and the settings model are the smaller ones that fit it.
+ * picture in the frame, and the stage and the settings model are the smaller ones that fit it. aspect: such a game that has an Aspect ratio (canvas-video.js) keeps the Widescreen filler
+ * and Aspect ratio buttons of the bar.
  */
-export function buildStage(mount, { label, model = '', about = '', soundHint, storageHint, texts, canvas } = {}) {
+export function buildStage(mount, { label, model = '', about = '', soundHint, storageHint, texts, canvas, aspect = false } = {}) {
   const section = document.createElement('section');
   section.id = 'stage';
   section.hidden = true;
-  section.innerHTML = `${canvas ? STAGE_CANVAS : STAGE}<div id="settings-model" hidden>
+  section.innerHTML = `${canvas ? canvasStage(aspect) : STAGE}<div id="settings-model" hidden>
 ${canvas ? MODEL_CANVAS : MODEL}${model}
 <div id="help-about">
 ${about}

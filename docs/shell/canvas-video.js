@@ -4,6 +4,7 @@
 //
 // This file does not import effect-shaders.js or display.js statically: a game that never chooses an effect loads none of the shader code.
 
+import { ASPECT_CHOICES, aspectOf, fitBox, nextAspect, ratioOf } from './aspect.js';
 import { divisorOf, pictureSize } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -67,8 +68,21 @@ const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at 
 const EFFECT_TITLE_WINDOW = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. The game draws at the size of your window, so its picture has the pixels of your screen and the effects that draw cells show little. The Brightness setting still applies.';
 const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leaves it as the game draws it.';
 
-/** The controls of the settings model, as HTML for options.stage.model: Picture size (only for a game that can take a size: `picture`), Screen effect and Brightness. */
-export function canvasVideoModel({ picture = false } = {}) {
+const ASPECT_TITLE = 'The shape of the picture in the window: Stretch to fill takes all of it, the others keep their shape in the middle with bars at the sides or above and below, and the game draws only what is seen. The Aspect ratio button of the bar goes through them.';
+const RENDERER_TITLE = 'What draws the picture. The game chose it when it started; it cannot be changed here.';
+const FRAME_RATE_TITLE = 'How many pictures the game makes in a second at most. A game that waits for your screen makes as many as your screen shows; a lower number is easier on the processor and the graphics card, and what moves is less smooth.';
+const BRIGHTNESS_ENGINE_TITLE = 'How bright the game draws the picture, as in the Video options of its own menu. Double-click the slider to go back to the default.';
+const GAMMA_TITLE = 'The gamma of the game\'s picture, as in the Video options of its own menu: higher is a lighter picture in the dark parts. Double-click the slider to go back to the default.';
+
+/**
+ * The controls of the settings model, as HTML for options.stage.model: Picture size (only for a game that can take a size: `picture`), Screen effect and Brightness; and what a game
+ * asks for besides:
+ *   aspect      the Aspect ratio select (the choices of aspect.js; the bar's button and Widescreen filler come with it, dom.js)
+ *   renderer    the name of what draws, as a select that cannot be changed
+ *   frameRate   { choices: [{ value, label, help }], dflt }: the Frame rate select
+ *   light       { brightness: { dflt }, gamma: { dflt } }: sliders from 0 to 100 that the game itself acts on (its own Brightness and Gamma), instead of the filter of 50 to 200
+ */
+export function canvasVideoModel({ picture = false, aspect = false, renderer = '', frameRate = null, light = null } = {}) {
   const size = picture ? `<label class="pick" title="${escape(SIZE_TITLE)}">
   <span>Picture size</span>
   <select id="picturesize" aria-label="Picture size">
@@ -76,18 +90,44 @@ ${SIZES.map(([value, label, help]) => `    <option value="${value}" data-help="$
   </select>
 </label>
 ` : '';
+  const shape = aspect ? `<label class="pick" title="${escape(ASPECT_TITLE)}">
+  <span>Aspect ratio</span>
+  <select id="shape" aria-label="Aspect ratio">
+${ASPECT_CHOICES.map((c) => `    <option value="${c.id}" data-help="${escape(c.help)}">${escape(c.label)}</option>`).join('\n')}
+  </select>
+</label>
+` : '';
+  const drawn = renderer ? `<label class="pick" title="${escape(RENDERER_TITLE)}">
+  <span>Renderer</span>
+  <select id="renderer" aria-label="Renderer" disabled data-readonly="true">
+    <option value="renderer" data-help="${escape(RENDERER_TITLE)}">${escape(renderer)}</option>
+  </select>
+</label>
+` : '';
+  const rate = frameRate ? `<label class="pick" title="${escape(FRAME_RATE_TITLE)}">
+  <span>Frame rate</span>
+  <select id="smooth" aria-label="Frame rate" data-default="${escape(frameRate.dflt)}">
+${frameRate.choices.map((c) => `    <option value="${escape(c.value)}" data-help="${escape(c.help)}">${escape(c.label)}</option>`).join('\n')}
+  </select>
+</label>
+` : '';
   const groups = GROUPS.map((group) => `    <optgroup label="${escape(group.label)}" data-family data-help="${escape(group.help)}">
 ${EFFECT_CHOICES.filter((c) => c.group === group.label).map((c) => `      <option value="${c.value}" data-help="${escape(helpOf(c, picture))}">${escape(c.label)}</option>`).join('\n')}
     </optgroup>`).join('\n');
-  return `${size}<label class="pick" title="${escape(picture ? EFFECT_TITLE : EFFECT_TITLE_WINDOW)}">
+  const brightness = light
+    ? `<input id="brightness" type="range" min="0" max="100" step="1" value="${Number(light.brightness.dflt)}" data-default="${Number(light.brightness.dflt)}" aria-label="Brightness" title="${escape(BRIGHTNESS_ENGINE_TITLE)}">
+<input id="gamma" type="range" min="0" max="100" step="1" value="${Number(light.gamma.dflt)}" data-default="${Number(light.gamma.dflt)}" aria-label="Gamma" title="${escape(GAMMA_TITLE)}">
+`
+    : `<input id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100" aria-label="Brightness" title="${escape(BRIGHTNESS_TITLE)}">
+`;
+  return `${drawn}${rate}${shape}${size}<label class="pick" title="${escape(picture ? EFFECT_TITLE : EFFECT_TITLE_WINDOW)}">
   <span>Effects</span>
   <select id="effect" aria-label="Screen effect">
     <option value="off" data-help="No effect.">Off</option>
 ${groups}
   </select>
 </label>
-<input id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100" aria-label="Brightness" title="${escape(BRIGHTNESS_TITLE)}">
-`;
+${brightness}`;
 }
 
 /** What a saved or given brightness means: a number from 50 to 200, or 100 (the picture as the game draws it) for anything else. */
@@ -97,16 +137,22 @@ export function brightnessOf(value) {
 }
 
 /**
- * Makes the three controls of the model act (the stage must have them: canvasVideoModel): the choices are kept in core.prefs (picturesize, effect, brightness) and are what
- * they were when the page was left.
- * picture: { size(width, height) } of the game, when it can take a size.  load(): the module of the display (display.js), asked for the first time an effect other than Off
- * is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the game is asked for a size again.
- * Returns { apply(), display, stop(), start() }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask).  A game that
- * is at Full and has never been asked is not asked at all, so a player who touches nothing costs the game nothing.  After that the game is asked again whenever the choice or
- * the frame's box changes: the game takes the size of the window again on its own when the window changes (the engine does), so the shell says it once more.
+ * Makes the controls of the model act (the stage must have them: canvasVideoModel): the choices are kept in core.prefs (picturesize, effect, brightness, aspect, wide, framerate) and are
+ * what they were when the page was left.
+ * picture: { size(width, height) } of the game, when it can take a size; and, for a game that gives them (see canvasVideoModel), frameRate: { choices, dflt, set(value) } and
+ * light: { brightness: { dflt, get(), set(percent) }, gamma: { ... } }, which the game acts on itself (get() answers the game's own number, from 0 to 100, or null for its default).
+ * aspect: the game has an Aspect ratio (the model has it, and the stage has the bar's buttons for it and for Widescreen filler): the canvas is kept at the shape chosen in the middle of the
+ * frame (style.css, .boxed), the game is asked to draw at that size, and Widescreen filler fills the bars with a blurred copy of the game's picture (a video of its canvas).
+ * load(): the module of the display (display.js), asked for the first time an effect other than Off is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the
+ * game is asked for a size again.
+ * Returns { apply(), refresh(), display, stop(), start() }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask)
+ * and given the Frame rate.  A game that is at Full, with no shape of its own, and has never been asked is not asked at all, so a player who touches nothing costs the game nothing.  After
+ * that the game is asked again whenever the choice or the frame's box changes: the game takes the size of the window again on its own when the window changes (the engine does), so the
+ * shell says it once more.  refresh() sets Brightness and Gamma from the game again (another game, or another saved setting, started).
  */
-export function bindCanvasVideo(core, { picture = null, load = () => import('./display.js'), debounce = 100 } = {}) {
+export function bindCanvasVideo(core, { picture = null, aspect = false, load = () => import('./display.js'), debounce = 100 } = {}) {
   const { el, prefs } = core;
+  const light = picture?.light ?? null, rate = picture?.frameRate ?? null;
 
   // ---- Screen effect
   let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0, stopped = false;
@@ -139,13 +185,23 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
     if (effect !== 'off') showEffect();
   }
 
-  // ---- Brightness
+  // ---- Brightness: a filter over the picture, or, for a game that has its own (light), the game's, with its Gamma
   const shine = () => {
     const percent = brightnessOf(el.brightness.value);
     el.frame.classList.toggle('bright', percent !== 100);                  // (at 100 no filter at all: nothing for the browser to do)
     el.frame.style.setProperty('--bright', String(percent / 100));
   };
-  if (el.brightness) {
+  const sliders = light ? [[el.brightness, light.brightness], [el.gamma, light.gamma]].filter(([input]) => input) : [];
+  const showLight = () => {
+    for (const [input, v] of sliders) {
+      const now = v.get?.();
+      input.value = String(now === null || now === undefined || !Number.isFinite(Number(now)) ? v.dflt : Math.min(100, Math.max(0, Number(now))));
+    }
+  };
+  if (light) {
+    showLight();
+    for (const [input, v] of sliders) input.addEventListener('input', () => v.set(Number(input.value)));
+  } else if (el.brightness) {
     el.brightness.value = String(brightnessOf(prefs.get('brightness', '100')));
     shine();
     el.brightness.addEventListener('input', () => {
@@ -154,17 +210,73 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
     });
   }
 
+  // ---- Frame rate: a choice of the game's, kept here and given to the game when it is up and at every change
+  const rateOf = (value) => (rate && rate.choices.some((c) => c.value === value) ? value : rate?.dflt);
+  if (rate && el.smooth) {
+    el.smooth.value = rateOf(prefs.get('framerate', rate.dflt));
+    el.smooth.addEventListener('change', () => {
+      const value = rateOf(el.smooth.value);
+      el.smooth.value = value;
+      prefs.set('framerate', value);
+      rate.set(value);
+    });
+  }
+
+  // ---- Aspect ratio and Widescreen filler
+  let shape = aspect && el.aspect && el.shape ? aspectOf(prefs.get('aspect', 'fill')) : 'fill';
+  let wide = prefs.get('wide', '0') === '1', filler = null;
+  const ratio = () => ratioOf(shape);
+  function applyFiller() {
+    const on = wide && ratio() > 0;
+    el.frame.classList.toggle('wide', on);
+    if (el.wide) core.toggle(el.wide, wide);
+    if (on && !filler) {
+      const video = el.frame.ownerDocument.createElement('video');
+      video.className = 'filler';
+      video.muted = true;
+      video.playsInline = true;
+      video.setAttribute('aria-hidden', 'true');
+      try {
+        video.srcObject = el.canvas.captureStream();
+        video.play().catch(() => {});
+        el.frame.prepend(video);                                           // (under the game's canvas: it is first in the frame)
+        filler = video;
+      } catch { /* a canvas that cannot be captured has no filler */ }
+    } else if (!on && filler) {
+      filler.srcObject?.getTracks().forEach((track) => track.stop());
+      filler.remove();
+      filler = null;
+    }
+  }
+  function applyAspect() {
+    const choice = ASPECT_CHOICES.find((c) => c.id === shape);
+    el.frame.classList.toggle('boxed', ratio() > 0);
+    el.frame.style.setProperty('--ratio', String(ratio()));
+    core.setLabel(el.aspect, `Aspect ratio: ${choice.label}`);
+    el.shape.value = shape;
+    prefs.set('aspect', shape);
+    applyFiller();
+  }
+  if (aspect && el.aspect && el.shape) {
+    applyAspect();
+    el.aspect.addEventListener('click', () => { shape = nextAspect(shape); applyAspect(); ask(); el.canvas.focus(); });
+    el.shape.addEventListener('change', () => { shape = aspectOf(el.shape.value); applyAspect(); ask(); el.canvas.focus(); });
+    if (el.wide) el.wide.addEventListener('click', () => { wide = !wide; prefs.set('wide', wide ? '1' : '0'); applyFiller(); el.canvas.focus(); });
+  }
+
   // ---- Picture size
   let up = false, asked = false, timer = 0;
   function ask() {
     if (!picture || !up || !el.picturesize) return;
     if (!el.frame.clientWidth || !el.frame.clientHeight) return;            // (the stage is hidden: the box is asked for when it is back, the observer below says so)
     const divisor = divisorOf(el.picturesize.value);
-    if (divisor === 1 && !asked) return;
-    // in CSS pixels: the frame's box over the divisor, with no device pixel ratio in it. A game that draws at device resolution multiplies by the ratio itself (the Xash3D engine
-    // does: its canvas is the size of its window times the ratio, so its own Full is the box times the ratio, and a third of the box is a third of that), and one that does not has
-    // the browser stretch what it draws. (Sent as device pixels, Third drew 1.5 times too many pixels at a ratio of 1.5, and Full after Third 2.25 times: seen on the real engine.)
-    const { width, height } = pictureSize({ width: el.frame.clientWidth, height: el.frame.clientHeight, divisor });
+    if (divisor === 1 && !asked && ratio() === 0) return;
+    // in CSS pixels: the box of the picture (the frame's, or the part of it that the Aspect ratio gives the canvas) over the divisor, with no device pixel ratio in it. A game that draws at
+    // device resolution multiplies by the ratio itself (the Xash3D engine does: its canvas is the size of its window times the ratio, so its own Full is the box times the ratio, and a
+    // third of the box is a third of that), and one that does not has the browser stretch what it draws. (Sent as device pixels, Third drew 1.5 times too many pixels at a ratio of
+    // 1.5, and Full after Third 2.25 times: seen on the real engine.)
+    const box = fitBox({ width: el.frame.clientWidth, height: el.frame.clientHeight }, ratio());
+    const { width, height } = pictureSize({ width: box.width, height: box.height, divisor });
     asked = true;
     picture.size(width, height);
   }
@@ -185,11 +297,12 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
   }
 
   return {
-    apply() { up = true; ask(); },
+    apply() { up = true; ask(); if (rate) rate.set(rateOf(prefs.get('framerate', rate.dflt))); },
+    refresh() { showLight(); },
     get display() { return display; },
     /** The game has ended: the display stops copying (its effect stays on the last picture). */
-    stop() { stopped = true; display?.pause(); },
+    stop() { stopped = true; display?.pause(); filler?.pause(); },
     /** The game runs (again). */
-    start() { stopped = false; display?.resume(); },
+    start() { stopped = false; display?.resume(); filler?.play().catch(() => {}); },
   };
 }

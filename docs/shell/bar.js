@@ -590,7 +590,8 @@ function restartRows(d) {
 // a row that opens the list of the choices of a dropdown of the page (from whichever view it is in: the back button comes back to that view)
 function selectRow(select) {
   const off = select.disabled || [...select.options].every((o) => o.disabled);
-  return { kind: 'go', label: labelOf(select), value: off ? '—' : chosen(select), disabled: off, help: helpOf(select), act: () => { view = { label: labelOf(select), select, parent: view }; render(true); } };
+  // (a select that is read-only, data-readonly, says what it says and cannot be opened: the Renderer of a game that has one)
+  return { kind: 'go', label: labelOf(select), value: off && !select.dataset.readonly ? '—' : chosen(select), disabled: off, help: helpOf(select), act: () => { view = { label: labelOf(select), select, parent: view }; render(true); } };
 }
 // a row that is a switch of a button of the settings model
 function toggleRow(button, label = button.textContent.trim()) {
@@ -638,13 +639,17 @@ function describeEffects(d) {
 }
 // the Video section: the scaler and its scale, the renderer, the effects (with the scanlines), the frame rate, the game's own switches and the sub-pixel scroll
 function describeVideo(d) {
-  for (const name of ['picturesize', 'renderer', 'smooth', 'shape', 'scale', 'scaling']) {
+  // (Picture size is for a game with its own canvas, which has no scaler or scale: it comes after the Aspect ratio)
+  for (const name of ['renderer', 'smooth', 'shape', 'picturesize', 'scale', 'scaling']) {
     const select = sel(name);
     if (select) d.push(selectRow(select));
   }
   if (sel('scan') || sel('effect')) d.push(effectsRow());
   const bright = sel('brightness');                    // (video.js keeps it)
-  if (bright) d.push(sliderRow(bright, 'Brightness', Number(bright.dataset.default) || 115));       // (a game with its own canvas says its own: 100)
+  const startOf = (input, fallback) => (input.dataset.default === undefined || input.dataset.default === '' ? fallback : Number(input.dataset.default));
+  if (bright) d.push(sliderRow(bright, 'Brightness', startOf(bright, 115)));       // (a game with its own canvas says its own: 100, or 0 to 100 that the game itself acts on)
+  const gamma = sel('gamma');                          // (a game's own, canvas-video.js)
+  if (gamma) d.push(sliderRow(gamma, 'Gamma', startOf(gamma, 58)));
   const subpixel = sel('b-subpixel');                   // greyed while the frame rate is Original (the scroll in between needs the pictures in between)
   if (menu.video || subpixel) d.push({ kind: 'sep' });  // (a game with nothing to put after the rows above has no separator at the end)
   menu.video?.(d, ui);
@@ -1200,12 +1205,14 @@ const ICON = {
   joystick: '<circle cx="12" cy="6" r="3.5"/><path d="M12 9.5V16"/><rect x="4" y="16" width="16" height="4.5" rx="2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+  lambda: '<path d="M6 4h3.5l7.5 16M13.5 9.5L6.5 20"/>',
 };
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
 // (a tick), the lists of pilots and the texts have none
 const ICON_OF = {
   'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'jet', 'User Interface': 'sliders', 'About': 'info',
-  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Shape': 'crop', 'Scale': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Sub-pixel scroll': 'vmove',
+  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'crop', 'Scale': 'zoom', 'Picture size': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
@@ -1390,7 +1397,7 @@ function render(force) {
 
 // The bubble of a button of the bar sits above it, aligned with its left edge: moved to the left as far as it takes for all of it to be inside the
 // picture (the buttons at the right end), and kept to the width of the picture.  Looked at again whenever the pointer or the keyboard comes to the
-// button and after a click (the name of the Sound and Shape buttons changes, and so does the width).
+// button and after a click (the name of the Sound and Aspect ratio buttons changes, and so does the width).
 function placeBarTip(btn) {
   const tip = btn.querySelector('.tip');
   if (!tip) return;

@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+// A ONE-TIME check, not a routine test: the game bar's Video, Sound and About sections of Half-Life as they are laid out like Raptor's, on the real engine: the Renderer it shows, the Frame rate it
+// gives the engine, the Aspect ratio and Widescreen filler, its own Brightness and Gamma, the Sound rows with their icons, and About with the icon of the game. It needs the game data (the
+// emupedia-data-halflife1 folder, an argument) and a Chrome with a graphics card, so it is not part of `node --test`; run it again when web/shell-config.js, the shell (wasm/shell) or the engine's
+// menu change.
+//
+//   node wasm/video-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1] [--keep=<folder for the pictures>]
+//
+// For each entry, started with nothing kept:
+//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Picture size, Effects, Brightness and Gamma, in that order;
+//   - Sound lists Master, Music and Sound FX, each with its icon; About has About Half-Life, with the icon of the game loaded, its name and four paragraphs;
+//   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept;
+//   - Aspect ratio 4:3: the canvas is 4:3 in the middle of the window (its box), and the engine has been told: its own picture is 4:3 as well; Stretch to fill gives the window back;
+//   - Widescreen filler: with a shape there is a video of the canvas under it, and the bars are not black (a mean brightness over 6 where the game draws nothing), with Stretch to fill there is none;
+//   - Brightness and Gamma: the engine's cvars follow the sliders (the world, with the menu closed and the game paused, gets lighter with Brightness at 100 than at 0, and with Gamma at 100 than at 0: a higher gamma lifts the dark parts).
+// Exit code 1 on a MISS.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from './serve.mjs';
+import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
+
+const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+const data = option('data');
+if (!data) {
+	console.error('usage: node wasm/video-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder>] [--entries=hl1] [--keep=<folder>]');
+	process.exit(2);
+}
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const docs = path.resolve(option('docs', path.join(root, 'docs')));
+const entries = option('entries', 'hl1').split(',');
+const keep = option('keep');
+
+const site = createServer({ docs, data: path.resolve(data) });
+await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
+const url = `http://127.0.0.1:${site.address().port}/emupedia-game-half-life1/`;
+const chrome = await launchChrome({
+	port: 9368, headless: false,
+	args: ['--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--ignore-gpu-blocklist',
+		'--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
+});
+
+let failed = false;
+const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
+const save = (entry, name, png) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `video-${entry}-${name}.png`), Buffer.from(png, 'base64')); } };
+
+// the panel, as a player uses it: rows by their labels
+const PANEL = `
+	const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+	const rowsOf = () => [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((e) => !e.classList.contains('back')).map((e) => ({ label: (e.querySelector('.rl') || e).textContent.trim(), value: e.querySelector('.rv')?.textContent.trim() ?? '', disabled: e.getAttribute('aria-disabled') === 'true', icon: !!e.querySelector('.ico svg') }));
+	const open = async (label) => { const row = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === label); if (!row) throw new Error('no row ' + label); row.click(); await wait(500); };
+	const back = async () => { document.querySelector('#bar-panel .prow.back').click(); await wait(500); };
+	const panel = async () => { if (!document.querySelector('#bar-panel .prow')) { document.querySelector('#b-settings').click(); await wait(600); } };
+`;
+// the mean brightness of a part of a picture of the screen, by fractions of its width and height
+const MEAN = (png, x0, y0, x1, y1) => chrome.evaluate(`(async () => {
+	const image = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = 'data:image/png;base64,${png}'; });
+	const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
+	const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
+	const [a, b, w, h] = [Math.floor(image.width * ${x0}), Math.floor(image.height * ${y0}), Math.floor(image.width * (${x1} - ${x0})), Math.floor(image.height * (${y1} - ${y0}))];
+	const d = g.getImageData(a, b, w, h).data;
+	let sum = 0; for (let k = 0; k < d.length; k += 4) sum += (d[k] + d[k + 1] + d[k + 2]) / 3;
+	return sum / (d.length / 4);
+})()`);
+// how many pictures the engine draws a second: the ticks of the page in which its WebGL context was drawn on
+const DRAWN = async (seconds = 3) => {
+	const a = await chrome.evaluate('window.__drawTicks');
+	await sleep(seconds * 1000);
+	return ((await chrome.evaluate('window.__drawTicks')) - a) / seconds;
+};
+const command = (text) => chrome.evaluate(`__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`);
+const CHOOSE = (id, value) => chrome.evaluate(`(async () => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 1500)); })()`);
+const SLIDE = (id, value) => chrome.evaluate(`(async () => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(String(value))}; s.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 1500)); })()`);
+
+try {
+	for (const entry of entries) {
+		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.__drawTicks = 0; let flag = false; for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const f = P[name]; if (f) P[name] = function () { flag = true; return f.apply(this, arguments); }; } const tick = () => { if (flag) { window.__drawTicks++; flag = false; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch {} })();` });
+		await chrome.navigate(url);
+		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
+		await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+		await chrome.evaluate(`['aspect', 'wide', 'framerate', 'picturesize'].forEach((key) => localStorage.removeItem('half-life.' + key))`);
+		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
+		const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);
+		try {
+			await chrome.waitFor(`window.__mod && document.getElementById('canvas') && document.getElementById('canvas').width > 0 && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${entry} running`);
+		} finally {
+			clearInterval(awake);
+		}
+		await sleep(6000);
+		// the engine's own menu is open (Escape), and a short while later it is drawing it
+		await chrome.evaluate(`document.getElementById('canvas').focus()`);
+		for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+		await sleep(3000);
+
+		// ---- the lists
+		const video = await chrome.evaluate(`(async () => { ${PANEL} await panel(); await open('Video'); const rows = rowsOf(); await back(); return rows; })()`);
+		const labels = video.map((r) => r.label);
+		const byLabel = (label) => video.find((r) => r.label === label);
+		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Picture size, Effects, Brightness and Gamma, in Raptor's order`,
+			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Picture size', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
+		check(`${entry}: the Renderer says WebGL 2 and cannot be opened; the rest start where the engine does`,
+			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && byLabel('Frame rate')?.value === 'Display rate' && byLabel('Aspect ratio')?.value === 'Stretch to fill'
+			&& byLabel('Brightness')?.value === '0%' && byLabel('Gamma')?.value === '58%', JSON.stringify(video.map((r) => [r.label, r.value, r.disabled])));
+		const sound = await chrome.evaluate(`(async () => { ${PANEL} await open('Sound'); const rows = rowsOf(); await back(); return rows; })()`);
+		check(`${entry}: Sound lists Master, Music and Sound FX, each with its icon, as Raptor's does`,
+			JSON.stringify(sound.map((r) => r.label)) === JSON.stringify(['Master', 'Music', 'Sound FX']) && sound.every((r) => r.icon), JSON.stringify(sound.map((r) => [r.label, r.value, r.icon])));
+		await chrome.evaluate(`(async () => { ${PANEL} await open('About'); await open('About Half-Life'); })()`);
+		await sleep(500);
+		const about = await chrome.evaluate(`(async () => {
+			const block = document.querySelector('#bar-panel .about-block');
+			const logo = block?.querySelector('img.about-logo');
+			if (logo) await logo.decode().catch(() => {});
+			return { name: block?.querySelector('h3')?.textContent, paragraphs: block ? block.querySelectorAll('p').length : 0, logo: !!logo && logo.naturalWidth > 0, header: document.querySelector('#bar-panel .prow.back .rl')?.textContent.trim() };
+		})()`);
+		save(entry, 'about', await shot());
+		check(`${entry}: About Half-Life has the icon of the game, its name and four paragraphs`, about.name === 'Half-Life' && about.logo && about.paragraphs === 4 && about.header === 'About Half-Life', JSON.stringify(about));
+		await chrome.evaluate(`(async () => { ${PANEL} await back(); await back(); await open('Video'); })()`);
+
+		// ---- the Frame rate
+		const display = await DRAWN();
+		await CHOOSE('smooth', '30');
+		const thirty = await DRAWN();
+		const kept30 = await chrome.evaluate(`localStorage.getItem('half-life.framerate')`);
+		await CHOOSE('smooth', '0');
+		const again = await DRAWN();
+		check(`${entry}: at 30 fps the engine draws about 30 pictures a second, at the display rate more, and the choice is kept`, thirty >= 22 && thirty <= 38 && display > 40 && again > 40 && kept30 === '30',
+			`(display rate ${display.toFixed(1)}, 30 fps ${thirty.toFixed(1)}, display rate again ${again.toFixed(1)}; kept ${kept30})`);
+
+		// ---- the Aspect ratio and the filler
+		const state = () => chrome.evaluate(`(() => { const c = document.getElementById('canvas'), r = c.getBoundingClientRect(), f = document.getElementById('frame'); return { box: [Math.round(r.width), Math.round(r.height)], backing: [c.width, c.height], frame: [f.clientWidth, f.clientHeight], filler: !!f.querySelector('video.filler'), fillerWidth: f.querySelector('video.filler')?.videoWidth ?? 0 }; })()`);
+		await CHOOSE('shape', '4:3');
+		await sleep(2500);
+		const shaped = await state();
+		save(entry, 'aspect-4-3', await shot());
+		const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+		check(`${entry}: Aspect ratio 4:3 puts the canvas at 4:3 in the middle of the window, and the engine draws at that shape`,
+			near(shaped.box[0] / shaped.box[1], 4 / 3, 0.01) && near(shaped.backing[0] / shaped.backing[1], 4 / 3, 0.03) && shaped.box[0] < shaped.frame[0], JSON.stringify(shaped));
+		await chrome.evaluate(`document.getElementById('b-wide').click()`);
+		await sleep(2500);
+		const filled = await state();
+		const withFiller = await shot();
+		save(entry, 'filler-on', withFiller);
+		const bars = await MEAN(withFiller, 0, 0.1, 0.06, 0.6);                       // (the left bar, where the game draws nothing)
+		check(`${entry}: Widescreen filler puts a video of the game under the canvas, and the bars are not black`, filled.filler && filled.fillerWidth > 0 && bars > 6, `(a video ${filled.fillerWidth} wide, the bar's mean brightness ${bars.toFixed(1)})`);
+		await chrome.evaluate(`document.getElementById('b-wide').click()`);
+		await CHOOSE('shape', 'fill');
+		await sleep(2500);
+		const whole = await state();
+		check(`${entry}: Stretch to fill gives the window back, and takes the filler away`, near(whole.box[0], whole.frame[0], 1) && near(whole.box[1], whole.frame[1], 1) && !whole.filler && near(whole.backing[0] / whole.backing[1], whole.frame[0] / whole.frame[1], 0.03),
+			JSON.stringify(whole));
+
+		// ---- Brightness and Gamma: they light the world, not the pictures of the menu, so the menu is closed (a click on its Resume game) and the game paused, which keeps the lighting the same in every picture
+		await chrome.evaluate(`document.querySelector('#b-settings').click()`);
+		const at = await chrome.evaluate('({ width: window.innerWidth, height: window.innerHeight })');
+		const [x, y] = [Math.round(0.16 * at.width), Math.round(0.42 * at.height)];                  // (Resume game, the first button of the menu)
+		await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+		for (const type of ['mousePressed', 'mouseReleased']) await chrome.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		await sleep(2500);
+		await command('pause');
+		await sleep(1500);
+		save(entry, 'world', await shot());
+		await SLIDE('brightness', 0);
+		await SLIDE('gamma', 58);
+		const base = await MEAN(await shot(), 0, 0.55, 0.45, 0.95);
+		await SLIDE('brightness', 100);
+		const bright = await MEAN(await shot(), 0, 0.55, 0.45, 0.95);
+		save(entry, 'brightness-100', await shot());
+		await SLIDE('brightness', 0);
+		await SLIDE('gamma', 0);
+		const lowGamma = await MEAN(await shot(), 0, 0.55, 0.45, 0.95);
+		await SLIDE('gamma', 100);
+		const highGamma = await MEAN(await shot(), 0, 0.55, 0.45, 0.95);
+		await SLIDE('gamma', 58);
+		check(`${entry}: Brightness and Gamma are the engine's own: the world is lighter at Brightness 100 than at 0, and at Gamma 100 than at Gamma 0`, bright > base * 1.2 && highGamma > lowGamma * 1.2,
+			`(brightness 0: ${base.toFixed(1)}, 100: ${bright.toFixed(1)}; gamma 0: ${lowGamma.toFixed(1)}, 100: ${highGamma.toFixed(1)})`);
+		await SLIDE('brightness', 0);
+		await chrome.evaluate(`['aspect', 'wide', 'framerate'].forEach((key) => localStorage.removeItem('half-life.' + key))`);
+	}
+} catch (error) {
+	console.error(`check failed: ${error.stack || error.message}`);
+	console.error(chrome.logs.slice(-8));
+	failed = true;
+} finally {
+	await chrome.close();
+	await new Promise((resolve) => site.close(resolve));
+}
+console.log(failed ? '\nMISSED' : '\nthe Video, Sound and About sections are as they should be');
+process.exit(failed ? 1 : 0);
