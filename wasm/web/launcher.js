@@ -3,7 +3,7 @@
 import { addAnimatedTitle } from './animated-title.js';
 import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
 import { addHdBackground } from './hd-background.js';
-import { addQuickSaveKeys } from './keys.js';
+import { addDefaultKeys, addQuickSaveKeys } from './keys.js';
 import { addMenuText } from './menu-text.js';
 import { dropMissingTraining } from './training.js';
 
@@ -63,6 +63,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 						files.set(file.into, data);
 					}
 				}
+				addDefaultKeys(files); // first: the quick save keys are worded and added after them
 				addQuickSaveKeys(files);
 				addMenuText(files);
 				addAnimatedTitle(files);

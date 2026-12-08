@@ -32,6 +32,8 @@ node wasm/bench-effects.mjs            # one-time, when the screen effects or th
 node wasm/resize-check.mjs             # one-time, when the engine's menu or web/resize-guard.js change: what resizing the window costs the page, on the real engine (--data=<folder>)
 node wasm/menu-check.mjs              # one-time, when the engine's menu changes: how Retail's menu draws its old button pictures, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/menu-art-check.mjs           # one-time, when web/animated-title.js, web/hd-background.js, web/menu-art.js, the entries of web/games.js or the engine's menu change: that every entry draws the menu's HD background and animated title and the game bar's options switch them, on the real engine (--data=<folder>, --entries=, --keep=<folder>)
+node wasm/keys-check.mjs              # one-time, when web/keys.js, the launcher or the games' data change: that every entry starts with the keys of its kb_def.lst and no others, on the real engine (--data=<folder>)
+node wasm/howto-touch-check.mjs       # one-time, when web/shell-config.js, web/touch.js or the shell change: How to play (the mouse, the clusters of keys, the key pictures) and the touch controls of the game bar, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -72,7 +74,7 @@ draws it instead of the older background of the game (`gfx/shell/splash.bmp`), s
 every entry lists it second, and `web/hd-background.js` adds the key once the layout, read as the menu reads it, and every tile it names are there (the menu keeps the tiles it loaded before
 a missing one and would draw part of a picture). The older 800 x 600 layout (`BackgroundLayout.txt`) is not brought: the menu falls back to it only when the HD layout is missing.
 
-**Menu art options.** The game bar's Game section has HD background and Animated title, each On (the default) or Off (`web/menu-art.js`). They act at once, with the menu open: HD background
+**Menu art options.** The game bar's Game section has HD background and Animated title, each a switch, On (the default) or Off (`web/menu-art.js`). They act at once, with the menu open: HD background
 types the menu's own cvar `ui_prefer_won_background` (Off is 1, which prefers `splash.bmp`, in every entry's data), Animated title types `ui_animated_title`, a cvar that
 `recipe/patches/mainui-title-switch.patch` adds to the menu library (0 draws no title). Both are kept in the shell's prefs (`half-life.hdbackground`, `half-life.animatedtitle`), go
 with Export data, and are typed into the engine when it is up. `node wasm/menu-art-check.mjs` looks at the title, the background and the options on the real engine, in every entry.
@@ -84,8 +86,11 @@ canvas is scaled to cover the window, centred across and from the top down as th
 The entries are in the font of the game's menu, Fira Sans (`web/fonts/FiraSans-Regular.ttf` and its SIL OFL licence, the engine's own copies from `extras.pk3`, which a test compares), in the colour of the
 menu's buttons (240, 180, 24), with the glow of its text: a light blur always, a heavy one while the cursor or the keyboard is on an entry, fading out over half a second after it leaves, and black on
 the glow while it is pressed (`CMenuPicButton::Draw`). The layout is the game's too: units of the 4:3 picture that fits the window, from the window's top left, so that the entries stand at its left
-edge (`hoffset` 70 of 640) and the title is in the middle. The title is still the film `media/logo.mp4`, with its not-quite-black taken away (`contrast`) and added to the background (`screen`), as
-the menu adds the pictures of its own title. The films of the intro (Sierra, Valve) are shown whole over the window, on black. `node wasm/menu-art-check.mjs` starts every entry from this menu.
+edge (`hoffset` 70 of 640) and the title is in the middle. The title is drawn as the game's menu draws it (`web/title-banner.js`, a port of `CMenuAnimatedBanner`: the logo drifts between its two places and blinks, and a row of four large blurred
+pictures goes with it, from the eleven pictures of `animated-title.zip`, which the browser then keeps for the game; on a canvas as big as the window in device pixels, laid out by the width of the window as
+the engine lays it out, and with the numbers of its code), where the older page played the film `media/logo.mp4`, which was 640 x 100 and was cut off at the sides and soft when stretched. The film is the way out when
+the pictures cannot be had, and with Animated title Off in the game bar there is no title, as in the game. The names of the entries are added to the picture (`mix-blend-mode: plus-lighter`), as the menu adds its text,
+which is why the gold comes out as (255, 205, 50) over the background in both. The films of the intro (Sierra, Valve) are shown whole over the window, on black. `node wasm/menu-art-check.mjs` starts every entry from this menu.
 
 Saved games are kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`.
 
@@ -156,8 +161,19 @@ About text, what Forget data deletes (the saved games, the key bindings and sett
 
 **Keys.** The game bar's Controls has Redefine keyboard keys and Redefine mouse buttons, on the engine's own bindings (`web/engine-keys.js`). What a key can do is the entry's own
 `valve/gfx/shell/kb_act.lst` and the keys a new game starts with its `kb_def.lst` (`web/key-lists.js`; Day One has its own list and no defaults, and gets the engine's `resetkeys`);
+A new game starts with the keys of its `kb_def.lst` and no others, as the Use Defaults button of the in-game Controls screen leaves them (`web/keys.js`, `addDefaultKeys`): the engine starts with its own keys
+(the keypad's arrows, the gamepad's buttons) and the startup file of Retail, Hazard Course and Uplink never runs their `default.cfg`, so a game started without WASD. The gamepad's buttons keep what the engine gives them
+(`unbindall` would take them) unless the file binds the button itself, and Quick save and Quick load are bound by the page in the words that the menu looks them up by.
 `web/key-names.js` turns a browser key into the engine's name for it. The bindings are read with one function added to the engine, `Wasm_KeyBinding` (`recipe/patches/engine-key-binding-export.patch`),
 and written with the console commands `bind` and `unbind`; after each change the engine writes its config and the page keeps its copy (`settings.js`), so the keys are there after a reload.
+
+**How to play** is laid out as Raptor's is (the shell draws it from the engine's bindings when it opens): a picture of the mouse with its buttons in the colour of what they do, the list of them with the same dots and the note
+of `web/shell-config.js`; a Keyboard section with the movement as the clusters of a keyboard (`howToKeyboard`: WASD, which steps sideways, and the arrows, which turn; a place with no key is blank), and below them, as
+groups, the keys that no cluster drew; Esc and the touch screen; and the page's own keys. The key pictures are the shell's (`shell/web/keys/`, the speedflips set, see its README).
+
+**Touch controls** (Controls, Touch controls, Show controls: Automatic, On or Off; `web/touch.js`) switch the engine's own touch layer, its `touch_enable`: its buttons over the picture, the left half of the screen to move and the
+right half to look. The engine starts with it off on the web, as on a desktop; Automatic turns it on for a device whose main pointer is a finger (`(pointer: coarse)`), On always, Off never. It is typed into the engine when it
+is up and at every change (a game on a network keeps the input devices it connected with; the menu and a single-player game take a change at once), kept in the shell's prefs (`half-life.touch`) and in Export data.
 
 **How to play** is drawn from the engine's bindings as they are when it opens (the provider's `code(key)` is `codeOf` of `web/key-names.js`, the reverse of `engineKey`), with the key pictures of the shell's `keys/`
 folder: Kai Noack's [Free Keyboard Graphics and Key Icons for Screencasts](https://github.com/q2apro/keyboard-keys-speedflips) (speedflips, 2014, public domain), 98 SVG files that the shell names in code and `pack-web.mjs` therefore
