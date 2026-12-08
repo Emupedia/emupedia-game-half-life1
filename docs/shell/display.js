@@ -27,9 +27,9 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   let canvas = null, gl = null, observer = null, stopRatio = null;
   let effect = null, handle = 0, timer = 0, copies = 0, lost = false, shown = false, paused = false;
   let programs = new Map(), texture = null, texSize = [0, 0];
-  let want = [1, 1];                                                         // the size of the display: the frame's box in device pixels
+  let want = [1, 1];                                                         // the size of the display: the game canvas's box in device pixels (the frame's, or the part of it that an Aspect ratio gives it)
 
-  const measure = () => { want = [Math.max(1, Math.round(frame.clientWidth * devicePixelRatio)), Math.max(1, Math.round(frame.clientHeight * devicePixelRatio))]; };
+  const measure = () => { want = [Math.max(1, Math.round((source.clientWidth || frame.clientWidth) * devicePixelRatio)), Math.max(1, Math.round((source.clientHeight || frame.clientHeight) * devicePixelRatio))]; };
   const problem = (message) => { hide(); onProblem(message); };
 
   function compile(type, text) {
@@ -106,6 +106,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     if (typeof ResizeObserver === 'function') {
       observer = new ResizeObserver(measure);
       observer.observe(frame);
+      observer.observe(source);
     }
     stopRatio = watchPixelRatio(measure);                                  // (the same box on another screen is no resize)
     return true;
