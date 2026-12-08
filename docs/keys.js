@@ -44,6 +44,33 @@ export function addDefaultKeys(files) {
 	appendToConfig(files, `\nunbindall\n${lines.join('\n')}\n`);
 }
 
+// The movement keys of the page: WASD and the arrows walk and step to the sides (the arrows turned, and the comma and the period stepped, in the data of the game), and the comma and the period
+// turn, below the arrows. [the key, what the data binds it to, what the page binds it to]
+const ARRANGED = [['LEFTARROW', '+left', '+moveleft'], ['RIGHTARROW', '+right', '+moveright'], [',', '+moveleft', '+left'], ['.', '+moveright', '+right']];
+const regex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * files maps path -> bytes and is changed in place. The keys that the data of the game starts with, in valve/gfx/shell/kb_def.lst (what the Use Defaults of the in-game Controls screen binds, and
+ * what a new game starts with: addDefaultKeys) and, for a game that has none (Day One), in valve/default.cfg, are changed so that the arrows step to the sides, as WASD do, and the comma and the
+ * period turn. Only a line that binds one of those four keys to what the data has it bound to is changed (the rest of the file, the spaces and the line ends stay as they were), so a file that
+ * binds them to something else is left alone, and so is the config.cfg of the data or the player. The page runs this first, before addDefaultKeys reads the list, and every list that is read
+ * after it (the game bar's Reset the keys, How to play) is the changed one.
+ */
+export function arrangeMovementKeys(files) {
+	for (const path of [DEFAULTS_PATH, 'valve/default.cfg']) {
+		const data = files.get(path);
+		if (!data) continue;
+		const before = new TextDecoder().decode(data);
+		let after = before;
+		for (const [key, from, to] of ARRANGED) {
+			const list = new RegExp(`^(\\s*"${regex(key)}"\\s+"?)${regex(from)}("?\\s*)$`, 'gmi');
+			const bind = new RegExp(`^(\\s*bind\\s+"?${regex(key)}"?\\s+"?)${regex(from)}("?(?:\\s*\\/\\/.*)?\\s*)$`, 'gmi');
+			after = after.replace(list, `$1${to}$2`).replace(bind, `$1${to}$2`);
+		}
+		if (after !== before) files.set(path, new TextEncoder().encode(after));
+	}
+}
+
 /** What the engine gives the buttons of a gamepad (the table of keys in engine/client/keys.c: A, B, X and Y as on an Xbox controller, the sticks and shoulders, the triggers). */
 export const GAMEPAD_KEYS = [
 	['A_BUTTON', '+jump'], ['B_BUTTON', '+use'], ['X_BUTTON', '+reload'], ['Y_BUTTON', 'impulse 100'], ['BACK', 'pause'], ['START', 'cancelselect'],

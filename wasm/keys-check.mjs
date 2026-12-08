@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
 import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
 import { ENGINE_KEYS } from './web/key-names.js';
-import { GAMEPAD_KEYS } from './web/keys.js';
+import { GAMEPAD_KEYS, arrangeMovementKeys } from './web/keys.js';
 import { parseDefaults } from './web/key-lists.js';
 import { readZip } from './web/zip.js';
 import { oldConfig } from './test/old-config-fixture.mjs';
@@ -58,7 +58,12 @@ try {
 		// the keys the file says: the data's kb_def.lst, as the game's own list reads it
 		const files = await readZip(new Uint8Array(fs.readFileSync(path.join(path.resolve(data), ZIPS[entry]))));
 		const list = files.find((f) => f.path === 'valve/gfx/shell/kb_def.lst');
-		const defaults = parseDefaults(new TextDecoder().decode(list.bytes));
+		// (the page changes four lines of it before the game starts: the arrows step to the sides and the comma and the period turn, arrangeMovementKeys)
+		const arranged = new Map([['valve/gfx/shell/kb_def.lst', list.bytes]]);
+		arrangeMovementKeys(arranged);
+		const defaults = parseDefaults(new TextDecoder().decode(arranged.get('valve/gfx/shell/kb_def.lst')));
+		const said = (key) => defaults.find((d) => d.key === key)?.action;
+		if (said('LEFTARROW') !== '+moveleft' || said('RIGHTARROW') !== '+moveright' || said(',') !== '+left' || said('.') !== '+right' || said('a') !== '+moveleft' || said('d') !== '+moveright') throw new Error(`${entry}: the keys of the list are not arranged: ${['LEFTARROW', 'RIGHTARROW', ',', '.', 'a', 'd'].map((k) => `${k} ${said(k)}`).join(', ')}`);
 		const wanted = new Map(defaults.map(({ key, action }) => [key.toLowerCase(), QUICK[key.toLowerCase()] ?? action]));
 		for (const [key, action] of Object.entries(QUICK)) wanted.set(key, action);
 		// (the buttons of a gamepad keep what the engine gives them: web/keys.js)

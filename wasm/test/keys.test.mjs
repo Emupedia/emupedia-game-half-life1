@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUICK_KEYS, addDefaultKeys, addQuickSaveKeys } from '../web/keys.js';
+import { QUICK_KEYS, addDefaultKeys, addQuickSaveKeys, arrangeMovementKeys } from '../web/keys.js';
 
 const bytes = (text) => new TextEncoder().encode(text);
 const text = (data) => new TextDecoder().decode(data);
@@ -150,4 +150,49 @@ test('nothing is changed for a player who has keys of their own, or for a game t
 	assert.equal(keysFromData(DATA, stored('unbindall', 'bind "g" "drop"')), null);
 	assert.equal(keysFromData('// the data\nsensitivity "2"\n', stored(...OLD_KEYS)), null);   // (no unbindall: no kb_def.lst: Day One, whose keys come from its default.cfg)
 	assert.equal(keysFromData(null, stored(...OLD_KEYS)), null);
+});
+
+// ---- the movement keys: WASD and the arrows walk and step to the sides, and the comma and the period turn
+const MOVE_LIST = ['"w"\t\t\t"+forward"', '"UPARROW"\t\t"+forward"', '"s"\t\t\t"+back"', '"DOWNARROW"\t\t"+back"', '"LEFTARROW"\t\t"+left"', '"RIGHTARROW"\t\t"+right"',
+	'"a"\t\t\t"+moveleft"', '","\t\t\t"+moveleft"', '"d"\t\t\t"+moveright"', '"."\t\t\t"+moveright"', '"SPACE"\t\t\t"+jump"'].join('\r\n') + '\r\n';
+const MOVE_CFG = ['// the keys', 'bind\tw\t\t\t+forward', 'bind\tLEFTARROW\t\t+left', 'bind\tRIGHTARROW\t\t+right', 'bind\t,\t\t\t+moveleft', 'bind\t.\t\t\t+moveright', 'bind\ta\t\t\t+moveleft', 'bind\td\t\t\t+moveright', 'bind\tSPACE\t\t+jump'].join('\n') + '\n';
+
+test('the arrows step to the sides and the comma and the period turn, in the list of keys that Use Defaults binds and a new game starts with', () => {
+	const files = new Map([['valve/gfx/shell/kb_def.lst', bytes(MOVE_LIST)]]);
+	arrangeMovementKeys(files);
+	const list = text(files.get('valve/gfx/shell/kb_def.lst')).split('\r\n');
+	assert.deepEqual(list.filter((line) => /LEFTARROW|RIGHTARROW|","|"\."/.test(line)), ['"LEFTARROW"\t\t"+moveleft"', '"RIGHTARROW"\t\t"+moveright"', '","\t\t\t"+left"', '"."\t\t\t"+right"']);
+	// nothing else is touched: the same lines, in the same order, with the same spaces, and the line ends
+	assert.equal(list.length, MOVE_LIST.split('\r\n').length);
+	assert.deepEqual(list.filter((line) => !/LEFTARROW|RIGHTARROW|","|"\."/.test(line)), MOVE_LIST.split('\r\n').filter((line) => !/LEFTARROW|RIGHTARROW|","|"\."/.test(line)));
+});
+
+test('the same in the default.cfg of a game that has no list (Day One): the lines that bind with tabs and no quotes, and those with quotes', () => {
+	const files = new Map([['valve/default.cfg', bytes(MOVE_CFG + 'bind "UPARROW" "+forward"\nbind "RIGHTARROW" "+right" // turn\n')]]);
+	arrangeMovementKeys(files);
+	const lines = text(files.get('valve/default.cfg')).split('\n');
+	assert.deepEqual(lines.filter((line) => /ARROW|,|\.\t/.test(line)), ['bind\tLEFTARROW\t\t+moveleft', 'bind\tRIGHTARROW\t\t+moveright', 'bind\t,\t\t\t+left', 'bind\t.\t\t\t+right', 'bind "UPARROW" "+forward"', 'bind "RIGHTARROW" "+moveright" // turn']);
+	assert.equal(lines.length, MOVE_CFG.split('\n').length + 2);
+});
+
+test('a key that the file binds to something else, or a file that is not there, is left alone', () => {
+	const other = '"LEFTARROW"\t"invprev"\r\n","\t"+jump"\r\n"RIGHTARROW"\t"+right"\r\n';
+	const files = new Map([['valve/gfx/shell/kb_def.lst', bytes(other)]]);
+	arrangeMovementKeys(files);
+	assert.equal(text(files.get('valve/gfx/shell/kb_def.lst')), '"LEFTARROW"\t"invprev"\r\n","\t"+jump"\r\n"RIGHTARROW"\t"+moveright"\r\n');
+	const none = new Map();
+	arrangeMovementKeys(none);
+	assert.equal(none.size, 0);
+	const quick = new Map([['valve/config.cfg', bytes('bind "LEFTARROW" "+left"\n')]]);
+	arrangeMovementKeys(quick);
+	assert.equal(text(quick.get('valve/config.cfg')), 'bind "LEFTARROW" "+left"\n');           // (the config of the player or of the data is theirs)
+});
+
+test('a new game starts with those keys: once arranged, the config of a new game binds the arrows to the steps and the comma and the period to the turns', () => {
+	const files = new Map([['valve/gfx/shell/kb_def.lst', bytes(MOVE_LIST)]]);
+	arrangeMovementKeys(files);
+	addDefaultKeys(files);
+	const config = text(files.get('valve/config.cfg'));
+	for (const line of ['bind "LEFTARROW" "+moveleft"', 'bind "RIGHTARROW" "+moveright"', 'bind "," "+left"', 'bind "." "+right"', 'bind "a" "+moveleft"', 'bind "d" "+moveright"']) assert.ok(config.includes(line + '\n'), line);
+	for (const line of ['bind "LEFTARROW" "+left"', 'bind "," "+moveleft"']) assert.ok(!config.includes(line), line);
 });

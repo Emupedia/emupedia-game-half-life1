@@ -87,7 +87,7 @@ test('the page without the controls has nothing to bind, and apply() still tells
 
 test('the controls of the settings model are two switches, on from the start, the HD background first, and each says what it does', () => {
 	const buttons = [...MENU_ART_MODEL.matchAll(/<button type="button" id="([a-z]+)" class="btn" aria-pressed="(true|false)" title="([^"]*)">([^<]*)<\/button>/g)].map((m) => ({ id: m[1], pressed: m[2], title: m[3], label: m[4] }));
-	assert.deepEqual(buttons.map((b) => [b.id, b.label, b.pressed]), [['hdbackground', 'HD background', 'true'], ['animatedtitle', 'Animated title', 'true']]);
+	assert.deepEqual(buttons.map((b) => [b.id, b.label, b.pressed]), [['hdbackground', 'HD backgrounds', 'true'], ['animatedtitle', 'Animated game title', 'true']]);
 	for (const b of buttons) assert.ok(b.title.length > 60, b.id);
 	assert.doesNotMatch(MENU_ART_MODEL, /<select/);
 });

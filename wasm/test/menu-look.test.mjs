@@ -69,8 +69,9 @@ test('the control of the settings model is one select with the two choices, in t
 	const options = [...MENU_LOOK_MODEL.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
 	// the names are Fonts and Bitmaps, the values kept stay text and pictures (what was kept under the old names, Text and Pictures, still means the same)
 	assert.deepEqual(options, [['text', 'Fonts'], ['pictures', 'Bitmaps']]);
-	assert.match(MENU_LOOK_MODEL, /<span>In-Game Menu Renderer<\/span>/);
-	assert.match(MENU_LOOK_MODEL, /aria-label="In-Game Menu Renderer"/);
-	assert.doesNotMatch(MENU_LOOK_MODEL, /Menu lettering/);
+	// the row is called Renderer, in the In-game menu list of the Game section (which says whose renderer it is)
+	assert.match(MENU_LOOK_MODEL, /<span>Renderer<\/span>/);
+	assert.match(MENU_LOOK_MODEL, /aria-label="Renderer"/);
+	assert.doesNotMatch(MENU_LOOK_MODEL, /Menu lettering|In-Game Menu Renderer/);
 	for (const option of MENU_LOOK_MODEL.matchAll(/<option [^>]*data-help="([^"]*)"/g)) assert.ok(option[1].length > 20);
 });

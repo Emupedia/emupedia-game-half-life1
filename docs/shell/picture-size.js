@@ -12,10 +12,26 @@ export function divisorOf(value) {
 
 /** The size, in pixels, to ask the game to draw at: the frame's box in CSS pixels (width, height) times the device pixel ratio (dpr, 1 unless a caller wants device pixels:
  * canvas-video.js passes none, because a game that draws at device resolution multiplies by the ratio itself), divided by the divisor, rounded, at least
- * one pixel each way. */
-export function pictureSize({ width, height, dpr = 1, divisor = 1 }) {
-  const size = (cssPixels) => Math.max(1, Math.round((cssPixels * dpr) / divisor));
-  return { width: size(width), height: size(height) };
+ * one pixel each way. min: { width, height }, the smallest size the game can draw (the Xash3D engine cannot go below 320x200 and, asked for less, draws at some other size of its own):
+ * a size that is smaller than it, in either way, is made larger, both ways, by as much as it takes (the shape of the box is kept). */
+export function pictureSize({ width, height, dpr = 1, divisor = 1, min = null }) {
+  let w = (width * dpr) / divisor, h = (height * dpr) / divisor;
+  if (min && w > 0 && h > 0) {
+    const k = Math.max(1, min.width / w, min.height / h);
+    w *= k;
+    h *= k;
+  }
+  const size = (pixels, least) => Math.max(1, least || 1, Math.round(pixels));
+  return { width: size(w, min?.width), height: size(h, min?.height) };
+}
+
+/** The resolution the game really draws at, for the Scale labels: the size it is asked for (pictureSize of the box in CSS pixels over the divisor) times the game's density, the number
+ * of pixels it draws for each one it is asked for (1 for a game that draws what it is asked; a game that draws at device resolution, as the Xash3D engine does, multiplies by the device pixel
+ * ratio itself), cut to a whole pixel like the game's own canvas, at least one pixel each way. min: as for pictureSize. */
+export function pictureResolution({ width, height, density = 1, divisor = 1, min = null }) {
+  const asked = pictureSize({ width, height, divisor, min });
+  const size = (pixels) => Math.max(1, Math.floor(pixels * density + 1e-9));            // (the engine cuts a half pixel off: 427 x 1.5 is a canvas of 640, 647 x 1.5 of 970)
+  return { width: size(asked.width), height: size(asked.height) };
 }
 
 /** Calls callback() whenever the device pixel ratio changes (the window moved to another screen, the page zoomed): the CSS size of the window may stay the same then, and a

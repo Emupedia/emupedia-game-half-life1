@@ -72,6 +72,24 @@ test('the game is asked for a picture size by the engine\'s width and then heigh
 	assert.deepEqual(engine.sent, ['width 640', 'height 360', 'width 948', 'height 469']);
 });
 
+test('the engine cannot draw below 320x200 (its VID_MIN_WIDTH and VID_MIN_HEIGHT), which the shell is told so that a small Scale never asks for less', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	assert.deepEqual(o.picture.min, { width: 320, height: 200 });
+});
+
+test('the engine draws at device resolution, so its density is the device pixel ratio (and 1 where there is none), which the Scale labels use to say the resolution of each size', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	const had = Object.getOwnPropertyDescriptor(globalThis, 'devicePixelRatio');
+	try {
+		for (const [ratio, expected] of [[1.5, 1.5], [2, 2], [undefined, 1], [0, 1]]) {
+			Object.defineProperty(globalThis, 'devicePixelRatio', { value: ratio, configurable: true, writable: true });
+			assert.equal(o.picture.density(), expected, String(ratio));
+		}
+	} finally {
+		if (had) Object.defineProperty(globalThis, 'devicePixelRatio', had); else delete globalThis.devicePixelRatio;
+	}
+});
+
 test('a volume starts where the saved settings of the entry have it, and has no number without them', () => {
 	const none = options();
 	assert.equal(none.volumes[0].get(), null);
@@ -169,11 +187,14 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	assert.equal(o.bar.data, data);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
-	// (the In-Game Menu Renderer, then the switches of its background and title, then Saved Data, which opens the saved games and Export, Import and Forget, as Raptor's Game section has it)
-	assert.deepEqual(rows.slice(0, 3), ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
-	assert.deepEqual(rows[3], { kind: 'sep' });
-	assert.deepEqual([rows[4].go, rows[4].bind, rows[4].value], ['Saved Data', 'saved', 'no saved games']);
-	assert.equal(rows.length, 5);
+	// (In-game menu, which opens the Renderer and the switches of the menu's background and title, then Saved Data, which opens the saved games and Export, Import and Forget, as Raptor's Game section has it)
+	assert.deepEqual([rows[0].go, rows[0].bind, rows[0].value], ['In-game menu', 'ingame', '']);
+	assert.match(rows[0].help, /menu/);
+	assert.deepEqual(rows[1], { kind: 'sep' });
+	assert.deepEqual([rows[2].go, rows[2].bind, rows[2].value], ['Saved Data', 'saved', 'no saved games']);
+	assert.equal(rows.length, 3);
+	// the list that In-game menu opens: the Renderer (Fonts or Bitmaps), then the switches of the HD backgrounds and the animated game title
+	assert.deepEqual(o.bar.menu.views.ingame([], { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}` }), ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
 	assert.match(o.bar.menu.game.help, /[Ss]aved games/);
 	assert.equal(o.bar.menu.game.value(), '');
 	assert.match(o.bar.texts.askLeave, /lose the game you are in/);
@@ -220,49 +241,63 @@ test('Saved Data says how many games the engine has saved, and opens a view of t
 	assert.equal(rows.at(-1).value, 'no saved games');
 });
 
-test('without data there is no data and the Game section has only the In-Game Menu Renderer, background and title', () => {
+test('without data there is no data and the Game section has only In-game menu', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.data, undefined);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
+	assert.deepEqual(rows.map((r) => [r.go, r.bind]), [['In-game menu', 'ingame']]);
+	assert.match(o.bar.menu.game.help, /menu/);
 });
 
-test('the In-Game Menu Renderer, background and title are controls of the settings model, and the Game section has no row for one the model has none of', () => {
+test('the Renderer, the HD backgrounds and the animated game title are controls of the settings model, and In-game menu has no row for one the model has none of, and is not listed when it has none', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	for (const id of ['menulook', 'hdbackground', 'animatedtitle']) assert.equal(o.stage.model.split(`id="${id}"`).length - 1, 1, id);
-	const some = [];
-	o.bar.menu.game.rows(some, { sel: (name) => (name === 'hdbackground' ? { id: name } : null), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(some, ['switch of hdbackground']);
+	const ui = (only) => ({ sel: (name) => (!only || name === only ? { id: name } : null), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(o.bar.menu.views.ingame([], ui('hdbackground')), ['switch of hdbackground']);
+	assert.deepEqual(o.bar.menu.views.ingame([], ui('menulook')), ['row of menulook']);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: () => null, selectRow: () => { throw new Error('there is no select'); }, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, []);                                                     // (no data: no Saved Data either)
+	assert.deepEqual(rows, []);                                                     // (no control, and no data: no In-game menu either, and no Saved Data)
+	assert.deepEqual(o.bar.menu.views.ingame([], { sel: () => null }), []);
 });
 
 // How to play as Raptor's page has it: the movement as the clusters of a keyboard (WASD and the arrows), the mouse with its note, and the touch screen. The shell gives the parts of the game
 // a kit (shell/web/bar.js, howToGameKeysHtml): keysOf(action) the keys now bound, cluster({ up, down, left, right }) of [action, key] or nothing, row(caps, text)
 const KIT_KEYS = {
-	'+forward': ['UPARROW', 'w'], '+back': ['DOWNARROW', 's'], '+moveleft': ['a'], '+moveright': ['d'], '+left': ['LEFTARROW'], '+right': ['RIGHTARROW']
+	'+forward': ['UPARROW', 'w'], '+back': ['DOWNARROW', 's'], '+moveleft': ['LEFTARROW', 'a'], '+moveright': ['RIGHTARROW', 'd'], '+left': [','], '+right': ['.']
 };
 const fakeKit = (keys = KIT_KEYS) => ({
 	keysOf: (action) => keys[action] ?? [],
 	cluster: (places) => `[${['up', 'left', 'down', 'right'].map((p) => (places[p] ? `${places[p][0]}:${places[p][1]}` : '_')).join(' ')}]`,
+	caps: (entries) => entries.filter(Boolean).map(([action, key]) => `${action}:${key}`).join(' '),
 	row: (caps, text) => `<li>${caps} ${text}</li>`,
 	capCode: (code, name) => `<img data-code="${code}" alt="${name}">`
 });
 const howTo = () => halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null }).bar.menu.howTo;
 
-test('How to play draws the movement as two clusters: WASD, which steps sideways, and the arrows, which turn', () => {
+const STRAFE = 'Walk forward and back, and strafe left and right';
+
+test('How to play draws the movement as two clusters, WASD and the arrows, which both walk and strafe, and the keys that turn below them', () => {
 	const html = howTo().keyboard(fakeKit());
-	assert.equal(html, '<li>[+forward:w +moveleft:a +back:s +moveright:d] Walk forward and back, and step to the sides</li><li>[+forward:UPARROW +left:LEFTARROW +back:DOWNARROW +right:RIGHTARROW] Walk forward and back, and turn</li>');
+	assert.equal(html, `<li>[+forward:w +moveleft:a +back:s +moveright:d] ${STRAFE}</li><li>[+forward:UPARROW +moveleft:LEFTARROW +back:DOWNARROW +moveright:RIGHTARROW] ${STRAFE}</li><li>+left:, +right:. Turn left and right</li>`);
 });
 
-test('a movement with no key of its kind is a blank place, and a cluster with no key at all has no row', () => {
-	const noA = howTo().keyboard(fakeKit({ ...KIT_KEYS, '+moveleft': [] }));
+test('arrows that turn (keys bound the way the game once had them) are a cluster that walks and turns, and the keys of Turn that are not arrows are only in the row below when there are some', () => {
+	const old = { '+forward': ['UPARROW', 'w'], '+back': ['DOWNARROW', 's'], '+moveleft': ['a', ','], '+moveright': ['d', '.'], '+left': ['LEFTARROW'], '+right': ['RIGHTARROW'] };
+	const html = howTo().keyboard(fakeKit(old));
+	assert.equal(html, `<li>[+forward:w +moveleft:a +back:s +moveright:d] ${STRAFE}</li><li>[+forward:UPARROW +left:LEFTARROW +back:DOWNARROW +right:RIGHTARROW] Walk forward and back, and turn</li>`);
+});
+
+test('a movement with no key of its kind is a blank place, a cluster with no key at all has no row, and a row of turn keys needs one of them', () => {
+	const noA = howTo().keyboard(fakeKit({ ...KIT_KEYS, '+moveleft': ['LEFTARROW'] }));
 	assert.match(noA, /^<li>\[\+forward:w _ \+back:s \+moveright:d\] /);
 	const noWasd = howTo().keyboard(fakeKit({ '+forward': ['UPARROW'], '+back': ['DOWNARROW'] }));
-	assert.equal(noWasd, '<li>[+forward:UPARROW _ +back:DOWNARROW _] Walk forward and back, and turn</li>');
+	assert.equal(noWasd, '<li>[+forward:UPARROW _ +back:DOWNARROW _] Walk forward and back</li>');
 	assert.equal(howTo().keyboard(fakeKit({})), '');
+	const oneTurn = howTo().keyboard(fakeKit({ ...KIT_KEYS, '+right': [] }));
+	assert.match(oneTurn, /<li>\+left:, Turn left and right<\/li>$/);
+	assert.doesNotMatch(howTo().keyboard(fakeKit({ ...KIT_KEYS, '+left': [], '+right': [] })), /Turn left and right/);
 });
 
 test('a key that is not an arrow is in the WASD cluster whatever it is, and the first of two is the one drawn there', () => {

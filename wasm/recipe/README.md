@@ -114,6 +114,12 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
 - `mainui-video-options-live.patch` makes the sliders of the in-game Video options screen (Gamma and Brightness) follow their cvars while the screen is open (`CMenuVidOptions::Draw`: each frame it compares them
   with `gamma` and `brightness`, and reads them again, with the preview picture, when they are apart): the game bar's sliders set the cvars with console commands, and the screen heard of that only when it was opened again.
   The other way needs nothing here: the screen's sliders write the cvars as they are dragged (`UpdateConfig`), and the page reads them with `Wasm_CvarValue`.
+- `mainui-software-cursor.patch` adds the cvar `ui_draw_cursor` (registered with 0 when the menu first draws, not saved): `UI_UpdateMenu` ends with `UI_DrawSoftwareCursor()`, which, when it is not 0 and
+  the engine has not hidden the cursor (`UI_ShowCursor`), draws a black-edged white arrow of 12 x 18 pixels (as many times as large as the screen has 800 pixels in its height, from 1) with its tip at the cursor
+  of the menu (`uiStatic.cursorX`, `cursorY`), with `FillRGBA`, over what the menu has drawn. A browser hides the pointer while a page holds it locked, and the menu, which still follows the relative movement (SDL adds
+  it up as the position of its pointer: on the real engine, a faked lock and synthetic movement light the same buttons as real movement), then had nothing to show where it was. The page tells the cvar `1` when it holds
+  the pointer and `0` when it lets go (`web/menu-cursor.js`); in a game the menu is not drawn. `node wasm/cursor-check.mjs` measures it on the real engine (the lock is faked there: a Chrome on a desktop of its own
+  is given no pointer).
 - `mainui-audio-live.patch` does the same for the three sliders of the in-game Audio screen (Sound effects, Music and Suit voice volume: `CMenuAudio::Draw` compares each with `volume`, `MP3Volume` and
   `suitvolume` every frame and reads it again when they are apart); the game bar's volume sliders are typed into the engine, and the other way the screen's sliders write the cvars as they are dragged
   (`WriteCvarCb`). `engine-cvar-export.patch`'s `Wasm_CvarValue` answers NaN for a cvar that does not exist yet, so that the page shows what the saved `config.cfg` has until the engine has made its cvars.
@@ -155,7 +161,7 @@ Results (2026-12-06, Docker Desktop, Windows):
   Configuration are 82 and 128 pixels wide at 1500x913 (a first version of the zoom without the change to `PicButton.cpp` made them 41 and 64, which the check catches). Custom game is
   the picture 62 of the table of buttons and the strip has 62 pictures (0 to 61), so it is written as text, as it always was; the old art has no button for it.
 - **The lettering switch (2026-12-08).** With the other four patches already in, only `libmenu.wasm` differs. On the real engine (Retail, in-game menu, `wasm/menu-check.mjs`), the game
-  bar's Menu lettering (now In-Game Menu Renderer) set to Pictures (now Bitmaps) changes 18,509 pixels of the open menu's column of buttons at once, Text (now Fonts) brings the first picture back exactly (0 pixels differ), and the heading
+  bar's Menu lettering (now the Renderer of In-game menu) set to Pictures (now Bitmaps) changes 18,509 pixels of the open menu's column of buttons at once, Text (now Fonts) brings the first picture back exactly (0 pixels differ), and the heading
   of Configuration, opened with a click as a player does, differs by 53,152 pixels between the two.
 - **What it does to the sound.** The Hazard Course tutorial walked for 40 s in Chrome, with a recorder on what the engine hands to the browser. Relative to the content of the voice
   lines (0.1 to 5 kHz), what lies between 5.8 and 10.5 kHz went from -18.2 dB to -27.6 dB, and what lies between 10.5 and 16 kHz from -21.1 dB to -43.8 dB. Nothing in an 11025 Hz
