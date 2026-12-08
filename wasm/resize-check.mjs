@@ -11,7 +11,9 @@
 // A Chrome with a visible window placed off the screen starts Hazard Course. It is resized to five sizes the engine has not had, one after the other, and for each one it prints how
 // long it took until the canvas matched the frame and the long tasks (50 ms or more) of the page's main thread. Then the edge of the window is dragged, 25 steps 40 ms apart: it
 // prints how many times the engine's canvas changed size (the page holds the resizes back until the window is quiet, see resize-guard.js) and the sum of the long tasks.
-// The bar: no single resize blocks the page for more than 500 ms, and a drag changes the canvas at most twice. Exit code 1 on a MISS.
+// Last, the window is made fullscreen (F11) for a moment, on the screen: the canvas has to be the whole frame and the frame the whole window, before the engine has taken the new size
+// (its old picture is stretched) and after.
+// The bar: no single resize blocks the page for more than 500 ms, a drag changes the canvas at most twice, and the fullscreen picture fills the screen. Exit code 1 on a MISS.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -106,6 +108,27 @@ try {
 	if (verdict === 'MISS') failed = true;
 	rows.push({ kind: 'drag', settled, changes, longs, sum: longs.reduce((a, b) => a + b, 0), verdict });
 	console.log(`\na drag of 25 steps: settled after ${settled} ms, the canvas changed size ${changes} times, long tasks ${longs.join(' ') || '-'} (${longs.reduce((a, b) => a + b, 0)} ms)  ${verdict}`);
+
+	// the window itself fullscreen (F11): brought onto the screen for a moment, as a window that is off it has no screen to fill. The game's canvas has to be the frame and the frame the
+	// whole window, at once (the engine has not taken the size yet, and its old picture is stretched) and when the engine has it.
+	await chrome.send('Browser.setWindowBounds', { windowId, bounds: { left: 0, top: 0, width: 1280, height: 900, windowState: 'normal' } });
+	await settle();
+	await sleep(1500);
+	const LAYOUT = `(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+		const f = document.getElementById('frame'), c = document.getElementById('canvas'); return { window: [innerWidth, innerHeight], frame: r(f), canvas: r(c), buffer: [c.width, c.height] }; })()`;
+	await chrome.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } });
+	await sleep(150);
+	const early = await chrome.evaluate(LAYOUT);
+	await sleep(1800);
+	const late = await chrome.evaluate(LAYOUT);
+	await chrome.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
+	await sleep(500);
+	await chrome.send('Browser.setWindowBounds', { windowId, bounds: { left: -32000, top: 0, width: 1280, height: 900, windowState: 'normal' } });
+	const fills = (l) => JSON.stringify(l.canvas) === JSON.stringify(l.frame) && l.frame[2] === l.window[0] && l.frame[3] === l.window[1];
+	const fullVerdict = fills(early) && fills(late) && late.buffer[0] === late.window[0] && late.buffer[1] === late.window[1] ? 'PASS' : 'MISS';
+	if (fullVerdict === 'MISS') failed = true;
+	rows.push({ kind: 'fullscreen', early, late, verdict: fullVerdict });
+	console.log(`fullscreen: the canvas is the frame, ${early.window.join('x')}, at once (${early.canvas.join(',')}) and with the engine's size (${late.canvas.join(',')}, buffer ${late.buffer.join('x')})  ${fullVerdict}`);
 	console.log(failed ? '\nMISSED the bar' : '\nevery resize is under the bar');
 	if (out) fs.writeFileSync(out, `${JSON.stringify({ gpu, bar: BAR, rows }, null, 2)}\n`);
 } catch (error) {

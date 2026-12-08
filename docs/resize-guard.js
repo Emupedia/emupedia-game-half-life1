@@ -3,7 +3,9 @@
 // The engine takes the size of its canvas again on every resize event (SDL's window handler, which the browser calls for each one), and its menu then builds all its fonts again whenever
 // the height has moved by more than a tenth of 768 pixels since the last time (mainui, CFontManager::VidInit), in the game as well as in the menu. That is 0.3 to 0.9 s of the main
 // thread for each new size, with the game stopped; a drag of the window edge asks for one every few steps. Held back, the game goes on drawing at the old size and the browser stretches
-// its canvas to the new box, and when the drag is over the engine hears one resize, for the size the window has.
+// its canvas to the new box, and when the drag is over the engine hears one resize, for the size the window has. That needs the canvas to be the whole box whatever shape its picture
+// has (the shell's style sheet, for a game with its own canvas in fullscreen too): the engine takes the size of the canvas's box, so a box that follows the old picture's shape would
+// be the size it keeps.
 //
 // The guard is a listener on the window that is registered after the page's own (the shell's, which hear every event as before) and before the engine's (the engine starts when a game
 // is chosen): it stops the event there, and dispatches a new one to the window after the quiet. That one passes, to the engine and the others alike.
