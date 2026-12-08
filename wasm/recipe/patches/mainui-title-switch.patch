@@ -1,0 +1,66 @@
+The animated title of the menu (the logo that blinks and drifts, CMenuAnimatedBanner) can be switched off while the menu is open: the cvar ui_animated_title.
+
+The menu adds the animated title to the main menu once, when the game's gameinfo has animated_title and all its pictures are there, and it draws it every frame. The player had no way to
+turn it off. CMenuAnimatedBanner::Draw() now draws nothing when ui_animated_title is 0, and reads it every time, so a change acts at once: the pictures stay loaded, and the title is
+drawn again as soon as the cvar is 1. The cvar is registered with 1 and is not saved (FCVAR_ARCHIVE is not set): the page that runs the engine keeps the choice of the player and sets it
+when the engine starts and whenever it changes, as it does for ui_render_text (mainui-menu-text.patch).
+
+The background of the menu needs no change: the cvar ui_prefer_won_background that the menu has (0: the background of the game's resource/*BackgroundLayout.txt, the HD one when the
+gameinfo says hd_background; 1: gfx/shell/splash.bmp) is read every time it draws, and switches the background at once.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-menu-text.patch with `git apply -p1`.
+diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+index 92eafa8..3ebae48 100644
+--- a/3rdparty/mainui/BaseMenu.cpp
++++ b/3rdparty/mainui/BaseMenu.cpp
+@@ -36,6 +36,7 @@ cvar_t		*ui_show_window_stack;
+ cvar_t		*ui_borderclip;
+ cvar_t		*ui_prefer_won_background;
+ cvar_t		*ui_render_text;
++cvar_t		*ui_animated_title;
+ 
+ uiStatic_t	uiStatic;
+ static CMenuEntry	*s_pEntries = NULL;
+@@ -1140,6 +1141,7 @@ void UI_Init( void )
+ 	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
+ 	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
+ 	ui_render_text = EngFuncs::CvarRegister( "ui_render_text", "1", 0 );
++	ui_animated_title = EngFuncs::CvarRegister( "ui_animated_title", "1", 0 );
+ 
+ 	// show cl_predict dialog
+ 	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
+diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
+index 9921531..eee5c67 100644
+--- a/3rdparty/mainui/BaseMenu.h
++++ b/3rdparty/mainui/BaseMenu.h
+@@ -61,6 +61,7 @@ extern cvar_t   *ui_show_window_stack;
+ extern cvar_t	*ui_borderclip;
+ extern cvar_t	*ui_prefer_won_background;
+ extern cvar_t	*ui_render_text;
++extern cvar_t	*ui_animated_title;
+ 
+ enum EUISounds
+ {
+diff --git a/3rdparty/mainui/controls/AnimatedBanner.cpp b/3rdparty/mainui/controls/AnimatedBanner.cpp
+index bf16e4a..ed88ace 100644
+--- a/3rdparty/mainui/controls/AnimatedBanner.cpp
++++ b/3rdparty/mainui/controls/AnimatedBanner.cpp
+@@ -19,6 +19,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ */
+ 
+ #include "AnimatedBanner.h"
++#include "BaseMenu.h"
+ #include "BMPUtils.h"
+ 
+ #define ART_LOGO      "resource/logo.tga"
+@@ -165,6 +166,10 @@ void CMenuAnimatedBanner::RandomizeBlip()
+ 
+ void CMenuAnimatedBanner::Draw()
+ {
++	// the player can switch the animated title off while the menu is open (ui_animated_title, read every time)
++	if( ui_animated_title != nullptr && ui_animated_title->value == 0.0f )
++		return;
++
+ 	if( EngFuncs::ClientInGame() && EngFuncs::GetCvarFloat( "ui_renderworld" ) != 0.0f )
+ 		return;
+ 
