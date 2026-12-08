@@ -8,7 +8,7 @@
 //   node wasm/menu-art-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hc,uplink,dayone,hl1] [--keep=<folder for the pictures>]
 //
 // Six pictures of the menu are taken 0.7 seconds apart, and for each entry:
-//   - options: the Game section lists HD background and Animated title, both On, with nothing kept until one is changed;
+//   - options: the Game section lists HD background and Animated title as switches, both On, with nothing kept until one is changed;
 //   - title drawn: the white letters of the title are there (pure white pixels in the part of the screen between 14% and 32% of its height: the menu itself has none, its text is gold and grey);
 //   - title alive: the top of the screen (the title's part) changes between the pictures, as its glow drifts and blinks (the pictures differ by more than 16 in at least 2000 pixels, in at
 //     least 3 of the 5 comparisons with the first), and the bottom of the screen does not (the buttons stand still: at most 1500 pixels, the frame counter is in there);
@@ -93,8 +93,8 @@ const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 
 const save = (entry, name, png) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `art-${entry}-${name}.png`), Buffer.from(png, 'base64')); } };
 const escape = async () => { for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 }); };
 // an option of the game bar's Game section, as the settings panel acts on its select
-// (a page without the select does nothing, and what the check then sees is a MISS)
-const choose = (id, value) => chrome.evaluate(`(() => { const s = document.getElementById(${JSON.stringify(id)}); if (!s) return; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+// (the two options are switches, buttons of the settings model that the game bar clicks: one is clicked when it is not in the state asked for; a page without it does nothing, and what the check then sees is a MISS)
+const choose = (id, value) => chrome.evaluate(`(() => { const b = document.getElementById(${JSON.stringify(id)}); if (b && (b.getAttribute('aria-pressed') === 'true') !== (${JSON.stringify(value)} === 'on')) b.click(); })()`);
 const look = async (png, body) => chrome.evaluate(LOOK(png, body));
 // two pictures 0.7 seconds apart: how many pixels of the top of the screen changed between them
 const movement = async () => { const a = await shot(); await sleep(700); const b = await shot(); return { a, b, moved: await look(a, DIFFER(b, 0, 0.45)) }; };
@@ -119,7 +119,7 @@ try {
 		// ---- the options, in the game bar's Game section
 		const listed = await chrome.evaluate(`(async () => {
 			const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-			const rows = () => [...document.querySelectorAll('#bar-panel .prow')].map((e) => [e.querySelector('.rl')?.textContent.trim(), e.querySelector('.rv')?.textContent.trim()]);
+			const rows = () => [...document.querySelectorAll('#bar-panel .prow')].map((e) => [e.querySelector('.rl')?.textContent.trim(), e.getAttribute('role') === 'menuitemcheckbox' ? (e.getAttribute('aria-checked') === 'true' ? 'On' : 'Off') : e.querySelector('.rv')?.textContent.trim(), e.getAttribute('role')]);
 			document.querySelector('#b-settings').click();
 			await wait(600);
 			[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game').click();
@@ -129,7 +129,7 @@ try {
 			await wait(300);
 			return { found, kept: [localStorage.getItem('half-life.hdbackground'), localStorage.getItem('half-life.animatedtitle')] };
 		})()`);
-		check(`${entry}: the Game section lists HD background and Animated title, both On, with nothing kept`, JSON.stringify(listed.found) === JSON.stringify([['HD background', 'On'], ['Animated title', 'On']]) && listed.kept.every((v) => v === null), JSON.stringify(listed));
+		check(`${entry}: the Game section lists HD background and Animated title as switches, both On, with nothing kept`, JSON.stringify(listed.found) === JSON.stringify([['HD background', 'On', 'menuitemcheckbox'], ['Animated title', 'On', 'menuitemcheckbox']]) && listed.kept.every((v) => v === null), JSON.stringify(listed));
 
 		await escape();
 		await sleep(1500);

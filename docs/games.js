@@ -15,6 +15,8 @@ const TITLE = zip('animated-title.zip', 246279);
 const BACKGROUND = zip('hd-background.zip', 3835465);
 // (the page's menu paints it too: backdrop.js)
 export const HD_BACKGROUND = BACKGROUND;
+// and the title (title-banner.js draws it)
+export const ANIMATED_TITLE = TITLE;
 
 export const GAMES = [
 	// hc.zip has no gfx.wad, which this engine will not start without: hc-gfx.wad is the one from uplink.zip

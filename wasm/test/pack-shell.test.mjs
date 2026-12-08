@@ -77,7 +77,7 @@ test('the real canvas entry reaches the bar, the stage, the page, the SDL kit an
 	assert.deepEqual(files.filter((file) => /scaler|-table\.js$|depixel/.test(file)), []);
 	// and the key pictures that How to play draws are packed with it
 	const packed = shellFiles(real);
-	for (const picture of ['keys/A.svg', 'keys/W.svg', 'keys/SPACE.svg', 'keys/UP.svg', 'keys/F11.svg']) assert.ok(packed.includes(picture), picture);
+	for (const picture of ['keys/a.svg', 'keys/w.svg', 'keys/spacebar.svg', 'keys/cursor-up.svg', 'keys/f11.svg', 'keys/win.svg']) assert.ok(packed.includes(picture), picture);
 });
 
 // helpers: pack with the build folders of the other tests (a stand-in with the right file names)

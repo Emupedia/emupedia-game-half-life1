@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUICK_KEYS, addQuickSaveKeys } from '../web/keys.js';
+import { QUICK_KEYS, addDefaultKeys, addQuickSaveKeys } from '../web/keys.js';
 
 const bytes = (text) => new TextEncoder().encode(text);
 const text = (data) => new TextDecoder().decode(data);
@@ -41,4 +41,66 @@ test('data without a config.cfg gets one that holds just the two keys', () => {
 
 test('the quick save keys are given to the game bar as F6 and F7, worded as the menu looks them up', () => {
 	assert.deepEqual(QUICK_KEYS, { F6: 'save quick', F7: 'load quick' });
+});
+
+// What a new game of an entry has for keys. The engine starts with its own (a table of keys and what they do: the keypad's arrows, the gamepad's buttons) and the entries'
+// startup files (valve.rc) of Retail, Hazard Course and Uplink never run their default.cfg: the game started without WASD, and its Use Defaults button, which unbinds every key and
+// binds those of kb_def.lst, gave the keys that it should have started with. The page gives the first game those keys, as config.cfg, which the engine runs last.
+const KB_DEF = [
+	'"w"\t\t\t\t"+forward"', '"UPARROW"\t\t"+forward"', '"a"\t\t\t\t"+moveleft"', '"\\\\"\t\t\t"+attack2"', '"F6"\t\t\t"savequick"', '"~"\t\t\t\t"toggleconsole"', ''
+].join('\r\n');
+const PAD_LINES = ['A_BUTTON +jump', 'B_BUTTON +use', 'X_BUTTON +reload', 'Y_BUTTON impulse 100', 'BACK pause', 'START cancelselect', 'STICK1 +speed', 'STICK2 +duck', 'L1_BUTTON +duck',
+	'R1_BUTTON +attack', 'DPAD_UP impulse 201', 'DPAD_DOWN lastinv', 'DPAD_LEFT invprev', 'DPAD_RIGHT invnext', 'L2_BUTTON +speed', 'R2_BUTTON +attack2', 'LTRIGGER +speed',
+	'RTRIGGER +attack2'].map((line) => { const at = line.indexOf(' '); return `bind "${line.slice(0, at)}" "${line.slice(at + 1)}"`; });
+const withDefaults = (config) => { const files = new Map([['valve/gfx/shell/kb_def.lst', bytes(KB_DEF)]]); if (config !== undefined) files.set('valve/config.cfg', bytes(config)); return files; };
+
+test('a game that has a kb_def.lst starts with its keys: every key unbound, then those of the file bound, as the Use Defaults of the Controls screen does', () => {
+	const files = withDefaults();
+	addDefaultKeys(files);
+	assert.equal(text(files.get('valve/config.cfg')), ['', 'unbindall', 'bind "w" "+forward"', 'bind "UPARROW" "+forward"', 'bind "a" "+moveleft"', 'bind "0x5c" "+attack2"', 'bind "~" "toggleconsole"', ...PAD_LINES, ''].join('\n'));
+});
+
+// unbindall would take the buttons of a gamepad, whose actions are the engine's own (nothing of kb_def.lst binds them): they are bound again, so that a gamepad can still be played with
+test('the buttons of a gamepad keep what the engine gives them, unless the file binds the button itself', () => {
+	const files = new Map([['valve/gfx/shell/kb_def.lst', bytes('"w"\t"+forward"\r\n"A_BUTTON"\t"+use"\r\n')]]);
+	addDefaultKeys(files);
+	const lines = text(files.get('valve/config.cfg')).split('\n');
+	assert.deepEqual(lines.slice(2, 4), ['bind "w" "+forward"', 'bind "A_BUTTON" "+use"']);
+	assert.deepEqual(lines.slice(4, -1), PAD_LINES.filter((line) => !line.startsWith('bind "A_BUTTON"')));
+});
+
+test('what the data\'s config.cfg has stays as it is, first (the engine runs the keys of the file after it)', () => {
+	const config = '// written by the game\r\nsensitivity "3"\r\nbind "F5" "snapshot"\xe9';
+	const files = withDefaults(config);
+	addDefaultKeys(files);
+	assert.ok(text(files.get('valve/config.cfg')).startsWith(config));
+	assert.match(text(files.get('valve/config.cfg')), /\nunbindall\nbind "w" "\+forward"\n/);
+});
+
+// the page binds Quick save and Quick load itself, in the words the Save/load screen looks them up by (see QUICK_KEYS): the file's F6 is left to that, whatever it says
+test('the quick save keys are left to the page, which words them as the menu does, and are bound once', () => {
+	const files = withDefaults();
+	addDefaultKeys(files);
+	addQuickSaveKeys(files);
+	const config = text(files.get('valve/config.cfg'));
+	assert.equal(config.split('bind "F6"').length - 1, 1);
+	assert.ok(config.endsWith(`${F6}\n${F7}\n`));
+	assert.doesNotMatch(config, /savequick/);
+});
+
+test('the keys of the file are told apart from the quick save keys in any case', () => {
+	const files = new Map([['valve/gfx/shell/kb_def.lst', bytes('"f7"\t"loadquick"\r\n"w"\t"+forward"\r\n')]]);
+	addDefaultKeys(files);
+	assert.ok(text(files.get('valve/config.cfg')).startsWith('\nunbindall\nbind "w" "+forward"\nbind "A_BUTTON" "+jump"\n'));
+	assert.doesNotMatch(text(files.get('valve/config.cfg')), /loadquick/);
+});
+
+// Day One has no kb_def.lst: its valve.rc runs its default.cfg, which has the keys
+test('a game without a kb_def.lst, or with one that has no keys in it, is left alone', () => {
+	const none = new Map([['valve/config.cfg', bytes('unbindall\n')]]);
+	addDefaultKeys(none);
+	assert.equal(text(none.get('valve/config.cfg')), 'unbindall\n');
+	const empty = new Map([['valve/gfx/shell/kb_def.lst', bytes('// no keys here\r\n')]]);
+	addDefaultKeys(empty);
+	assert.equal(empty.has('valve/config.cfg'), false);
 });

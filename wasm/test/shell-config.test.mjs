@@ -136,8 +136,8 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null, data });
 	assert.equal(o.bar.data, data);
 	const rows = [];
-	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, ['row of menulook', 'row of hdbackground', 'row of animatedtitle', 'data rows']);   // (the menu's lettering, background and title first, then Export, Import and Forget)
+	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(rows, ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle', 'data rows']);   // (the menu's lettering, then the switches of its background and title, then Export, Import and Forget)
 	assert.match(o.bar.menu.game.help, /[Ss]aved games/);
 	assert.equal(o.bar.menu.game.value(), '');
 	assert.match(o.bar.texts.askLeave, /lose the game you are in/);
@@ -157,17 +157,71 @@ test('without data there is no data and the Game section has only the menu\'s le
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.data, undefined);
 	const rows = [];
-	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, ['row of menulook', 'row of hdbackground', 'row of animatedtitle']);
+	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(rows, ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
 });
 
 test('the menu\'s lettering, background and title are controls of the settings model, and the Game section has no row for one the model has none of', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	for (const id of ['menulook', 'hdbackground', 'animatedtitle']) assert.equal(o.stage.model.split(`id="${id}"`).length - 1, 1, id);
 	const some = [];
-	o.bar.menu.game.rows(some, { sel: (name) => (name === 'hdbackground' ? { id: name } : null), selectRow: (select) => `row of ${select.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(some, ['row of hdbackground']);
+	o.bar.menu.game.rows(some, { sel: (name) => (name === 'hdbackground' ? { id: name } : null), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(some, ['switch of hdbackground']);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: () => null, selectRow: () => { throw new Error('there is no select'); }, dataRows: (d) => d.push('data rows') });
 	assert.deepEqual(rows, []);
+});
+
+// How to play as Raptor's page has it: the movement as the clusters of a keyboard (WASD and the arrows), the mouse with its note, and the touch screen. The shell gives the parts of the game
+// a kit (shell/web/bar.js, howToGameKeysHtml): keysOf(action) the keys now bound, cluster({ up, down, left, right }) of [action, key] or nothing, row(caps, text)
+const KIT_KEYS = {
+	'+forward': ['UPARROW', 'w'], '+back': ['DOWNARROW', 's'], '+moveleft': ['a'], '+moveright': ['d'], '+left': ['LEFTARROW'], '+right': ['RIGHTARROW']
+};
+const fakeKit = (keys = KIT_KEYS) => ({
+	keysOf: (action) => keys[action] ?? [],
+	cluster: (places) => `[${['up', 'left', 'down', 'right'].map((p) => (places[p] ? `${places[p][0]}:${places[p][1]}` : '_')).join(' ')}]`,
+	row: (caps, text) => `<li>${caps} ${text}</li>`,
+	capCode: (code, name) => `<img data-code="${code}" alt="${name}">`
+});
+const howTo = () => halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null }).bar.menu.howTo;
+
+test('How to play draws the movement as two clusters: WASD, which steps sideways, and the arrows, which turn', () => {
+	const html = howTo().keyboard(fakeKit());
+	assert.equal(html, '<li>[+forward:w +moveleft:a +back:s +moveright:d] Walk forward and back, and step to the sides</li><li>[+forward:UPARROW +left:LEFTARROW +back:DOWNARROW +right:RIGHTARROW] Walk forward and back, and turn</li>');
+});
+
+test('a movement with no key of its kind is a blank place, and a cluster with no key at all has no row', () => {
+	const noA = howTo().keyboard(fakeKit({ ...KIT_KEYS, '+moveleft': [] }));
+	assert.match(noA, /^<li>\[\+forward:w _ \+back:s \+moveright:d\] /);
+	const noWasd = howTo().keyboard(fakeKit({ '+forward': ['UPARROW'], '+back': ['DOWNARROW'] }));
+	assert.equal(noWasd, '<li>[+forward:UPARROW _ +back:DOWNARROW _] Walk forward and back, and turn</li>');
+	assert.equal(howTo().keyboard(fakeKit({})), '');
+});
+
+test('a key that is not an arrow is in the WASD cluster whatever it is, and the first of two is the one drawn there', () => {
+	const html = howTo().keyboard(fakeKit({ ...KIT_KEYS, '+forward': ['i', 'UPARROW', 'w'] }));
+	assert.match(html, /^<li>\[\+forward:i /);
+});
+
+test('the note under the mouse says what it does and how to let go of it', () => {
+	const note = howTo().mouseNote;
+	assert.match(note, /look around/);
+	assert.match(note, /captur/);
+	assert.match(note, /Esc/);
+});
+
+test('How to play has a touch screen section that says where the controls are, unless the touch controls are never used', () => {
+	const on = howTo().more({ capCode: fakeKit().capCode, row: fakeKit().row, touchOff: false });
+	assert.match(on, /<h3>Touch screen<\/h3>/);
+	assert.match(on, /left half/);
+	assert.match(on, /right half/);
+	assert.match(on, /Show controls/);
+	const off = howTo().more({ capCode: fakeKit().capCode, row: fakeKit().row, touchOff: true });
+	assert.doesNotMatch(off, /Touch screen/);
+	assert.match(off, /Esc/);                                                         // (the game's own section stays)
+});
+
+test('the touch controls are a control of the settings model, once', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	assert.equal(o.stage.model.split('id="touchmode"').length - 1, 1);
 });

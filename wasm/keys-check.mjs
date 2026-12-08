@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// A ONE-TIME check, not a routine test: the keys that a new game starts with, on the real engine. A game that has a kb_def.lst (Retail, Hazard Course, Uplink) is to start with the keys of
+// that file and no others, which is what the Use Defaults button of the in-game Controls screen leaves: it unbinds every key and binds those. It started with the engine's own keys instead
+// (the keypad's arrows, the gamepad's buttons), without WASD. It needs the game data (the emupedia-data-halflife1 folder, an argument) and a Chrome with a graphics card, so it is not
+// part of `node --test`; run it again when web/keys.js, the launcher or the games' data change.
+//
+//   node wasm/keys-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1,hc,uplink]
+//
+// Every entry is started with nothing kept (a new browser profile), and the engine is asked what each key does (Wasm_KeyBinding, the export that the game bar's key screens use):
+//   - the keys of the file: each does what the file says, but for F6 and F7, which are Quick save and Quick load in the words that the menu looks them up by;
+//   - the gamepad's buttons: they keep what the engine gives them (Use Defaults would take them, and nothing of the file gives them an action);
+//   - no others: every other key of the keyboard and the mouse is unbound (so that the Controls screen is what Use Defaults gives, and a key of the engine's own, such as the keypad's, is
+//     not a second key for an action).
+// Exit code 1 on a MISS.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from './serve.mjs';
+import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
+import { ENGINE_KEYS } from './web/key-names.js';
+import { GAMEPAD_KEYS } from './web/keys.js';
+import { parseDefaults } from './web/key-lists.js';
+import { readZip } from './web/zip.js';
+
+const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+const data = option('data');
+if (!data) {
+	console.error('usage: node wasm/keys-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder>] [--entries=hl1,hc,uplink]');
+	process.exit(2);
+}
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const docs = path.resolve(option('docs', path.join(root, 'docs')));
+const entries = option('entries', 'hl1,hc,uplink').split(',');
+const ZIPS = { hl1: 'hl1.zip', hc: 'hc.zip', uplink: 'uplink.zip', hldm: 'hldm.zip' };
+const QUICK = { f6: 'save quick', f7: 'load quick' };
+
+const site = createServer({ docs, data: path.resolve(data) });
+await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
+const url = `http://127.0.0.1:${site.address().port}/emupedia-game-half-life1/`;
+const chrome = await launchChrome({
+	port: 9365, headless: false,
+	args: ['--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--ignore-gpu-blocklist',
+		'--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
+});
+
+let failed = false;
+const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const binding = (name) => chrome.evaluate(`__mod.ccall('Wasm_KeyBinding', 'string', ['string'], [${JSON.stringify(name)}])`);
+
+try {
+	for (const entry of entries) {
+		// the keys the file says: the data's kb_def.lst, as the game's own list reads it
+		const files = await readZip(new Uint8Array(fs.readFileSync(path.join(path.resolve(data), ZIPS[entry]))));
+		const list = files.find((f) => f.path === 'valve/gfx/shell/kb_def.lst');
+		const defaults = parseDefaults(new TextDecoder().decode(list.bytes));
+		const wanted = new Map(defaults.map(({ key, action }) => [key.toLowerCase(), QUICK[key.toLowerCase()] ?? action]));
+		for (const [key, action] of Object.entries(QUICK)) wanted.set(key, action);
+		// (the buttons of a gamepad keep what the engine gives them: web/keys.js)
+		for (const [key, action] of GAMEPAD_KEYS) if (!wanted.has(key.toLowerCase())) wanted.set(key.toLowerCase(), action);
+		// the one key that the engine names twice: a raw ";" ends a command, so the page says SEMICOLON for it (key-names.js), and the file's ";" is that key
+		if (wanted.has(';')) wanted.set('semicolon', wanted.get(';'));
+
+		// a new profile: nothing kept (the page's own pref for Ask before closing the page is turned off, which has nothing to do with the keys)
+		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch { /* storage blocked */ }" });
+		await chrome.navigate(url);
+		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
+		await chrome.evaluate(`['emupedia-half-life-settings/${entry}'].forEach((key) => localStorage.removeItem(key))`);
+		await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
+		const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);
+		try {
+			await chrome.waitFor(`window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${entry} running`);
+		} finally {
+			clearInterval(awake);
+		}
+		await sleep(4000);
+
+		const wrong = [], extra = [];
+		for (const [key, action] of wanted) {
+			const has = await binding(key);
+			if (has !== action) wrong.push(`${key} is "${has}", not "${action}"`);
+		}
+		for (const name of ENGINE_KEYS) {
+			if (wanted.has(name.toLowerCase())) continue;
+			const has = await binding(name);
+			if (has) extra.push(`${name} "${has}"`);
+		}
+		check(`${entry}: the keys of its kb_def.lst do what the file says`, wrong.length === 0, `(${wanted.size} keys; ${wrong.slice(0, 6).join('; ') || 'all as they should be'})`);
+		check(`${entry}: no other key is bound (no keypad arrows, no gamepad buttons of the engine's own)`, extra.length === 0, `(${extra.slice(0, 8).join('; ') || 'none'}${extra.length > 8 ? `, and ${extra.length - 8} more` : ''})`);
+	}
+} catch (error) {
+	console.error(`check failed: ${error.message}`);
+	failed = true;
+} finally {
+	await chrome.close();
+	await new Promise((resolve) => site.close(resolve));
+}
+console.log(failed ? '\nMISSED' : '\nevery entry starts with the keys of its kb_def.lst and no others');
+process.exit(failed ? 1 : 0);
