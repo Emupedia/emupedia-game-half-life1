@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // A ONE-TIME check, not a routine test: how the game's own menu is lettered, on the real engine: the text it writes itself (the default) or the pictures of the game (Retail's data has
-// the old pictures of the first Xash3D: gfx/shell/btns_main.bmp for the buttons and gfx/shell/head_*.bmp for the headings), and the Menu lettering option of the game bar's Game section
+// the old pictures of the first Xash3D: gfx/shell/btns_main.bmp for the buttons and gfx/shell/head_*.bmp for the headings), and the In-Game Menu Renderer option of the game bar's Game section
 // that chooses. It needs the game data (the emupedia-data-halflife1 folder, an argument) and a Chrome with a graphics card, so it is not part of `node --test`; run it again when
 // wasm/recipe/patches/mainui-button-art.patch or mainui-menu-text.patch, or wasm/web/menu-look.js, change.
 //
 //   node wasm/menu-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entry=hl1] [--keep=<folder for the pictures>]
 //
 // A Chrome with a window placed off the screen starts the entry (Retail by default, the only one whose data has the old pictures), opens the in-game menu with Escape and looks at it:
-//   - the option: the game bar's Game section lists Menu lettering, it starts at Text, and nothing is kept until it is changed;
-//   - it acts at once: Pictures, chosen in the game bar, changes what the open menu shows (many pixels of its column of buttons), and Text brings the first picture back;
+//   - the option: the game bar's Game section lists In-Game Menu Renderer, it starts at Fonts, and nothing is kept until it is changed;
+//   - it acts at once: Bitmaps, chosen in the game bar, changes what the open menu shows (many pixels of its column of buttons), and Fonts brings the first picture back;
 //   - the headings follow: the Configuration screen (opened with a click on its button, as a player does) has another heading with the pictures than with the text;
 //   - it is kept: the choice is in the shell's prefs (half-life.menulook);
 //   with the text, which is to look like the pictures it replaces (wasm/recipe/patches/mainui-underline-heading.patch, wasm/web/menu-text.js):
@@ -170,7 +170,7 @@ let failed = false;
 const check = (name, ok, detail) => { results.push(ok); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
 const save = (name, png) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `menu-${entry}-${name}.png`), Buffer.from(png, 'base64')); } };
-// the Menu lettering select of the game bar, as the settings panel acts on it
+// the In-Game Menu Renderer select of the game bar (Fonts: text, Bitmaps: pictures), as the settings panel acts on it
 const lettering = (value) => chrome.evaluate(`(() => { const s = document.getElementById('menulook'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 const command = (text) => chrome.evaluate(`__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`);
 const click = async (x, y) => {
@@ -198,12 +198,12 @@ try {
 		await wait(600);
 		[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game').click();
 		await wait(500);
-		const found = rows().find(([label]) => label === 'Menu lettering') || null;
+		const found = rows().find(([label]) => label === 'In-Game Menu Renderer') || null;
 		document.querySelector('#b-settings').click();
 		await wait(300);
 		return { found, kept: localStorage.getItem('half-life.menulook') };
 	})()`);
-	check('the Game section lists Menu lettering, and it starts at Text with nothing kept', listed.found?.[1] === 'Text' && listed.kept === null, JSON.stringify(listed));
+	check('the Game section lists In-Game Menu Renderer, and it starts at Fonts with nothing kept', listed.found?.[1] === 'Fonts' &&listed.kept === null, JSON.stringify(listed));
 
 	await chrome.evaluate(`document.getElementById('canvas').focus()`);
 	await escape();

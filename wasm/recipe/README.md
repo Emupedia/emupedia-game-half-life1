@@ -155,7 +155,7 @@ Results (2026-12-06, Docker Desktop, Windows):
   Configuration are 82 and 128 pixels wide at 1500x913 (a first version of the zoom without the change to `PicButton.cpp` made them 41 and 64, which the check catches). Custom game is
   the picture 62 of the table of buttons and the strip has 62 pictures (0 to 61), so it is written as text, as it always was; the old art has no button for it.
 - **The lettering switch (2026-12-08).** With the other four patches already in, only `libmenu.wasm` differs. On the real engine (Retail, in-game menu, `wasm/menu-check.mjs`), the game
-  bar's Menu lettering set to Pictures changes 18,509 pixels of the open menu's column of buttons at once, Text brings the first picture back exactly (0 pixels differ), and the heading
+  bar's Menu lettering (now In-Game Menu Renderer) set to Pictures (now Bitmaps) changes 18,509 pixels of the open menu's column of buttons at once, Text (now Fonts) brings the first picture back exactly (0 pixels differ), and the heading
   of Configuration, opened with a click as a player does, differs by 53,152 pixels between the two.
 - **What it does to the sound.** The Hazard Course tutorial walked for 40 s in Chrome, with a recorder on what the engine hands to the browser. Relative to the content of the voice
   lines (0.1 to 5 kHz), what lies between 5.8 and 10.5 kHz went from -18.2 dB to -27.6 dB, and what lies between 10.5 and 16 kHz from -21.1 dB to -43.8 dB. Nothing in an 11025 Hz

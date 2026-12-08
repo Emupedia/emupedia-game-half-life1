@@ -13,7 +13,7 @@ function make(saved) {
 	return { stored, select, sent, look, choose };
 }
 
-test('what is kept for the menu lettering means text, or pictures, and anything else is text', () => {
+test('what is kept for the In-Game Menu Renderer means text, or pictures, and anything else is text', () => {
 	assert.equal(lookOf('pictures'), 'pictures');
 	for (const other of ['text', '', 'Pictures', 'bogus', null, undefined, 0]) assert.equal(lookOf(other), 'text', String(other));
 });
@@ -67,7 +67,10 @@ test('the page without the control (a settings model that has none) has nothing 
 test('the control of the settings model is one select with the two choices, in the order of the list', () => {
 	assert.equal(MENU_LOOK_MODEL.split('id="menulook"').length - 1, 1);
 	const options = [...MENU_LOOK_MODEL.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
-	assert.deepEqual(options, [['text', 'Text'], ['pictures', 'Pictures']]);
-	assert.match(MENU_LOOK_MODEL, /<span>Menu lettering<\/span>/);
+	// the names are Fonts and Bitmaps, the values kept stay text and pictures (what was kept under the old names, Text and Pictures, still means the same)
+	assert.deepEqual(options, [['text', 'Fonts'], ['pictures', 'Bitmaps']]);
+	assert.match(MENU_LOOK_MODEL, /<span>In-Game Menu Renderer<\/span>/);
+	assert.match(MENU_LOOK_MODEL, /aria-label="In-Game Menu Renderer"/);
+	assert.doesNotMatch(MENU_LOOK_MODEL, /Menu lettering/);
 	for (const option of MENU_LOOK_MODEL.matchAll(/<option [^>]*data-help="([^"]*)"/g)) assert.ok(option[1].length > 20);
 });

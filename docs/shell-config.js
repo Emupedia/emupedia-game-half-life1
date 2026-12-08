@@ -88,8 +88,8 @@ const FORGET = 'Forget all data? This deletes the saved games, the key bindings 
 const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not lose the game you are in; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.';
 
 const SAVED_HELP = 'The games saved in this browser, exporting and importing them together with all your settings, and deleting everything the browser keeps: the saved games, the key bindings and the settings. The game files you downloaded stay.';
-const GAME_HELP ="How the game's menu looks (its lettering, background and title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
-const MENU_LOOK_HELP = "How the game's menu looks: its lettering, background and title.";
+const GAME_HELP ="How the game's menu looks (how it renders its buttons and headings, its background and its title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
+const MENU_LOOK_HELP = "How the game's menu looks: how it renders its buttons and headings (fonts or bitmaps), its background and its title.";
 
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
 const NOTHING_TO_IMPORT = 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data. A saved game or a config file on its own cannot be imported: in the ZIP file the saved games are in folders named after the entry (hc/valve/save/NAME.sav, with NAME.bmp beside it) and the settings are the file valve/config.cfg of that folder.';
@@ -158,7 +158,7 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
 				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda' },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
-				// the Game section: how the menu of the game is lettered (menu-look.js), the switches of its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
+				// the Game section: how the menu of the game is rendered, In-Game Menu Renderer (menu-look.js), the switches of its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
 				game: {
 					value: () => '',
 					help: data ? GAME_HELP : MENU_LOOK_HELP,
