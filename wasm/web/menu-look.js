@@ -1,5 +1,6 @@
-// How the engine's own menu is lettered: its buttons and headings written in its own font (Text, the default), or drawn from the pictures that the game has for them (Pictures:
-// Half-Life: Retail brings the old pictures of the first Xash3D, the other entries the ones that come with the engine). The menu library (libmenu.wasm, recipe/patches/
+// How the engine's own menu is rendered (the In-Game Menu Renderer row): its buttons and headings written in its own font (Fonts, the default), or drawn from the bitmap pictures that the game has
+// for them (Bitmaps: Half-Life: Retail brings the old pictures of the first Xash3D, the other entries the ones that come with the engine). The values kept stay 'text' and 'pictures', as they
+// were when the row was called Menu lettering with the choices Text and Pictures, so what was kept still means the same. The menu library (libmenu.wasm, recipe/patches/
 // mainui-menu-text.patch) has a cvar for it, ui_render_text (1: text, 0: pictures), which it reads every time it draws, so that the choice of the game bar acts at once, with the menu
 // open and without a restart. The choice is kept in the shell's prefs, with the game bar's other choices (and goes with Export data), and the engine is told when it is up.
 
@@ -11,11 +12,11 @@ const KEY = 'menulook';
 export const lookOf = (value) => (value === 'pictures' ? 'pictures' : 'text');
 
 /** The control of the settings model of the game bar (options.stage.model): one select, which the Game section lists. */
-export const MENU_LOOK_MODEL = `<label class="pick" title="How the menu of the game writes its buttons and headings: in its own font, or with the pictures that the game has for them.">
-  <span>Menu lettering</span>
-  <select id="menulook" aria-label="Menu lettering">
-    <option value="text" data-help="The menu writes its buttons and headings itself, in one font, the same in every game. The default.">Text</option>
-    <option value="pictures" data-help="The menu draws the pictures that the game has for its buttons and headings: Half-Life: Retail brings the old ones of the first Xash3D, the other games the ones that come with the engine.">Pictures</option>
+export const MENU_LOOK_MODEL = `<label class="pick" title="How the menu of the game renders its buttons and headings: with its own fonts, or with the bitmap pictures that the game has for them.">
+  <span>In-Game Menu Renderer</span>
+  <select id="menulook" aria-label="In-Game Menu Renderer">
+    <option value="text" data-help="The menu writes its buttons and headings itself, with one font, the same in every game. The default.">Fonts</option>
+    <option value="pictures" data-help="The menu draws the bitmap pictures that the game has for its buttons and headings: Half-Life: Retail brings the old ones of the first Xash3D, the other games the ones that come with the engine.">Bitmaps</option>
   </select>
 </label>
 `;

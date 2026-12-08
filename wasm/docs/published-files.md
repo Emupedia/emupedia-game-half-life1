@@ -32,13 +32,13 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `keys.js` | wasm/web/keys.js | copied | eb4efe5ad4fbafab3ef599fecf8bf3afbfdc80fbec9882c7168e4721d5c47da7 |
 | `launcher.js` | wasm/web/launcher.js | copied | a3238bfeb017bb442b1e4c05afb7d973b07fe53c18ae2b21183f346739081cbd |
 | `menu-art.js` | wasm/web/menu-art.js | copied | efe6ec8bd78999851ed8a28b73decba4ecc4c57f7afc72e0f66464e871b97001 |
-| `menu-look.js` | wasm/web/menu-look.js | copied | 1f80c7b3795c8763eb98b6a8b87642038b1fcc29842a06b444d3825c8351ab5a |
+| `menu-look.js` | wasm/web/menu-look.js | copied | 09d7c1283542fc5256c9e6ee453d48682b850eac0ae796df5df14764e61af128 |
 | `menu-text.js` | wasm/web/menu-text.js | copied | 67b8183e94d7100b299c2dce9c79327f787da0f5431e46edc03c333cd0d541ae |
 | `resize-guard.js` | wasm/web/resize-guard.js | copied | e98cd95b0ff7e102a72f9afca2bc4dffa5596fda3c1dd3a22c914bdbc89f6d65 |
 | `saves.js` | wasm/web/saves.js | copied | a072679c5eda8e0f724d3a264f8955b2bd6d955833d4fd5fc1c863ded3a614e9 |
 | `select-pref.js` | wasm/web/select-pref.js | copied | 88f5b6bfed63426810cdad774beb5a9ad0094759183cc45f9cdcaba06f65c990 |
 | `settings.js` | wasm/web/settings.js | copied | 7d8ee32d6397d46d86e531b04509b744d030693161aa9fc91d10d38b8c0b51c7 |
-| `shell-config.js` | wasm/web/shell-config.js | copied | dbe05a08f272347e022518eb889c913435da0f2b18970307763fc513db4ad218 |
+| `shell-config.js` | wasm/web/shell-config.js | copied | 1fa2b8ed3735456fa9b640d88f1f1b0de9c27010dd7124257ab3c612466ee66b |
 | `shell/aspect.js` | wasm/shell at ba15c27 | copied | 478f1d5d5b67f5e8225e26d830858709630f1344c036808f8898e377993e765a |
 | `shell/bar.js` | wasm/shell at ba15c27 | copied | a88da3fd3d495c4b0fcfb98c0e047b2616ebdecc2b0ae90d715aadd011075171 |
 | `shell/canvas-shell.js` | wasm/shell at ba15c27 | copied | 5356ce4371aed5f30102736e5cdb8e09a7886845d11d82cb4106b1c8cb5f7e0e |
