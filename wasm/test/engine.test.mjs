@@ -69,6 +69,18 @@ test('zip contents and plain files land where the game expects them', async () =
 	assert.equal(started.game.id, 'hl1');
 });
 
+// Retail's valve.rc never runs its default.cfg, so a new game had the engine's own keys and no WASD; the page gives it those of its kb_def.lst, which the Use Defaults of the Controls screen binds
+test('a game that has a kb_def.lst starts with its keys, and the quick save keys in the words of the menu', async () => {
+	const list = new TextEncoder().encode('"w"\t"+forward"\r\n"F6"\t"savequick"\r\n');
+	const unzip = async (bytes) => (new TextDecoder().decode(bytes).endsWith('hl1.zip') ? [{ path: 'valve/gfx/shell/kb_def.lst', bytes: list }] : []);
+	let started;
+	await createLauncher({ games: GAMES, load: async (url) => new TextEncoder().encode(url), unzip, start: async (x) => { started = x; }, show: screen() }).start('hl1');
+	const config = new TextDecoder().decode(started.files.get('valve/config.cfg'));
+	assert.match(config, /\nunbindall\nbind "w" "\+forward"\n/);
+	assert.equal(config.split('bind "F6"').length - 1, 1);
+	assert.match(config, /bind "F6" "save quick"\nbind "F7" "load quick"\n$/);
+});
+
 test('the quick save keys are put back before the game starts', async () => {
 	const encode = (text) => new TextEncoder().encode(text);
 	let started;

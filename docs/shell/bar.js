@@ -18,6 +18,7 @@
 // What the game gives is described at createShell (shell.js): its menu rows and views, the keys it can remap, its data for export and import, and its texts.
 
 import { SCANCODES, browserOnlyKey } from './keymap.js';
+import { capFile } from './cap-files.js';
 import { groupActions, keysByAction, planClear, planRebind } from './gamekeys.js';
 import * as ini from './ini.js';
 import { makeZip, readZip } from './zip.js';
@@ -939,25 +940,8 @@ function describeChoice(d) {
 
 // ---- How to play: the keys and the mouse buttons as the game's INI file has them now, drawn with the keys of keys/ (see README.md); the game's own parts come from menu.howTo -------------------------
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const DIGIT_CAPS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
-// the file (keys/NAME.svg) that shows a key, by its KeyboardEvent.code; the keys of the number pad are the set's own keypad-* ones, as on a real pad (the digit with Home, End, the arrows,
-// PgUp ... under it, a double wide 0, a "+" two keys tall, style.css gives that one its height); the keys that are two keys tall on a keyboard (Enter and the keypad's Enter) have none
-// and are drawn as text on a key of the same look
-const CAP_FILES = {
-  Escape: 'ESC', Backspace: 'BACKSPACE', Tab: 'TAB', CapsLock: 'CAPS_LOCK', ShiftLeft: 'SHIFT', ShiftRight: 'SHIFT', ControlLeft: 'CTRL', ControlRight: 'CTRL',
-  AltLeft: 'ALT', AltRight: 'ALT', Space: 'SPACE', NumLock: 'num-lock', ScrollLock: 'scroll-lock', Home: 'HOME', End: 'END', PageUp: 'PAGE_UP', PageDown: 'PAGE_DOWN',
-  Insert: 'INSERT', Delete: 'DELETE', ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Minus: 'MINUS', Equal: 'PLUS', BracketLeft: 'OPEN_BRACKET',
-  BracketRight: 'CLOSED_BRACKET', Semicolon: 'SEMICOLON', Quote: 'QUOTES', Backquote: 'BACKTICK', Backslash: 'BACK_SLASH', IntlBackslash: 'BACK_SLASH', Comma: 'COMMA',
-  Period: 'PERIOD', Slash: 'FORWARD_SLASH', NumpadAdd: 'keypad-plus', NumpadSubtract: 'keypad-minus', NumpadMultiply: 'keypad-asterix', NumpadDivide: 'keypad-slash', NumpadDecimal: 'keypad-period',
-};
-function capFile(code) {
-  let m;
-  if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
-  if ((m = /^Digit(\d)$/.exec(code))) return DIGIT_CAPS[Number(m[1])];
-  if (/^F(?:[1-9]|1[0-2])$/.test(code)) return code;
-  if ((m = /^Numpad(\d)$/.exec(code))) return `keypad-${m[1]}`;
-  return CAP_FILES[code] || null;
-}
+// the file (keys/NAME.svg) that shows a key, by its KeyboardEvent.code: cap-files.js, the key pictures of the speedflips set under the names they have there; a key with none (the two tall
+// Enters) is drawn as text on a key of the same look
 // the key the game means by a scancode: the one that is not on the keypad, or on the right, when two share it (the arrows and the keypad are one key to the game)
 function codeOfScan(sc) {
   const codes = Object.entries(SCANCODES).filter(([, v]) => v === sc).map(([c]) => c);
@@ -970,12 +954,13 @@ const capCode = (code, name) => {
 const capScan = (sc) => capCode(codeOfScan(sc), keyLabel(sc));
 const capText = (name) => `<span class="cap cap-text" title="${esc(name)}">${esc(name)}</span>`;           // a key drawn as text, of the same look
 // the colour of what a button does, the same for the key, the mouse button and the dot: 0 guns, 1 special weapon, 2 change weapon, 3 mega bomb
-const dot = (a) => `<span class="dot a${a}" aria-hidden="true"></span>`;
+const dot = (a) => `<span class="dot${tint(a)}" aria-hidden="true"></span>`;
 const keyRow = (caps, text, a) => `<li>${caps.startsWith('<span class="caps') ? caps : `<span class="caps">${caps}</span>`}<span class="what">${a === undefined ? '' : dot(a)}${text}</span></li>`;
+const tint = (a) => (a === undefined ? '' : ` a${a}`);                 // (a button that does nothing has none: it is grey)
 const mouseSvg = (acts) => `<svg class="mouse" viewBox="0 0 64 88" aria-hidden="true">`
   + '<rect class="mbody" x="4" y="4" width="56" height="80" rx="26"/>'
-  + `<path class="mbtn a${acts[0]}" d="M4 30A26 26 0 0 1 30 4H31V40H4Z"/><path class="mbtn a${acts[1]}" d="M60 30A26 26 0 0 0 34 4H33V40H60Z"/>`
-  + `<rect class="mbtn a${acts[2]}" x="28" y="14" width="8" height="18" rx="4"/><path class="mline" d="M4 40H60"/></svg>`;
+  + `<path class="mbtn${tint(acts[0])}" d="M4 30A26 26 0 0 1 30 4H31V40H4Z"/><path class="mbtn${tint(acts[1])}" d="M60 30A26 26 0 0 0 34 4H33V40H60Z"/>`
+  + `<rect class="mbtn${tint(acts[2])}" x="28" y="14" width="8" height="18" rx="4"/><path class="mline" d="M4 40H60"/></svg>`;
 function howToHtml() {
   const how = menu.howTo || {};
   const steering = sel('control') ? sel('control').value : '1';
@@ -1013,25 +998,42 @@ function howToGameKeysHtml() {
     return code ? capCode(code, gameKeys.label(key)) : capText(gameKeys.label(key));
   };
   const keysOf = keysByAction(bindings, actions, gameKeys.label);
+  const keyboardKeys = (id) => (keysOf.get(id) || []).filter((key) => !mouseKeys.has(key));
+  // what a part of the game draws itself (menu.howTo.keyboard: the keys of the movement as the clusters of a keyboard) is not listed again below: a pair of an action and a key that it drew is left out
+  const drawn = new Set();
+  const draw = ([id, key]) => { drawn.add(`${id}\n${key}`); return cap(key); };
+  const cluster = ({ up, down, left, right }) => {
+    const at = (entry) => (entry ? draw(entry) : '<span></span>');                 // (a place with no key is blank, so that the others keep theirs)
+    return `<span class="caps arrows"><span></span>${at(up)}<span></span>${at(left)}${at(down)}${at(right)}</span>`;
+  };
+  const keyboardRows = menu.howTo?.keyboard?.({ keysOf: keyboardKeys, cluster, capCode, capText, row: keyRow, label: gameKeys.label }) || '';
+  const keyboardSec = keyboardRows ? `<section class="how-sec"><h3>Keyboard</h3><ul class="how-keys">${keyboardRows}</ul></section>` : '';
   const sections = groupActions(actions).map(({ group, actions: inGroup }) => {
     const rows = inGroup
-      .map((action) => ({ action, keys: (keysOf.get(action.id) || []).filter((key) => !mouseKeys.has(key)) }))
+      .map((action) => ({ action, keys: keyboardKeys(action.id).filter((key) => !drawn.has(`${action.id}\n${key}`)) }))
       .filter(({ keys }) => keys.length)
       .map(({ action, keys }) => keyRow(keys.map(cap).join(''), esc(action.label)));
     return rows.length ? `<section class="how-sec"><h3>${esc(group)}</h3><ul class="how-keys">${rows.join('')}</ul></section>` : '';
   }).join('');
   const labelOf = new Map(actions.map((a) => [a.id, a.label]));
+  // the mouse as Raptor's page shows it: a picture of the mouse with its buttons in the colour of what they do, and a list of the buttons that do something, each with the same coloured dot.
+  // A colour goes to an action, the first four in the order of the buttons (more would repeat them: the list has the names)
   const buttons = mouseButtons.filter((b) => labelOf.has(bindings[b.key]));
+  const colours = [...new Set(buttons.map((b) => bindings[b.key]))];
+  const tintOf = (key) => (labelOf.has(bindings[key]) ? colours.indexOf(bindings[key]) % 4 : undefined);
+  const wheel = ['MWHEELUP', 'MWHEELDOWN'].find((key) => tintOf(key) !== undefined);
   const mouseSec = buttons.length
-    ? `<section class="how-sec"><h3>Mouse</h3><ul class="how-list">${buttons.map((b) => `<li><b>${esc(b.label)}</b><span class="what">${esc(labelOf.get(bindings[b.key]))}</span></li>`).join('')}</ul></section>` : '';
-  const kit = { capCode, capText, row: keyRow };
+    ? `<section class="how-sec"><h3>Mouse</h3><div class="how-mouse">${mouseSvg([tintOf('MOUSE1'), tintOf('MOUSE2'), tintOf('MOUSE3') ?? (wheel ? tintOf(wheel) : undefined)])}`
+      + `<ul class="how-list">${buttons.map((b) => `<li><b>${esc(b.label)}</b><span class="what">${dot(tintOf(b.key))}${esc(labelOf.get(bindings[b.key]))}</span></li>`).join('')}</ul></div>`
+      + `${menu.howTo?.mouseNote ? `<p class="how-note">${menu.howTo.mouseNote}</p>` : ''}</section>` : '';
+  const kit = { capCode, capText, row: keyRow, touchOff: sel('touchmode')?.value === 'off' };
   const barLine = barMini ? 'The Emupedia icon in its corner opens the game bar.' : pinned ? `The game bar stays along the ${barPos} edge of the picture.` : `The game bar comes when the pointer is near the ${barPos} edge of the picture.`;
   const leaveLine = core.askLeave ? ' Closing or reloading the page (Ctrl+W, F5, the cross of the tab) asks first; in fullscreen Ctrl+W does nothing.' : '';
   const pageSec = `<section class="how-sec"><h3>This page</h3><ul class="how-keys compact">${keyRow(capCode('F11', 'F11'), 'Fullscreen (or the button of the game bar)')}</ul>`
     + `<p class="how-note">${barLine} Keys and buttons are changed under Controls in the settings.${leaveLine}</p></section>`;
   // (the game's bindings are known once its engine runs: before that the page says so, and the lists below are what there is)
   const waiting = gameKeysOn() ? '' : '<p class="how-note">The game has not started yet: the keys it uses are listed here once it runs.</p>';
-  return `<div class="how">${waiting}${sections}${mouseSec}${menu.howTo?.more?.(kit) || ''}${pageSec}</div>`;
+  return `<div class="how">${waiting}${mouseSec}${keyboardSec}${sections}${menu.howTo?.more?.(kit) || ''}${pageSec}</div>`;
 }
 
 // the text of one block of #help-about (data-about: game or emupedia: the logo, the name and the description); the game may change its own first

@@ -1,6 +1,6 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
-import { DATA_BASE, GAMES, HD_BACKGROUND, sizeLabel, totalBytes } from './games.js';
+import { ANIMATED_TITLE, DATA_BASE, GAMES, HD_BACKGROUND, sizeLabel, totalBytes } from './games.js';
 import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
@@ -14,6 +14,8 @@ import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
 import { bindMenuArt } from './menu-art.js';
 import { bindMenuLook } from './menu-look.js';
+import { bindTouch } from './touch.js';
+import { loadTitleImages, startTitle } from './title-banner.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
 import { QUICK_KEYS } from './keys.js';
@@ -72,6 +74,8 @@ quietResize();
 const menuLook = bindMenuLook({ prefs: shell.prefs, select: $('#menulook'), command: (text) => engine.command(text) });
 // and its background and title (the same section)
 const menuArt = bindMenuArt({ prefs: shell.prefs, background: $('#hdbackground'), title: $('#animatedtitle'), command: (text) => engine.command(text) });
+// and whether its touch controls are used (Controls, Touch controls): automatic is for a device whose main pointer is a finger
+const touch = bindTouch({ prefs: shell.prefs, select: $('#touchmode'), command: (text) => engine.command(text), coarse: () => matchMedia('(pointer: coarse)').matches });
 
 // ---- intro: the Sierra and Valve films once, then the looping logo
 
@@ -87,11 +91,30 @@ function film(name, options = {}) {
 	return video;
 }
 
-function showLogo() {
+// the title of the game's menu, drawn as the game draws it (title-banner.js) from the pictures that every game starts with, which the browser keeps for the game; with Animated title Off in
+// the game bar the menu has none, and when the pictures cannot be had the page falls back to its film
+const titleCanvas = $('.container .title');
+let title = null;
+const windowSize = () => ({ width: Math.round(document.documentElement.clientWidth * devicePixelRatio), height: Math.round(document.documentElement.clientHeight * devicePixelRatio) });
+
+function showFilmLogo() {
 	const video = film('logo.mp4', { loop: true, muted: true });
 	logo.replaceChildren(video);
 	video.start();
 }
+
+async function showLogo() {
+	if (shell.prefs.get('animatedtitle', 'on') === 'off') return;
+	try {
+		const files = new Map((await readZip(await loadFile(DATA_BASE + ANIMATED_TITLE.url, ANIMATED_TITLE.bytes, () => {}))).map(({ path, bytes }) => [path, bytes]));
+		const images = await loadTitleImages(files);
+		if (!landing) return;                                                      // (a game started while the pictures came)
+		title = startTitle({ canvas: titleCanvas, images, size: windowSize });
+	} catch {
+		if (landing) showFilmLogo();
+	}
+}
+addEventListener('resize', () => title?.resize());
 
 function playIntro() {
 	let seen = false;
@@ -169,6 +192,8 @@ const launcher = createLauncher({
 	forget: forgetFile,
 	start: ({ game, files }) => {
 		stopFilms();
+		title?.stop();
+		title = null;
 		container.hidden = true;
 		landing = false;
 		releaseBackdrop(backdrop); // the game has the screen: the picture's 24 MB are given back
@@ -198,6 +223,7 @@ const launcher = createLauncher({
 			shell.picture.apply();                      // the engine is up: it is asked for the picture size the player chose (Full asks nothing)
 			menuLook.apply();                           // and told how the player wants its menu lettered (it starts with text)
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
+			touch.apply();                              // and whether its touch controls are used (it starts without)
 		}, (error) => {
 			shell.stop();
 			throw error;

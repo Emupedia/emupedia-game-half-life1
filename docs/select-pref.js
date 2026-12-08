@@ -1,5 +1,6 @@
-// A select of the game bar that is kept in the shell's prefs and told to the engine as a console command: the choices of the menu's look (menu-look.js, menu-art.js). It starts at what
-// the prefs kept, a change is kept and told at once, and the engine is told what is kept when it is up.
+// A control of the game bar that is kept in the shell's prefs and told to the engine as a console command: the choices of the menu's look (menu-look.js, menu-art.js). It starts at what
+// the prefs kept, a change is kept and told at once, and the engine is told what is kept when it is up. A select is for a choice of several (the game bar lists its choices in a view of
+// their own), a switch for an On and an Off (it is a row that is a switch).
 
 /**
  * prefs: the shell's { get(name, fallback), set(name, value) }; key: the name kept in them; fallback: the value when nothing is kept; normalize(value): the kept value that a value
@@ -20,6 +21,29 @@ export function bindSelectPref({ prefs, key, fallback, normalize, select, say })
 	return {
 		apply() {
 			say(select ? normalize(select.value) : kept());
+		}
+	};
+}
+
+/**
+ * The same for a switch: a button of the settings model whose aria-pressed is the state, which the game bar shows as a switch and clicks (the shell's toggleRow). The kept values are `on`
+ * and `off`: normalize(value) says which one a value means; the button starts at what the prefs kept, and a click turns it, keeps what it turned to and tells the engine at once.
+ */
+export function bindTogglePref({ prefs, key, normalize, button, say, on = 'on', off = 'off' }) {
+	const kept = () => normalize(prefs.get(key, on));
+	const state = () => (button.getAttribute('aria-pressed') === 'true' ? on : off);
+	if (button) {
+		button.setAttribute('aria-pressed', String(kept() === on));
+		button.addEventListener('click', () => {
+			const value = state() === on ? off : on;
+			button.setAttribute('aria-pressed', String(value === on));
+			prefs.set(key, value);
+			say(value);
+		});
+	}
+	return {
+		apply() {
+			say(button ? state() : kept());
 		}
 	};
 }

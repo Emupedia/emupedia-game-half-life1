@@ -70,6 +70,15 @@ body {
 	cursor: pointer;
 }
 
+/* the animated title: drawn on the whole window as the menu's own is, a logo that drifts and blinks and a row of large blurred pictures behind it, from the pictures of the game */
+.container .title {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
 .container .logo {
 	position: absolute;
 	top: calc(var(--u) * 70);
@@ -114,6 +123,8 @@ body {
 	text-shadow: 0 0 calc(var(--u) * 2) rgba(240, 180, 24, 0.6);
 	transition: text-shadow 0.5s linear;
 	cursor: pointer;
+	/* the menu adds the name to the picture (ETF_ADDITIVE): over the HD background the gold of the text comes out brighter than the colour itself, as it does there */
+	mix-blend-mode: plus-lighter;
 }
 
 .container .menu button:hover, .container .menu button:focus-visible {
@@ -131,6 +142,7 @@ body {
 	color: #7f7f7f;
 	text-shadow: none;
 	cursor: default;
+	mix-blend-mode: normal;
 }
 
 .container progress, .container .status, .container .error {
