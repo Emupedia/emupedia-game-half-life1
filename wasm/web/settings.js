@@ -2,6 +2,8 @@
 // a settings screen is confirmed, when it quits, and when asked to. A copy goes into localStorage, which can still be written while the
 // page is closing. Each menu entry has its own, like its saved games: the data sets ship different keys and brightness.
 
+import { keysFromData } from './keys.js';
+
 // video.cfg is left out: it holds the window's size and mode, which are the browser's business
 const FILES = ['valve/config.cfg', 'valve/opengl.cfg'];
 
@@ -98,7 +100,10 @@ export function createSettings(id, { storage, warn = console.warn, later = (task
 				}
 			}
 			for (const path of FILES) {
-				if (typeof texts[path] === 'string') files.set(path, new TextEncoder().encode(texts[path]));
+				if (typeof texts[path] !== 'string') continue;
+				// a stored config whose keys are the engine's own (a game played before the first game started with its own keys) goes after the data's, without them: keys.js, keysFromData
+				const data = path === 'valve/config.cfg' && files.has(path) ? new TextDecoder().decode(files.get(path)) : null;
+				files.set(path, new TextEncoder().encode(keysFromData(data, texts[path]) ?? texts[path]));
 			}
 		},
 

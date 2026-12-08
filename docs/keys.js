@@ -63,3 +63,50 @@ function appendToConfig(files, text) {
 	patched.set(added, config.length);
 	files.set('valve/config.cfg', patched);
 }
+
+// ---- a stored config that is the engine's own
+// A game played before the first game started with its own keys has the engine's table of keys in the config.cfg that the page kept (nothing of the player's: a new game started with the
+// table, and the engine writes whatever it has), and that stored copy goes over the data's own config, so the player kept the engine's keys, with no WASD, for ever, while the Use Defaults of the
+// Controls screen gave the keys of the data. A stored config whose keys are those of the engine's table, and no others, is the engine's and not the player's.
+
+// the keys of the engine that do something (engine/client/keys.c, keynames[]: the others are unbound), and the two that the page binds itself (QUICK_KEYS)
+const ENGINE_KEYS = new Map([
+	['ESCAPE', 'cancelselect'], ['SPACE', '+jump'], ['UPARROW', '+forward'], ['DOWNARROW', '+back'], ['LEFTARROW', '+left'], ['RIGHTARROW', '+right'], ['ALT', '+strafe'], ['CTRL', '+attack'],
+	['SHIFT', '+speed'], ['F1', 'cmd help'], ['F2', 'menu_savegame'], ['F3', 'menu_loadgame'], ['F4', 'menu_controls'], ['F5', 'menu_creategame'], ['F6', 'savequick'], ['F7', 'loadquick'],
+	['F8', 'stop'], ['F10', 'menu_main'], ['F12', 'snapshot'], ['DEL', '+lookdown'], ['PGDN', '+lookup'], ['END', 'centerview'], ['MOUSE1', '+attack'], ['MOUSE2', '+attack2'],
+	['KP_UPARROW', '+forward'], ['KP_LEFTARROW', '+left'], ['KP_RIGHTARROW', '+right'], ['KP_END', 'centerview'], ['KP_DOWNARROW', '+back'], ['KP_PGDN', '+lookup'], ['KP_DEL', '+lookdown'],
+	['PAUSE', 'pause'], ['A_BUTTON', '+jump'], ['B_BUTTON', '+use'], ['X_BUTTON', '+reload'], ['Y_BUTTON', 'impulse 100'], ['BACK', 'pause'], ['START', 'cancelselect'], ['STICK1', '+speed'],
+	['STICK2', '+duck'], ['L1_BUTTON', '+duck'], ['R1_BUTTON', '+attack'], ['DPAD_UP', 'impulse 201'], ['DPAD_DOWN', 'lastinv'], ['DPAD_LEFT', 'invprev'], ['DPAD_RIGHT', 'invnext'],
+	['L2_BUTTON', '+speed'], ['R2_BUTTON', '+attack2'], ['LTRIGGER', '+speed'], ['RTRIGGER', '+attack2']
+]);
+const PAGE_KEYS = new Map(Object.entries(KEYS).map(([key, action]) => [key.toUpperCase(), action.toLowerCase()]));
+
+// a line of a config that binds a key: the key and the action, each with or without quotes ("bind ESCAPE "cancelselect"" as the engine writes it, "bind "w" "+forward"" as the page does)
+const BIND = /^[ \t]*bind[ \t]+(?:"([^"]*)"|(\S+))[ \t]+(?:"([^"]*)"|(\S+))[ \t]*(?:\/\/.*)?$/i;
+const lines = (text) => text.split(/\r?\n/);
+
+/** Whether the keys of a stored config.cfg are the engine's own: every key it binds is one of the engine's table with the action that the table gives it (or one that the page binds itself,
+ * Quick save and Quick load), and none is unbound. A config with no keys has none of the player's either. */
+export function engineKeysOnly(config) {
+	for (const line of lines(config)) {
+		if (/^[ \t]*unbind[ \t]/i.test(line)) return false;
+		const match = BIND.exec(line);
+		if (!match) continue;
+		const key = (match[1] ?? match[2]).toUpperCase(), action = (match[3] ?? match[4]).toLowerCase();
+		if (ENGINE_KEYS.get(key)?.toLowerCase() !== action && PAGE_KEYS.get(key) !== action) return false;
+	}
+	return true;
+}
+
+const withoutKeys = (config) => lines(config).filter((line) => !/^[ \t]*(bind|unbind|unbindall)\b/i.test(line)).join('\n');
+
+/**
+ * The config.cfg that a game with the data's config (dataConfig, as text, with the keys of its kb_def.lst that addDefaultKeys appended) starts with when its stored config (stored, text) is
+ * the engine's own (engineKeysOnly): the data's, then what else the player set (the keys of the stored one left out). null when there is nothing to do: the stored config has keys of the
+ * player's, or the data has no keys of its own to bring (no kb_def.lst: Day One has its keys in its default.cfg, which the stored copy has already, as the engine wrote them).
+ */
+export function keysFromData(dataConfig, stored) {
+	if (typeof dataConfig !== 'string' || typeof stored !== 'string') return null;
+	if (!/^[ \t]*unbindall[ \t]*$/im.test(dataConfig) || !engineKeysOnly(stored)) return null;
+	return `${dataConfig.replace(/\s*$/, '')}\n${withoutKeys(stored)}`;
+}

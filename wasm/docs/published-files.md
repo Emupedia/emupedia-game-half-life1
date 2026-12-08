@@ -29,7 +29,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `index.html` | wasm/web/index.html | copied | 74f6c6fbb628ec1183094ceab3fc14b709befc0404e8dd029021d8fe888806fd |
 | `key-lists.js` | wasm/web/key-lists.js | copied | 9b5c8f74650fa1e7baa61bf63e956c23c63bd470c9ceb0891a79c921fb63586f |
 | `key-names.js` | wasm/web/key-names.js | copied | 53902f906843db41ecbce2ff69d2c96a24eeceda012268ee28131c51f99e9b5d |
-| `keys.js` | wasm/web/keys.js | copied | f87e1cd698daf5ef9816bc3f4ddb96faad78e313fedf79edc66c4d7cbeb812f9 |
+| `keys.js` | wasm/web/keys.js | copied | eb4efe5ad4fbafab3ef599fecf8bf3afbfdc80fbec9882c7168e4721d5c47da7 |
 | `launcher.js` | wasm/web/launcher.js | copied | a3238bfeb017bb442b1e4c05afb7d973b07fe53c18ae2b21183f346739081cbd |
 | `menu-art.js` | wasm/web/menu-art.js | copied | efe6ec8bd78999851ed8a28b73decba4ecc4c57f7afc72e0f66464e871b97001 |
 | `menu-look.js` | wasm/web/menu-look.js | copied | 1f80c7b3795c8763eb98b6a8b87642038b1fcc29842a06b444d3825c8351ab5a |
@@ -37,7 +37,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `resize-guard.js` | wasm/web/resize-guard.js | copied | e98cd95b0ff7e102a72f9afca2bc4dffa5596fda3c1dd3a22c914bdbc89f6d65 |
 | `saves.js` | wasm/web/saves.js | copied | a072679c5eda8e0f724d3a264f8955b2bd6d955833d4fd5fc1c863ded3a614e9 |
 | `select-pref.js` | wasm/web/select-pref.js | copied | 88f5b6bfed63426810cdad774beb5a9ad0094759183cc45f9cdcaba06f65c990 |
-| `settings.js` | wasm/web/settings.js | copied | cc5356358894b15c7cb4b9a23bc4f14d9238a831ffaf6f63e9c3d6713d86c454 |
+| `settings.js` | wasm/web/settings.js | copied | 7d8ee32d6397d46d86e531b04509b744d030693161aa9fc91d10d38b8c0b51c7 |
 | `shell-config.js` | wasm/web/shell-config.js | copied | 1a1b009cfd0416c7c62c82680798e094823d33bdd29c42e19c817930214d37a3 |
 | `shell/aspect.js` | wasm/shell at f927b75 | copied | 8b1f6ae92f8b681e5ef35b9ac26ff19da6605cfb42449d4ce14fba275d50c6cb |
 | `shell/bar.js` | wasm/shell at f927b75 | copied | 5ba9d8f4fd00f786112ac034a13141bd9fe590b3cbceb0d57b900557870371f1 |
