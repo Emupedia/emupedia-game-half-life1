@@ -1,0 +1,174 @@
+Draws the old button pictures (gfx/shell/btns_main.bmp) as they were drawn: without a yellow line under every button, and sharp.
+
+The menu draws a button from the strip of pictures in btns_main.bmp whenever that file is there, and Retail's data has it. Two things were wrong with what it drew.
+
+  - UI_LoadBmpButtons cleared the first row of every picture ("fix misaligned gearbox btns") and the gaps between them with zeros. For a 32-bit picture, which that was written for,
+    zero is transparent black. The strip of Retail is an 8-bit picture whose palette starts with yellow (255, 252, 0; black is 255), so the cleared rows were drawn as a yellow line
+    the width of the button under every one of them. They are cleared with the darkest colour of the palette now.
+  - The pictures are 156 x 26 for 640 x 480 and the menu draws them at 1024 x 768 size, which is 1.6 times as big or more, by a fraction: every pixel of the art was smeared over
+    its neighbours. UI_LoadBmpButtons makes every pixel a square of zoom x zoom pixels first, zoom being the least whole number that is not smaller than the enlargement (3 at most),
+    and the menu draws that a little smaller, so that the pixels stay as sharp as the art made them. The name of the picture has the zoom in it, because the engine finds a picture
+    again by its name and a new size of the window can have another zoom.
+  - A button with a picture of its own (Touch, Gamepad: CMenuPicButton::SetPicture with a file name) took the width of its source rectangle from the strip. It is the width of its own
+    picture now, so that the zoom of the strip does not squash it.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/Btns.cpp b/3rdparty/mainui/Btns.cpp
+index 422d7c2..d1c2940 100644
+--- a/3rdparty/mainui/Btns.cpp
++++ b/3rdparty/mainui/Btns.cpp
+@@ -39,6 +39,50 @@ static int UI_GetBlockHeight( int button_height, int points[3], int &empty_heigh
+ 	return height;
+ }
+ 
++// The byte that blank rows of an 8-bit picture are filled with: the index of the darkest colour of its palette, and 0 for a picture that has none. The first colour of a palette is
++// not always black: in Retail's btns_main.bmp it is yellow (black is 255), and the rows that were filled with 0 here were drawn as a yellow line under every button.
++static byte UI_BlankByte( CBMP *bmp )
++{
++	const bmp_t *hdr = bmp->GetBitmapHdr();
++
++	if( hdr->bitsPerPixel != 8 || hdr->bitmapHeaderSize != BI_SIZE )
++		return 0;
++
++	const rgbquad_t *palette = bmp->GetPaletteData();
++	const int count = ( hdr->colors > 0 && hdr->colors < 256 ) ? hdr->colors : 256;
++	int darkest = 0, darkestSum = 3 * 256;
++
++	for( int i = 0; i < count; i++ )
++	{
++		const int sum = palette[i].r + palette[i].g + palette[i].b;
++
++		if( sum < darkestSum )
++		{
++			darkestSum = sum;
++			darkest = i;
++		}
++	}
++
++	return darkest;
++}
++
++// rows rows of src (width pixels of bytes bytes each) into dst, every pixel repeated zoom times across and every row zoom times down
++static void UI_ZoomRows( byte *dst, int dst_stride, const byte *src, int src_stride, int width, int rows, int bytes, int zoom )
++{
++	for( int y = 0; y < rows; y++ )
++	{
++		byte *row = dst + y * zoom * dst_stride;
++		const byte *in = src + y * src_stride;
++
++		for( int x = 0; x < width; x++ )
++			for( int z = 0; z < zoom; z++ )
++				memcpy( row + ( x * zoom + z ) * bytes, in + x * bytes, bytes );
++
++		for( int z = 1; z < zoom; z++ )
++			memcpy( row + z * dst_stride, row, width * zoom * bytes );
++	}
++}
++
+ /*
+ =================
+ UI_LoadBmpButtons
+@@ -56,12 +100,27 @@ void UI_LoadBmpButtons()
+ 	if( bmp == nullptr )
+ 		return;
+ 
++	const bmp_t *src_hdr = bmp->GetBitmapHdr();
++	const int art_height = 26; // hardcoded!
++
++	// The art is for 640x480 and the buttons are laid out for 1024x768 (UI_BUTTONS_WIDTH), so they are drawn more than 1.6 times as big as the art, and bigger in a bigger window.
++	// Drawn like that, a pixel of the art is smeared over its neighbours. Every pixel is made a square of zoom times zoom pixels first (zoom is the least whole number that is not
++	// smaller than the enlargement, 3 at most because of the memory of 62 pictures), and the picture is drawn a little smaller than that, so that its pixels stay as sharp as the art made them.
++	int zoom = 1;
++
++	if( src_hdr->bitsPerPixel >= 8 && uiStatic.buttons_draw_size.h > art_height )
++		zoom = Q_min( 3, ( uiStatic.buttons_draw_size.h + art_height - 1 ) / art_height );
++
++	const int bytes = src_hdr->bitsPerPixel / 8;
++
+ 	// get default block size
+-	uiStatic.buttons_width = bmp->GetBitmapHdr()->width; // pass to the other parts of ui
+-	uiStatic.buttons_height = 26; // hardcoded!
++	uiStatic.buttons_width = src_hdr->width * zoom; // pass to the other parts of ui
++	uiStatic.buttons_height = art_height * zoom;
+ 
+ 	// calculate original bmp size
+-	const int stride = (( bmp->GetBitmapHdr()->width * bmp->GetBitmapHdr()->bitsPerPixel / 8 ) + 3 ) & ~3;
++	const int src_stride = (( src_hdr->width * src_hdr->bitsPerPixel / 8 ) + 3 ) & ~3;
++	const int stride = (( src_hdr->width * zoom * src_hdr->bitsPerPixel / 8 ) + 3 ) & ~3;
++	const size_t src_btn_sz = src_stride * art_height; // one button of the art
+ 	const size_t btn_sz = stride * uiStatic.buttons_height; // one button size
+ 
+ 	// get our cutted bmp sizes
+@@ -83,26 +142,35 @@ void UI_LoadBmpButtons()
+ 
+ 	// init CBMP and copy data
+ 	CBMP cutted_bmp( bmp->GetBitmapHdr(), stride * blockHeight );
++	cutted_bmp.GetBitmapHdr()->width = src_hdr->width * zoom;
+ 	cutted_bmp.GetBitmapHdr()->height = blockHeight;
+ 
+ 	byte *src = bmp->GetTextureData();
+ 	byte *dst = cutted_bmp.GetTextureData();
++	const byte blank = UI_BlankByte( bmp );
++
++	memset( dst, blank, stride * blockHeight );
+ 
+-	int pic_count = bmp->GetBitmapHdr()->height / uiStatic.buttons_height / 3;
+-	int src_pos = bmp->GetBitmapHdr()->height * stride;
++	int pic_count = bmp->GetBitmapHdr()->height / art_height / 3;
++	int src_pos = bmp->GetBitmapHdr()->height * src_stride;
+ 
+ 	for( int i = 0; i < pic_count; i++ )
+ 	{
+ 		int dst_pos = blockHeight * stride;
+ 		char fname[256];
+ 
+-		V_snprintf( fname, sizeof( fname ), "#btns_%d.bmp", i );
++		// (a picture of the engine is found again by its name, so the zoom is in it: another zoom is another picture)
++		V_snprintf( fname, sizeof( fname ), "#btns_%d_%dx.bmp", i, zoom );
+ 
+ 		for( int btn = 0; btn < 3; btn++ )
+ 		{
+-			src_pos -= btn_sz;
++			src_pos -= src_btn_sz;
+ 			dst_pos -= btn_sz;
+-			memcpy( &dst[dst_pos], &src[src_pos], btn_sz );
++
++			if( zoom == 1 )
++				memcpy( &dst[dst_pos], &src[src_pos], btn_sz );
++			else
++				UI_ZoomRows( &dst[dst_pos], stride, &src[src_pos], src_stride, src_hdr->width, art_height, bytes, zoom );
+ 
+ 			// fixup alpha for half-life infected mod
+ 			if( bmp->GetBitmapHdr()->bitsPerPixel == 32 )
+@@ -111,14 +179,14 @@ void UI_LoadBmpButtons()
+ 					dst[j+3] = 255;
+ 			}
+ 
+-			// fix misaligned gearbox btns
+-			memset( &dst[dst_pos], 0, stride );
++			// fix misaligned gearbox btns (the row of the art, zoom rows of the picture)
++			memset( &dst[dst_pos], blank, stride * zoom );
+ 
+ 			// fill the empty space
+ 			if( btn < 2 && empty_sz != 0 )
+ 			{
+ 				dst_pos -= empty_sz;
+-				memset( &dst[dst_pos], 0, empty_sz );
++				memset( &dst[dst_pos], blank, empty_sz );
+ 			}
+ 		}
+ 
+diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
+index f2ae19c..0de6800 100644
+--- a/3rdparty/mainui/controls/PicButton.cpp
++++ b/3rdparty/mainui/controls/PicButton.cpp
+@@ -286,7 +286,8 @@ void CMenuPicButton::Draw( )
+ 				rects[i].bottom = round( EngFuncs::PIC_Height( hPic ) * ( i + 1 ) / 3.0f );
+ 			}
+ 			rects[i].left = 0;
+-			rects[i].right = uiStatic.buttons_width;
++			// the pictures of the strip are as wide as the strip (zoomed), a button with a picture of its own as wide as that picture
++			rects[i].right = button_id >= 0 ? uiStatic.buttons_width : EngFuncs::PIC_Width( hPic );
+ 		}
+ 
+ 		// decay

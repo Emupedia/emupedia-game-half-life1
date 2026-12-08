@@ -25,7 +25,7 @@ const rebuiltEngine = {
 	tools: 'emsdk 4.0.23, wasm/recipe/build-engine.sh'
 };
 const rebuiltMenu = {
-	source: 'this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch)',
+	source: 'this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch)',
 	tools: rebuiltEngine.tools
 };
 const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };
