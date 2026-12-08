@@ -43,14 +43,15 @@ test('the shell options name the page, the canvas, the SDL kit and the keys to l
 	assert.match(o.stage.about, /data-about="game"/);
 });
 
-test('the two volumes are the engine\'s volume and MP3Volume, set by command', () => {
+// the same two sliders, in the same order and under the same names as Raptor's Sound section has them (Music, Sound FX), with the icons that the page gives those names
+test('the two volumes are Music and Sound FX, the engine\'s MP3Volume and volume, set by command', () => {
 	const engine = fakeEngine();
 	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
-	assert.deepEqual(o.volumes.map((v) => [v.id, v.label, v.dflt]), [['sfx', 'Sound effects', 70], ['music', 'Music', 100]]);
-	o.volumes[0].set(50);
-	o.volumes[1].set(100);
-	o.volumes[0].set(0);
-	o.volumes[0].set(33);
+	assert.deepEqual(o.volumes.map((v) => [v.id, v.label, v.dflt]), [['music', 'Music', 100], ['sfx', 'Sound FX', 70]]);
+	o.volumes[1].set(50);
+	o.volumes[0].set(100);
+	o.volumes[1].set(0);
+	o.volumes[1].set(33);
 	assert.deepEqual(engine.sent, ['volume 0.5', 'MP3Volume 1', 'volume 0', 'volume 0.33']);
 });
 
@@ -68,8 +69,8 @@ test('a volume starts where the saved settings of the entry have it, and has no 
 	assert.equal(none.volumes[0].get(), null);
 	assert.equal(none.volumes[1].get(), null);
 	const kept = options({ settingsText: () => written('volume "0.35"\r\nMP3Volume "0.8"') });
-	assert.equal(kept.volumes[0].get(), 35);
-	assert.equal(kept.volumes[1].get(), 80);
+	assert.equal(kept.volumes[1].get(), 35);
+	assert.equal(kept.volumes[0].get(), 80);
 });
 
 // storage and databases of the page, as fakes
@@ -224,4 +225,68 @@ test('How to play has a touch screen section that says where the controls are, u
 test('the touch controls are a control of the settings model, once', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.stage.model.split('id="touchmode"').length - 1, 1);
+});
+
+// the Video section as Raptor's has it: what draws (shown, not chosen), the frame rate, the shape of the picture, and the game's own Brightness and Gamma (0 to 100 of the engine's ranges,
+// which are 0 to 3 and 1.8 to 3, as the sliders of the in-game Video options have them)
+test('the game has an Aspect ratio, and shows that it is drawn by WebGL 2', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	assert.equal(o.aspect, true);
+	assert.equal(o.picture.renderer, 'WebGL 2');
+});
+
+test('the Frame rate is the display rate (the engine waits for the screen: gl_vsync) or a number of pictures a second at most (fps_max, with gl_vsync off), and the display rate is the start', () => {
+	const engine = fakeEngine();
+	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
+	const rate = o.picture.frameRate;
+	assert.deepEqual(rate.choices.map((c) => c.value), ['0', '120', '90', '60', '45', '30']);
+	assert.equal(rate.choices[0].label, 'Display rate');
+	assert.deepEqual(rate.choices.slice(1).map((c) => c.label), ['120 fps', '90 fps', '60 fps', '45 fps', '30 fps']);
+	assert.ok(rate.choices.every((c) => c.help.length > 20));
+	assert.equal(rate.dflt, '0');
+	rate.set('60');
+	rate.set('0');
+	rate.set('30');
+	assert.deepEqual(engine.sent, ['gl_vsync 0', 'fps_max 60', 'gl_vsync 1', 'gl_vsync 0', 'fps_max 30']);
+});
+
+test('Brightness and Gamma are the engine\'s own cvars, mapped as its Video options map them: brightness 0 to 3 and gamma 1.8 to 3 over 0 to 100', () => {
+	const engine = fakeEngine();
+	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
+	const { brightness, gamma } = o.picture.light;
+	assert.equal(brightness.dflt, 0);
+	assert.equal(gamma.dflt, 58);                                                       // (the engine's 2.5)
+	assert.equal(brightness.get(), null);
+	assert.equal(gamma.get(), null);
+	brightness.set(50);
+	brightness.set(100);
+	brightness.set(0);
+	gamma.set(0);
+	gamma.set(50);
+	gamma.set(100);
+	assert.deepEqual(engine.sent, ['brightness 1.5', 'brightness 3', 'brightness 0', 'gamma 1.8', 'gamma 2.4', 'gamma 3']);
+	const kept = halfLifeShell({ canvas: {}, engine, settingsText: () => written('brightness "0.75"\r\ngamma "2.4"') }).picture.light;
+	assert.equal(kept.brightness.get(), 25);
+	assert.equal(kept.gamma.get(), 50);
+	const out = halfLifeShell({ canvas: {}, engine, settingsText: () => written('brightness "9"\r\ngamma "0.5"') }).picture.light;
+	assert.equal(out.brightness.get(), 100);                                           // (a number outside the range is at its end)
+	assert.equal(out.gamma.get(), 0);
+});
+
+test('the Sound rows have the icons that Raptor\'s have, and About Half-Life has its own', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	assert.equal(o.bar.menu.icons.Music, 'note');
+	assert.equal(o.bar.menu.icons['Sound FX'], 'sparkles');
+	assert.equal(o.bar.menu.icons['About Half-Life'], 'lambda');
+});
+
+test('About Half-Life is laid out as About Raptor is: its icon, its name, and what the game is, what runs it and what the page has', () => {
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+	assert.equal(o.bar.about.label, 'About Half-Life');
+	assert.match(o.bar.about.help, /game/);
+	assert.match(o.stage.about, /<img class="about-logo" src="images\/half-life-icon\.png" width="88" height="88" alt="Half-Life">/);
+	assert.match(o.stage.about, /<h3>Half-Life<\/h3>/);
+	assert.match(o.stage.about, /Valve/);
+	assert.match(o.stage.about, /Xash3D FWGS/);
+	assert.equal(o.stage.about.split('<p>').length - 1, 4);
 });
