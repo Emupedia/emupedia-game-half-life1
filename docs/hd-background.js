@@ -34,11 +34,22 @@ function words(text) {
  * for each tile its file, an attribute and the two numbers of its place (a tile cut short fails the whole layout, and a layout without tiles draws nothing).
  */
 export function layoutTiles(bytes) {
+	return parseLayout(bytes)?.tiles.map((tile) => tile.path) ?? null;
+}
+
+// the menu reads its numbers with atoi: a number stops at the first character that is not part of it, and a word that is not a number is 0
+const atoi = (word) => parseInt(word, 10) || 0;
+
+/**
+ * A layout as the menu reads it: { width, height, tiles: [{ path, x, y }] }, with each tile's file under the game folder (`valve/...`) and the place its top left corner goes to in a
+ * picture of the resolution's size; or null when the menu would not take it (see layoutTiles).
+ */
+export function parseLayout(bytes) {
 	const list = words(new TextDecoder('latin1').decode(bytes));
 	if (list[0] !== 'resolution' || list.length < 3 + 4 || (list.length - 3) % 4 !== 0) return null;
 	const tiles = [];
-	for (let i = 3; i < list.length; i += 4) tiles.push(`valve/${list[i]}`);
-	return tiles;
+	for (let i = 3; i < list.length; i += 4) tiles.push({ path: `valve/${list[i]}`, x: atoi(list[i + 2]), y: atoi(list[i + 3]) });
+	return { width: atoi(list[1]), height: atoi(list[2]), tiles };
 }
 
 /** files maps path -> bytes and is changed in place. A game that has the layout and every tile it names, and a gameinfo without the key, gets the key; one that says it itself keeps its word. */

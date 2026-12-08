@@ -13,7 +13,7 @@ Half-Life on Xash3D FWGS, compiled to WebAssembly with a WebGL2 renderer. The pu
 
 | Path | What it is |
 |---|---|
-| `web/` | The page: menu, data loading, engine start, saved games, Export data and Import data (`data-files.js`, `idb-store.js`), the `sw.js` that retires the old service worker |
+| `web/` | The page: menu (with the game menu's HD background and font: `backdrop.js`, `fonts/`), data loading, engine start, saved games, Export data and Import data (`data-files.js`, `idb-store.js`), the `sw.js` that retires the old service worker |
 | `pack-web.mjs` | Writes `../docs/` from `web/` and the verified engine build |
 | `serve.mjs` | Local server for `../docs/` and the game data |
 | `test/` | Tests |
@@ -76,6 +76,16 @@ a missing one and would draw part of a picture). The older 800 x 600 layout (`Ba
 types the menu's own cvar `ui_prefer_won_background` (Off is 1, which prefers `splash.bmp`, in every entry's data), Animated title types `ui_animated_title`, a cvar that
 `recipe/patches/mainui-title-switch.patch` adds to the menu library (0 draws no title). Both are kept in the shell's prefs (`half-life.hdbackground`, `half-life.animatedtitle`), go
 with Export data, and are typed into the engine when it is up. `node wasm/menu-art-check.mjs` looks at the title, the background and the options on the real engine, in every entry.
+
+**The page's own menu** (the list of entries before a game starts: `web/index.html`, `web/style.css`) is made after the game's. Its background is the same HD background, painted onto a canvas
+behind the menu from `hd-background.zip` (`web/backdrop.js`, with `web/tga.js` for the tiles and the layout parser of `web/hd-background.js`), which the browser then keeps for the game; the
+canvas is scaled to cover the window, centred across and from the top down as the engine's menu does, fades in when it is painted, and is given back when a game starts. The older picture
+(`images/bg.png`) is behind it until then, and stays when HD background is Off in the game bar (`half-life.hdbackground`, kept from the last game; nothing is downloaded then) or the zip cannot be had.
+The entries are in the font of the game's menu, Fira Sans (`web/fonts/FiraSans-Regular.ttf` and its SIL OFL licence, the engine's own copies from `extras.pk3`, which a test compares), in the colour of the
+menu's buttons (240, 180, 24), with the glow of its text: a light blur always, a heavy one while the cursor or the keyboard is on an entry, fading out over half a second after it leaves, and black on
+the glow while it is pressed (`CMenuPicButton::Draw`). The layout is the game's too: units of the 4:3 picture that fits the window, from the window's top left, so that the entries stand at its left
+edge (`hoffset` 70 of 640) and the title is in the middle. The title is still the film `media/logo.mp4`, with its not-quite-black taken away (`contrast`) and added to the background (`screen`), as
+the menu adds the pictures of its own title. The films of the intro (Sierra, Valve) are shown whole over the window, on black. `node wasm/menu-art-check.mjs` starts every entry from this menu.
 
 Saved games are kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`.
 

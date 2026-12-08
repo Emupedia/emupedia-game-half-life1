@@ -1,79 +1,130 @@
-/* The look of the old Emupedia page: its menu art in a 640x480 box on black. */
+/* The look of the page's menu, made after the menu of the game itself (the engine's mainui, with the Half-Life 25th anniversary update's HD background and animated title): the HD
+   background (backdrop.js) over the whole window, the title and the entries in the game menu's font, colour and glow. The old Emupedia page's picture (images/bg.png) is behind it
+   until the HD one is painted, and when the player has turned HD background Off. */
+
+/* the menu's font is the game menu's own (Fira Sans, gfx/fonts of the engine's extras.pk3), under a name of the page's own so that no other Fira Sans can take its place */
+@font-face {
+	font-family: 'Half-Life Menu';
+	src: url(fonts/FiraSans-Regular.ttf) format('truetype');
+	font-display: swap;
+}
 
 /* the shell's style sheet comes first and sets a colour, a font size and a line height on the page: the menu is as it was without them */
-html, body {
+html {
 	height: 100%;
-	margin: 0;
-	background: #000;
+	background: #000 url(images/bg.png) no-repeat center / cover;
 }
 
 body {
-	display: grid;
-	place-items: center;
+	height: 100%;
 	min-height: 0;
-	color: #f0b43f;
-	font: 16px/normal 'Trebuchet MS', 'Segoe UI', sans-serif;
-	overflow: auto;
+	margin: 0;
+	background: none;
+	color: #f0b418;
+	overflow: hidden;
 }
 
 [hidden] {
 	display: none !important;
 }
 
+/* The menu is laid out as the game's is: in units of the 640 x 480 picture the old page had, from the top left of the window, and --u is one of them: as big as the window lets a 4:3
+   picture be, so that the menu grows with its window. (The container makes no stacking context of its own: the title is blended with the HD background through it.) */
 .container {
+	--u: calc(min(100vw, 100vh * 4 / 3) / 640);
 	position: relative;
-	width: 640px;
-	height: 480px;
-	background: url(images/bg.png) no-repeat center;
+	width: 100%;
+	height: 100%;
+	font: max(13px, calc(var(--u) * 17)) / normal 'Half-Life Menu', 'Trebuchet MS', 'Segoe UI', sans-serif;
 	overflow: hidden;
 	user-select: none;
 }
 
-.container .intro {
-	position: absolute;
+/* the HD background: the engine's menu draws it scaled to cover the window, centred across and from the top down; it fades in when it is painted */
+.container .backdrop {
+	position: fixed;
 	inset: 0;
-	width: 640px;
-	height: 480px;
-	background: #000;
+	z-index: -1;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 50% 0;
+	opacity: 0;
+	transition: opacity 0.8s ease-out;
+	pointer-events: none;
+}
+
+.container .backdrop.ready {
+	opacity: 1;
+}
+
+/* the films of the intro (Sierra, Valve) are 640 x 480: whole, in the middle of the window, on black */
+.container .intro {
+	position: fixed;
+	inset: 0;
 	z-index: 2;
+	width: 100%;
+	height: 100%;
+	background: #000;
+	object-fit: contain;
 	cursor: pointer;
 }
 
 .container .logo {
-	position: relative;
-	top: 70px;
-	height: 100px;
+	position: absolute;
+	top: calc(var(--u) * 70);
+	left: calc(50% - var(--u) * 320);
+	width: calc(var(--u) * 640);
+	height: calc(var(--u) * 100);
 }
 
+/* the title is a film on a black that is not quite black (its frames are 10 to 28 where nothing is drawn): the contrast takes that away, and the rest is added to the background, as the menu
+   adds the pictures of its own title */
 .container .logo video {
-	max-height: 100px;
+	display: block;
+	width: 100%;
+	height: 100%;
+	mix-blend-mode: screen;
+	filter: contrast(1.32);
 }
 
 .container .menu {
-	position: relative;
-	top: 60px;
-	left: 80px;
+	position: absolute;
+	top: calc(var(--u) * 230);
+	left: calc(var(--u) * 70);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 .container .menu li {
-	margin-bottom: 7px;
+	margin-bottom: calc(var(--u) * 10);
 }
 
+/* A button of the game's menu is its name twice (CMenuPicButton::Draw): lightly blurred, in the colour of the button, added to the text, and heavily blurred behind it while the cursor is on
+   it, which fades out over half a second after the cursor leaves. Pressed, the name is black on the heavy blur. Here: the light blur is the glow of every button, the heavy one the
+   glow of the button that has the cursor or the keyboard, and the fade is the transition (that of a button that gets the cursor is none: it is lit at once). */
 .container .menu button {
-	background: none;
-	border: 0;
 	padding: 0;
-	font: 16px 'Trebuchet MS', 'Segoe UI', sans-serif;
-	color: #ffc241;
+	border: 0;
+	background: none;
+	color: #f0b418;
+	font: inherit;
+	text-align: left;
+	text-shadow: 0 0 calc(var(--u) * 2) rgba(240, 180, 24, 0.6);
+	transition: text-shadow 0.5s linear;
 	cursor: pointer;
 }
 
 .container .menu button:hover, .container .menu button:focus-visible {
-	color: #ffff5a;
-	text-shadow: 0 0 3px #e19d26;
+	text-shadow: 0 0 calc(var(--u) * 2) #f0b418, 0 0 calc(var(--u) * 8) #f0b418, 0 0 calc(var(--u) * 8) rgba(240, 180, 24, 0.7);
+	transition: none;
+}
+
+.container .menu button:active {
+	color: #000;
+	text-shadow: 0 0 calc(var(--u) * 8) #f0b418, 0 0 calc(var(--u) * 8) #f0b418;
+	transition: none;
 }
 
 .container .menu button:disabled {
@@ -84,20 +135,20 @@ body {
 
 .container progress, .container .status, .container .error {
 	position: absolute;
-	left: 80px;
-	width: 480px;
+	left: calc(var(--u) * 70);
+	width: calc(var(--u) * 480);
 	margin: 0;
 }
 
 .container progress {
-	bottom: 52px;
-	height: 14px;
+	top: calc(var(--u) * 414);
+	height: calc(var(--u) * 14);
 	accent-color: #ff7300;
 }
 
 .container .status, .container .error {
-	bottom: 28px;
-	font-size: 14px;
+	top: calc(var(--u) * 436);
+	font-size: max(12px, calc(var(--u) * 14));
 }
 
 /* the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */

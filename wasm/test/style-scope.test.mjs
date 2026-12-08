@@ -7,7 +7,8 @@ import fs from 'node:fs';
 test('the page\'s style sheet styles the menu under .container, so that it cannot reach the shell\'s bar and stage', () => {
 	const css = fs.readFileSync(new URL('../web/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 	const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((match) => match[1].split(',').map((selector) => selector.trim()));
-	const ofThePage = new Set(['html', 'body', '[hidden]', '#shell-mount']);
+	// (@font-face names a family of the page's own: no element of the shell can be reached through it)
+	const ofThePage = new Set(['html', 'body', '[hidden]', '#shell-mount', '@font-face']);
 	assert.deepEqual(selectors.filter((selector) => selector && !selector.startsWith('.container') && !ofThePage.has(selector)), []);
 	assert.ok(selectors.some((selector) => selector.startsWith('.container .menu')), 'the menu is styled');
 });
