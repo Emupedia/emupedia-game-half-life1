@@ -13,6 +13,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine-keys.js` | wasm/web/engine-keys.js | copied | 1069ce8f020c69b7e7d428e76fde722e2b40bb3186ab39b7a769cf7c43bd62c8 |
 | `engine.js` | wasm/web/engine.js | copied | d727f2eec39d50e8777d0fd48d0ec395bd70dea01dbf8048d10777e871e6916e |
+| `fonts/.gitattributes` | wasm/web/fonts/.gitattributes | copied | 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da |
 | `fonts/FiraSans-OFL.txt` | wasm/web/fonts/FiraSans-OFL.txt | copied | 35ec788cc2563811b2c6547847233f64cf48a8af86f05de6316f431d74937300 |
 | `fonts/FiraSans-Regular.ttf` | wasm/web/fonts/FiraSans-Regular.ttf | copied | 3dabf3d48bf4599f95cffd92f99ea426a014d5311f52a5eb5ec3af265e97cd97 |
 | `gameinfo-key.js` | wasm/web/gameinfo-key.js | copied | 7135bc9ce2993f778267169e090ffbc8ee21e0f6cfe87825a03406412263dba7 |
