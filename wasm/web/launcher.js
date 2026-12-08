@@ -3,6 +3,7 @@
 import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
 import { addQuickSaveKeys } from './keys.js';
 import { addMenuText } from './menu-text.js';
+import { dropOldMenuArt } from './menu-art.js';
 import { dropMissingTraining } from './training.js';
 
 export const hasWebGL2 = (doc) => Boolean(doc.createElement('canvas').getContext('webgl2'));
@@ -64,6 +65,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 				addQuickSaveKeys(files);
 				addMenuText(files);
 				dropMissingTraining(files);
+				dropOldMenuArt(files);
 				show.status('Starting…');
 				await start({ game, files });
 				// the game is running now: stay busy, the page belongs to it
