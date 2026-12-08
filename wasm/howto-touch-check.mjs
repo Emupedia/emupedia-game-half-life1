@@ -8,7 +8,7 @@
 // For each entry, started with nothing kept:
 //   - Controls lists Touch controls (Automatic: a desktop's main pointer is not a finger), and its list has Show controls with Automatic, On and Off;
 //   - How to play, as Raptor's page has it: a Mouse section with a picture of the mouse and a list of the buttons that do something, each with its coloured dot, and a note; a Keyboard
-//     section with two clusters of keys (WASD, and the arrows), each with its four places; below them the keys that no cluster drew (Jump, Duck ...); every key picture loads (none is broken);
+//     section with two clusters of keys (WASD, and the arrows, which both walk and strafe), each with its four places, and below them the two keys that turn (the comma and the period); below them the keys that no cluster drew (Jump, Duck ...); every key picture loads (none is broken);
 //   - the Touch screen section is there while the touch controls are not Off, and gone when they are;
 //   - the choice is kept in the shell's prefs (half-life.touch).
 // Exit code 1 on a MISS.
@@ -107,7 +107,7 @@ try {
 		check(`${entry}: the Mouse section has the picture of the mouse, three buttons, and a coloured dot for each button of the list`, !!how.mouse && how.mouse.buttons.length === 3 && how.mouse.dots >= 2 && how.mouse.dots === how.sections.Mouse.rows.length,
 			JSON.stringify([how.mouse, how.sections.Mouse]));
 		check(`${entry}: the note under the mouse is the game's`, /look around/.test(how.sections.Mouse?.notes.join(' ') ?? ''), JSON.stringify(how.sections.Mouse?.notes));
-		check(`${entry}: the Keyboard section has two clusters with six places each (WASD, arrows)`, keyboard?.rows.length === 2 && keyboard.rows.every((r) => r.arrows && r.caps === 6) && /step to the sides/.test(keyboard.rows[0].what) && /turn/.test(keyboard.rows[1].what),
+		check(`${entry}: the Keyboard section has two clusters with six places each (WASD, arrows), which walk and strafe, and the two keys that turn below them`, keyboard?.rows.length === 3 && keyboard.rows.slice(0, 2).every((r) => r.arrows && r.caps === 6 && /strafe left and right/.test(r.what)) && !keyboard.rows[2].arrows && keyboard.rows[2].caps === 2 && /Turn left and right/.test(keyboard.rows[2].what),
 			JSON.stringify(keyboard?.rows));
 		check(`${entry}: the keys that no cluster drew are listed below (Jump, Duck)`, how.titles.indexOf('Keyboard') < how.titles.indexOf('Movement') && /Jump/.test(JSON.stringify(how.sections.Movement)) && /Duck/.test(JSON.stringify(how.sections.Movement)), how.titles.join(', '));
 		check(`${entry}: every key picture loads (${how.pictures})`, how.pictures >= 12 && how.broken.length === 0, `broken: ${how.broken.join(', ') || 'none'}`);

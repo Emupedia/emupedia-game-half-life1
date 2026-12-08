@@ -13,6 +13,7 @@ import { createIdbStore } from './idb-store.js';
 import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
 import { bindMenuArt } from './menu-art.js';
+import { bindMenuCursor } from './menu-cursor.js';
 import { bindMenuLook } from './menu-look.js';
 import { bindTouch } from './touch.js';
 import { loadTitleImages, startTitle } from './title-banner.js';
@@ -78,6 +79,8 @@ quietResize();
 const menuLook = bindMenuLook({ prefs: shell.prefs, select: $('#menulook'), command: (text) => engine.command(text) });
 // and its background and title (the same section)
 const menuArt = bindMenuArt({ prefs: shell.prefs, background: $('#hdbackground'), title: $('#animatedtitle'), command: (text) => engine.command(text) });
+// and its own arrow, which it draws while the page holds the mouse (a browser hides the pointer then, and the menu would have nothing to show where it is)
+const menuCursor = bindMenuCursor({ document, command: (text) => engine.command(text) });
 // and whether its touch controls are used (Controls, Touch controls): automatic is for a device whose main pointer is a finger
 const touch = bindTouch({ prefs: shell.prefs, select: $('#touchmode'), command: (text) => engine.command(text), coarse: () => matchMedia('(pointer: coarse)').matches });
 
@@ -227,6 +230,7 @@ const launcher = createLauncher({
 			shell.picture.apply();                      // the engine is up: it is asked for the Scale the player chose (1x asks nothing)
 			menuLook.apply();                           // and told how the player wants its menu lettered (it starts with text)
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
+			menuCursor.apply();                         // and whether the page holds the mouse (its menu then draws an arrow of its own)
 			touch.apply();                              // and whether its touch controls are used (it starts without)
 		}, (error) => {
 			shell.stop();

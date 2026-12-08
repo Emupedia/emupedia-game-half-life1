@@ -58,7 +58,7 @@ const ABOUT = `<section class="about-block" data-about="game">
   <h3>Half-Life</h3>
   <p>A first-person shooter made by Valve and published by Sierra in 1998. You play Gordon Freeman, a scientist at the Black Mesa Research Facility, where an experiment goes wrong and something comes through.</p>
   <p>This page runs Xash3D FWGS, a free engine for it (version 1.2.2), compiled to WebAssembly: Retail, the Hazard Course tutorial, and the Uplink and Day One demos. Its game files are downloaded once, and they and your settings stay in this browser.</p>
-  <p>The HD background and the animated title of the game's menu are from the Half-Life 25th anniversary update; the Game section of these settings can switch them off, and change how the menu is lettered.</p>
+  <p>The HD backgrounds and the animated game title of the game's menu are from the Half-Life 25th anniversary update. The In-game menu list of the Game section of these settings switches them off, and chooses how the menu draws its buttons and headings: with fonts or with bitmaps.</p>
   <p>The engine is free software; Half-Life, its name and its files are Valve's.</p>
 </section>`;
 
@@ -88,8 +88,9 @@ const FORGET = 'Forget all data? This deletes the saved games, the key bindings 
 const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not lose the game you are in; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.';
 
 const SAVED_HELP = 'The games saved in this browser, exporting and importing them together with all your settings, and deleting everything the browser keeps: the saved games, the key bindings and the settings. The game files you downloaded stay.';
-const GAME_HELP ="How the game's menu looks (how it renders its buttons and headings, its background and its title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
-const MENU_LOOK_HELP = "How the game's menu looks: how it renders its buttons and headings (fonts or bitmaps), its background and its title.";
+const GAME_HELP ="The in-game menu (how it renders its buttons and headings, its HD backgrounds and its animated game title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
+const INGAME_IDS = ['menulook', 'hdbackground', 'animatedtitle'];     // (the controls of the In-game menu list: menu-look.js and menu-art.js)
+const MENU_LOOK_HELP = "The in-game menu: how it renders its buttons and headings (fonts or bitmaps), its HD backgrounds and its animated game title.";
 
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
 const NOTHING_TO_IMPORT = 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data. A saved game or a config file on its own cannot be imported: in the ZIP file the saved games are in folders named after the entry (hc/valve/save/NAME.sav, with NAME.bmp beside it) and the settings are the file valve/config.cfg of that folder.';
@@ -101,20 +102,28 @@ const isArrow = (key) => /^(UP|DOWN|LEFT|RIGHT)ARROW$/.test(key);
 
 /**
  * The movement as the clusters of a keyboard, from the keys that are bound now (kit: the shell's, see howToGameKeysHtml in shell/web/bar.js). WASD: the first key of each of Move forward,
- * Move back, Step left and Step right that is not an arrow; the arrows: those of Move forward and Move back, and of Turn left and Turn right. A place with no such key is blank, and a
- * cluster with none at all has no row. The keys that are not in a cluster stay in the lists of the shell, below.
+ * Move back, Step left and Step right that is not an arrow; the arrows: those of the same four, which is how the game starts (the arrows walk and step to the sides, as WASD does), or, for a game
+ * whose arrows turn and do not step (bound as the game once had them), those of Move forward, Move back, Turn left and Turn right. A place with no such key is blank, and a cluster with none
+ * at all has no row. Below them the keys that turn, side by side (the comma and the period, which the game starts with), when they are not arrows. The keys that are not drawn stay in the
+ * lists of the shell, below.
  */
 export function howToKeyboard(kit) {
 	const pick = (action, arrows) => {
 		const key = kit.keysOf(action).find((k) => isArrow(k) === arrows);
 		return key ? [action, key] : null;
 	};
-	const cluster = (arrows, left, right) => {
-		const places = { up: pick('+forward', arrows), down: pick('+back', arrows), left: pick(left, arrows), right: pick(right, arrows) };
-		return Object.values(places).some(Boolean) ? kit.cluster(places) : '';
+	const places = (arrows, left, right) => ({ up: pick('+forward', arrows), down: pick('+back', arrows), left: pick(left, arrows), right: pick(right, arrows) });
+	const row = (arrows) => {
+		let at = places(arrows, '+moveleft', '+moveright'), turns = false;
+		if (arrows && !at.left && !at.right) {
+			const turning = places(true, '+left', '+right');
+			if (turning.left || turning.right) { at = turning; turns = true; }
+		}
+		if (!Object.values(at).some(Boolean)) return '';
+		return kit.row(kit.cluster(at), turns ? 'Walk forward and back, and turn' : at.left || at.right ? 'Walk forward and back, and strafe left and right' : 'Walk forward and back');
 	};
-	const wasd = cluster(false, '+moveleft', '+moveright'), arrows = cluster(true, '+left', '+right');
-	return (wasd ? kit.row(wasd, 'Walk forward and back, and step to the sides') : '') + (arrows ? kit.row(arrows, 'Walk forward and back, and turn') : '');
+	const turn = [pick('+left', false), pick('+right', false)];
+	return row(false) + row(true) + (turn.some(Boolean) ? kit.row(kit.caps(turn), 'Turn left and right') : '');
 }
 
 // under the picture of the mouse
@@ -158,27 +167,32 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
 				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda' },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
-				// the Game section: how the menu of the game is rendered, In-Game Menu Renderer (menu-look.js), the switches of its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
+				// the Game section: In-game menu (a list of the menu's Renderer, menu-look.js, and the switches of its HD backgrounds and its animated game title, menu-art.js), then, with data, Saved Data (Export data, Import data and Forget)
 				game: {
 					value: () => '',
 					help: data ? GAME_HELP : MENU_LOOK_HELP,
 					rows: (d, ui) => {
-						const look = ui.sel('menulook');
-						if (look) d.push(ui.selectRow(look));
-						// the background and the title are switches
-						for (const id of ['hdbackground', 'animatedtitle']) {
-							const button = ui.sel(id);
-							if (button) d.push(ui.toggleRow(button));
-						}
+						// In-game menu opens the three options of the game's own menu: its Renderer (fonts or bitmaps), its HD backgrounds and its animated game title
+						if (INGAME_IDS.some((id) => ui.sel(id))) d.push(ui.goRow('In-game menu', 'ingame', '', MENU_LOOK_HELP));
 						if (!data) return d;
 						// Saved Data, as Raptor's Game section has it: a row that says how many games the engine has saved, and opens them with Export data, Import data and Forget data
 						const saved = savedGames().length;
-						d.push({ kind: 'sep' });
+						if (d.length) d.push({ kind: 'sep' });
 						d.push(ui.goRow('Saved Data', 'saved', saved ? `${saved} saved ${saved === 1 ? 'game' : 'games'}` : 'no saved games', SAVED_HELP));
 						return d;
 					}
 				},
 				views: {
+					// the view of In-game menu: the Renderer (menu-look.js: Fonts or Bitmaps), then the switches of the HD backgrounds and the animated game title (menu-art.js)
+					ingame: (d, ui) => {
+						const look = ui.sel('menulook');
+						if (look) d.push(ui.selectRow(look));
+						for (const id of ['hdbackground', 'animatedtitle']) {
+							const button = ui.sel(id);
+							if (button) d.push(ui.toggleRow(button));
+						}
+						return d;
+					},
 					// the view of Saved Data: the games the engine has saved, each with the size of its file, then the buttons that export, import and forget the data
 					saved: (d, ui) => {
 						d.push({ kind: 'grp', label: 'Game saves' });
@@ -208,6 +222,11 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		// it does for Raptor, and asks for every lock with raw movement (capture.js)
 		capture: true,
 		picture: {
+			// the engine draws at device resolution: its canvas is the size it is asked for times the device pixel ratio, which is what the Scale labels say, "0.5x (960x540)"
+			density: () => globalThis.devicePixelRatio || 1,
+			// the engine cannot draw below 320x200 (VID_MIN_WIDTH and VID_MIN_HEIGHT of its vid_common.h): asked for less (0.25x of a window that is under 800 pixels high), it draws at a size of its own that
+			// is not the window's. The shell asks for the smallest size of the window's shape instead, and the Scale label says it
+			min: { width: 320, height: 200 },
 			size: (width, height) => {
 				engine.command(`width ${width}`);
 				engine.command(`height ${height}`);

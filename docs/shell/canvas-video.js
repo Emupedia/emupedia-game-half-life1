@@ -6,7 +6,7 @@
 
 import { ASPECT_CHOICES, aspectOf, fitBox, nextAspect, ratioOf } from './aspect.js';
 import { createRateMeter } from './display-rate.js';
-import { divisorOf, pictureSize } from './picture-size.js';
+import { divisorOf, pictureResolution, pictureSize } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -64,7 +64,15 @@ const SIZES = [
   ['4', '0.25x', 'The game draws a quarter as wide and a quarter as high as the window (0.25 times its size), stretched with sharp pixels: the chunkiest picture. A cell of a screen effect is 4 screen pixels.'],
 ];
 
-const SIZE_TITLE = 'How large the game draws its picture, as a multiple of the size of your window: 1x is the window itself. A smaller picture is stretched to the window with sharp pixels: a chunkier, retro look, and the cells that the screen effects need.';
+/** A Scale label with the resolution it gives for a box (the frame's, or the part of it that the Aspect ratio gives the picture), "0.5x (960×540)"; the label alone with no box (the stage is
+ * hidden, or the game is not up). divisor: the Scale's; density: pixels the game draws for each it is asked for (picture-size.js, pictureResolution). */
+export function sizeLabel(label, box, { divisor = 1, density = 1, min = null } = {}) {
+  if (!box || !box.width || !box.height) return label;
+  const { width, height } = pictureResolution({ width: box.width, height: box.height, divisor, density, min });
+  return `${label} (${width}×${height})`;
+}
+
+const SIZE_TITLE = 'How large the game draws its picture, as a multiple of the size of your window: 1x is the window itself, and each size says the resolution it gives for the window as it is now. A smaller picture is stretched to the window with sharp pixels: a chunkier, retro look, and the cells that the screen effects need.';
 const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. At 1x the game\'s picture has the pixels of your screen, so the effects that draw cells show little: choose a smaller Scale for them. The Brightness setting still applies.';
 const EFFECT_TITLE_WINDOW = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. The game draws at the size of your window, so its picture has the pixels of your screen and the effects that draw cells show little. The Brightness setting still applies.';
 const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leaves it as the game draws it.';
@@ -141,7 +149,10 @@ export function brightnessOf(value) {
 /**
  * Makes the controls of the model act (the stage must have them: canvasVideoModel): the choices are kept in core.prefs (picturesize, effect, brightness, aspect, wide, framerate) and are
  * what they were when the page was left.
- * picture: { size(width, height) } of the game, when it can take a size; and, for a game that gives them (see canvasVideoModel), frameRate: { choices, dflt, set(value) } and
+ * picture: { size(width, height), density?(), min? } of the game, when it can take a size (density(): how many pixels it draws for each pixel it is asked for, 1 when it has none: a game that
+ * draws at device resolution answers the device pixel ratio, and the Scale labels, which say the resolution each size gives, "0.5x (960×540)", then say the pixels it draws; min: { width, height },
+ * the smallest size it can draw: a Scale that would ask for less asks for the smallest of that shape, and its label says so); and, for a game that
+ * gives them (see canvasVideoModel), frameRate: { choices, dflt, set(value) } and
  * light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, which the game acts on itself (get() answers the game's own number, from 0 to 100, or null for its default).
  * watch: when the game can move them itself (a screen of its own with the same two sliders), the ms between two reads of get() while the game runs, from apply() to stop(): the sliders follow it.
  * aspect: the game has an Aspect ratio (the model has it, and the stage has the bar's buttons for it and for Widescreen filler): the canvas is kept at the shape chosen in the middle of the
@@ -299,7 +310,17 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
 
   // ---- Scale
   let up = false, asked = false, timer = 0;
+  // the labels of the Scale list say the resolution each one gives, "0.5x (960×540)", for the box of the picture as it is now (the frame, or the part of it that the Aspect ratio gives it), and
+  // are the plain labels while the frame has no box. The list is made again by the panel each time it opens, so this runs whenever the choice or the box changes (ask() below)
+  const labels = el.picturesize ? new Map([...el.picturesize.options].map((o) => [o.value, o.textContent])) : null;
+  const pictureBox = () => (el.frame.clientWidth && el.frame.clientHeight ? fitBox({ width: el.frame.clientWidth, height: el.frame.clientHeight }, ratio()) : null);
+  function showSizes() {
+    if (!picture || !el.picturesize) return;
+    const box = pictureBox(), density = Number(picture.density?.()) > 0 ? Number(picture.density()) : 1;
+    for (const option of el.picturesize.options) option.textContent = sizeLabel(labels.get(option.value), box, { divisor: divisorOf(option.value), density, min: picture.min });
+  }
   function ask() {
+    showSizes();
     if (!picture || !up || !el.picturesize) return;
     if (!el.frame.clientWidth || !el.frame.clientHeight) return;            // (the stage is hidden: the box is asked for when it is back, the observer below says so)
     const divisor = divisorOf(el.picturesize.value);
@@ -308,8 +329,8 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
     // device resolution multiplies by the ratio itself (the Xash3D engine does: its canvas is the size of its window times the ratio, so its own Full is the box times the ratio, and a
     // third of the box is a third of that), and one that does not has the browser stretch what it draws. (Sent as device pixels, Third drew 1.5 times too many pixels at a ratio of
     // 1.5, and Full after Third 2.25 times: seen on the real engine.)
-    const box = fitBox({ width: el.frame.clientWidth, height: el.frame.clientHeight }, ratio());
-    const { width, height } = pictureSize({ width: box.width, height: box.height, divisor });
+    const box = pictureBox();
+    const { width, height } = pictureSize({ width: box.width, height: box.height, divisor, min: picture.min });
     asked = true;
     picture.size(width, height);
   }
@@ -318,6 +339,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
   if (picture && el.picturesize) {
     el.picturesize.value = String(divisorOf(prefs.get('picturesize', '1')));
     chunk();
+    showSizes();
     el.picturesize.addEventListener('change', () => {
       prefs.set('picturesize', String(divisorOf(el.picturesize.value)));
       chunk();
