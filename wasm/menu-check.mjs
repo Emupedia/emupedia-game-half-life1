@@ -14,7 +14,9 @@
 //   with the text, which is to look like the pictures it replaces (wasm/recipe/patches/mainui-underline-heading.patch, wasm/web/menu-text.js):
 //   - words: each button of the main menu is about as wide as its picture (0.7 to 1.35 times), which is how a button that says Options where the picture says Configuration is seen;
 //   - underlines: the letter of each button's hotkey is underlined (a run of gold pixels about as wide as a letter, with nothing gold in the two rows above it);
-//   - heading: the heading of Configuration is as big as the picture (at least 0.6 times as high, and 6% of the height of the window) and as bright (half as many orange pixels);
+//   - heading: the heading of Configuration is as big as the picture (at least 0.6 times as high, and 6% of the height of the window), as bright (half as many orange pixels), as wide
+//     (within 15%), where it starts, as orange (the mean green within 20 levels), and with nothing drawn under it (no thin line of orange between it and the buttons);
+//   - hover: a button is lit while the cursor is on it and not after it left, in the text and in the pictures (a text button stayed lit);
 //   with the pictures:
 //   - no line: the longest run of pure yellow pixels in the column of buttons. The strip's first palette colour is yellow, and the rows the menu cleared with it were drawn as a yellow line
 //     the width of the button under every button (264 pixels at the first size); the bar is a run shorter than 100;
@@ -139,15 +141,28 @@ const UNDERLINES = (bands, min) => `(image, data) => {
 	});
 }`;
 
-// the box of the orange and yellow of a heading, in the top of the screen (its minimize and close buttons are in the right corner, left out)
+// the box of the orange and yellow of a heading, in the top of the screen (its minimize and close buttons are in the right corner, left out), and the mean green of those pixels: the
+// heading of the pictures is orange, the yellow of the buttons is more green
 const HEADING = `(image, data) => {
-	let top = Infinity, bottom = -1, pixels = 0;
+	let top = Infinity, bottom = -1, left = Infinity, right = -1, pixels = 0, green = 0;
 	const y1 = Math.floor(image.height * 0.32), x1 = Math.floor(image.width * 0.85);
 	for (let y = 0; y < y1; y++) for (let x = 0; x < x1; x++) {
 		const k = (y * image.width + x) * 4;
-		if (data[k] >= 150 && data[k + 1] >= 80 && data[k + 2] <= 110) { pixels++; if (y < top) top = y; if (y > bottom) bottom = y; }
+		if (data[k] >= 150 && data[k + 1] >= 80 && data[k + 2] <= 110) { pixels++; green += data[k + 1]; if (y < top) top = y; if (y > bottom) bottom = y; if (x < left) left = x; if (x > right) right = x; }
 	}
-	return { height: bottom - top + 1, pixels, size: [image.width, image.height] };
+	return { height: bottom - top + 1, width: right - left + 1, left, pixels, green: pixels ? green / pixels : 0, size: [image.width, image.height] };
+}`;
+
+// the band between the heading and the first button, where nothing is drawn: the orange pixels in it (a thin line under some of the heading's letters was the filter at the edge of a magnified
+// glyph blending in the next cell of the atlas)
+const STRAY = `(image, data) => {
+	let pixels = 0;
+	const y0 = Math.floor(image.height * 0.275), y1 = Math.floor(image.height * 0.31), x0 = Math.floor(image.width * 0.1), x1 = Math.floor(image.width * 0.8);
+	for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+		const k = (y * image.width + x) * 4;
+		if (data[k] >= 45 && data[k] - data[k + 2] >= 28) pixels++;
+	}
+	return pixels;
 }`;
 
 const results = [];
@@ -224,6 +239,32 @@ try {
 	const without = underlined.map((line, i) => (line ? null : i)).filter((i) => i !== null);
 	check("the letter of the hotkey of each button is underlined in the text menu", without.length === 0, `(no line under button ${without.join(", ") || "none"}; a line is ${minUnderline} pixels or wider; widths found ${underlined.map((line) => line?.width ?? 0).join(" ")})`);
 
+	// ---- the glow of a button comes with the cursor and goes when it leaves, in the text as in the pictures (the text kept a button lit for as long as it was the last one the cursor had been on)
+	const { size: screen, bands: mainBands } = await chrome.evaluate(LOOK(asText, BANDS));
+	const parked = [Math.round(0.75 * screen[0]), Math.round(0.3 * screen[1])];
+	const target = mainBands[1];
+	const move = (x, y) => chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	const region = [(target.left - 30) / screen[0], (target.top - 20) / screen[1], (target.right + 30) / screen[0], (target.bottom + 20) / screen[1]];
+	for (const look of ["text", "pictures"]) {
+		await lettering(look);
+		await move(...parked);
+		await sleep(1500);
+		const before = await shot();
+		await move(Math.round((target.left + target.right) / 2), Math.round((target.top + target.bottom) / 2));
+		await sleep(700);
+		const over = await shot();
+		save(`hover-${look}-over`, over);
+		await move(...parked);
+		await sleep(1500);
+		const after = await shot();
+		save(`hover-${look}-left`, after);
+		const lit = (await chrome.evaluate(LOOK(before, DIFFER(over, region)))).differ;
+		const stuck = (await chrome.evaluate(LOOK(before, DIFFER(after, region)))).differ;
+		check(`${look}: a button is lit while the cursor is on it and not after it left`, lit > 150 && stuck < 0.25 * lit, `(${lit} pixels around the button differ while the cursor is on it, ${stuck} after it left)`);
+	}
+	await lettering("pictures");
+	await sleep(1000);
+
 	// ---- the pictures: the line, the buttons, the sharpness, at three sizes
 	const { windowId } = await chrome.send('Browser.getWindowForTarget');
 	for (const size of [null, [1000, 700], [1500, 1000]]) {
@@ -265,6 +306,11 @@ try {
 	const bigPicture = await chrome.evaluate(LOOK(optionsWithPictures, HEADING)), bigText = await chrome.evaluate(LOOK(optionsWithText, HEADING));
 	check("the heading written as text is as big as the picture", bigText.height >= 0.6 * bigPicture.height && bigText.height >= 0.06 * bigText.size[1], `(${bigText.height} pixels high against ${bigPicture.height} of the picture)`);
 	check("and as bright and blurred: as much orange as the picture", bigText.pixels >= 0.5 * bigPicture.pixels, `(${bigText.pixels} pixels against ${bigPicture.pixels})`);
+	check("the heading is as wide as the picture (within 15%)", Math.abs(bigText.width / bigPicture.width - 1) <= 0.15, `(${bigText.width} pixels wide against ${bigPicture.width})`);
+	check("and starts where the picture starts (within 3% of the width of the window)", Math.abs(bigText.left - bigPicture.left) <= 0.03 * bigText.size[0], `(from ${bigText.left} against ${bigPicture.left}, of ${bigText.size[0]})`);
+	const strayText = await chrome.evaluate(LOOK(optionsWithText, STRAY));
+	check('and nothing is drawn under it: no thin line of orange between the heading and the buttons', strayText < 20, `(${strayText} orange pixels in that band)`);
+	check("and is as orange (the mean green of its pixels within 20 levels)", Math.abs(bigText.green - bigPicture.green) <= 20, `(${bigText.green.toFixed(0)} against ${bigPicture.green.toFixed(0)})`);
 
 	console.log(failed ? '\nMISSED' : `\n${results.length} checks passed${keep ? `; the pictures are in ${keep}` : ''}`);
 	await command('echo done');
