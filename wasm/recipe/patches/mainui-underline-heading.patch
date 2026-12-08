@@ -11,17 +11,17 @@ The picture of a heading is big and blurred (736 x 128 units, in CMenuFramework:
 asked for here (SCALE_FONTS is not defined: it is made for a size, and made again when the window's scale moves by more than a tenth, with every character of its set: a font as big as the
 heading, two of them for its blurs, would have been tens of megabytes of an engine whose memory is 256 and fixed). So the heading is written with the fonts of the buttons, magnified:
 CBaseFont::DrawCharacterScaled draws a glyph at the height asked for, which SCALE_FONTS would do for every draw. A blur looks the same at any scale, and the lightly blurred font of the
-buttons (a gaussian of one pixel at 26 units, 4% of the size) is about the picture's. DrawHeadingText does the writing: the characters 84 of the 128 units of the box tall, 12 units
+buttons (a gaussian of one pixel at 26 units, 4% of the size) is about the picture's. DrawHeadingText does the writing: the characters 88 of the 128 units of the box tall, 10 units
 further apart than the font has them, where the picture's are, and, as the picture's lettering is a bold face with a wide glow, each character is drawn by DrawSpread (the character in the
-places of a ring round where it is, each at a fraction of the colour, added: the colours add where they overlap, so that the lines are thicker, as a bold face has them): the glow in font 2
-(the heavily blurred one) in 0xA0FF8C00, and the core in font 1 (the lightly blurred one) in 0x38FFAA00 (the alpha is that of each of the 5 copies, 10 units off). The
-numbers were found by trying them against the picture of the heading on the real engine (a build that read them from cvars, a search that moved one at a time, from several starts, and
-scored the size, place, amount and colour of the orange, and the difference of the two pictures in blocks), and the result was looked at: the weight of the letters and the softness of their edge
-are those of the picture, as far as the font that the menu has can go (its face is not the picture's).
+places of a ring round where it is, each at a fraction of the colour; the copies of the core are laid over the screen, so that where they overlap the colour is more and more of it, the lines are thicker as a bold face has them, and their edge is the font's): the glow in font 2
+(the heavily blurred one) in 0x64FF6000, the core in font 1 (the lightly blurred one) in 0x6EFF9600 (the alpha is that of each of the 9 copies, 5 units off), and the hot colour of the inside of the strokes, 0x78FFE800 in font 1 (the lightly blurred one), added. The
+numbers were found by trying them against the pictures of the headings: a search in a canvas that draws the same layers (scored on the glow, the weight and the sharpness of the lettering of
+several headings), then rounds on the real engine (a build that read them from cvars) with the picture of the same screen beside the text, which were looked at: the size and spacing of the
+letters, their weight, the softness of their edge, the glow and the colour are those of the picture, as far as the font that the menu has can go (its face is not the picture's).
 
 Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-title-switch.patch with `git apply -p1`.
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index b96c22a..a0b9453 100644
+index b96c22a..bf8cb0f 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
 @@ -14,6 +14,7 @@ GNU General Public License for more details.
@@ -32,7 +32,7 @@ index b96c22a..a0b9453 100644
  
  // menu banners used fiexed rectangle (virtual screenspace at 640x480)
  #define UI_BANNER_POSX		72
-@@ -219,6 +220,65 @@ bool CMenuFramework::DrawAnimation()
+@@ -219,6 +220,69 @@ bool CMenuFramework::DrawAnimation()
  	return b;
  }
  
@@ -41,11 +41,11 @@ index b96c22a..a0b9453 100644
 +DrawSpread
 +
 +One character of a heading, drawn where it is and in the places a radius round it (the five, or nine, of a ring: the centre, the four sides, the four corners), each at the alpha of the
-+colour, added to the screen: where they overlap the colours add, so that the character is thickened (and, in a font that is blurred, spread wider) by the radius. Answers the width of the
-+character.
++colour, and either added to the screen (where they overlap the colours add: a character that is thickened has a bright inside and a faint edge) or laid over it (where they overlap the
++colour is more and more of that colour: the character is thickened to the radius, as a bold face is, and the edge is soft by the font's blur). Answers the width of the character.
 +=================
 +*/
-+static int DrawSpread( HFont font, int ch, Point pt, int charH, unsigned int color, int radius, int count )
++static int DrawSpread( HFont font, int ch, Point pt, int charH, unsigned int color, int radius, int count, bool additive )
 +{
 +	static const int ring[9][2] = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
 +	static const int places[3] = { 1, 5, 9 };
@@ -57,7 +57,7 @@ index b96c22a..a0b9453 100644
 +		// (the corners are as far off as the sides: a ring of the radius, not a square)
 +		const int dx = ( i > 4 ? ring[i][0] * radius * 7 / 10 : ring[i][0] * radius );
 +		const int dy = ( i > 4 ? ring[i][1] * radius * 7 / 10 : ring[i][1] * radius );
-+		const int w = g_FontMgr->DrawCharacterScaled( font, ch, Point( pt.x + dx, pt.y + dy ), charH, color, true );
++		const int w = g_FontMgr->DrawCharacterScaled( font, ch, Point( pt.x + dx, pt.y + dy ), charH, color, additive );
 +		if( !i )
 +			width = w;
 +	}
@@ -71,11 +71,12 @@ index b96c22a..a0b9453 100644
 +
 +The heading of a screen written as text, where the picture of it would be: a line aligned to the left and centred in the height of the box, as UI_DrawString writes it, but with the
 +characters magnified to charH (the fonts are not scaled to a size here: DrawCharacterScaled does it) and further apart (tracking). The picture's lettering is a bold face with a glow:
-+the glow is drawn first, in the font of the glow (blurred), spread by its radius, then the core on it, in the font of the core, spread by its radius, which makes it bold. dx and dy move it.
++the glow is drawn first, in the font of the glow (blurred), spread by its radius, then the core on it, in the font of the core, spread by its radius, which makes it bold, then the hot
++colour of the inside of the strokes (a font, added, not spread). dx and dy move it.
 +=================
 +*/
 +static void DrawHeadingText( HFont core, HFont glow, Point pt, Size sz, const char *text, int charH, int tracking, int dx, int dy,
-+	unsigned int coreColor, int coreRadius, int coreCount, unsigned int glowColor, int glowRadius, int glowCount )
++	unsigned int coreColor, int coreRadius, int coreCount, bool coreAdditive, unsigned int glowColor, int glowRadius, int glowCount, bool glowAdditive, HFont hot, unsigned int hotColor )
 +{
 +	if( !text )
 +		return;
@@ -90,15 +91,18 @@ index b96c22a..a0b9453 100644
 +		if( !ch )
 +			continue;
 +
-+		DrawSpread( glow, ch, Point( x, y ), charH, glowColor, glowRadius, glowCount );
-+		x += DrawSpread( core, ch, Point( x, y ), charH, coreColor, coreRadius, coreCount ) + tracking;
++		DrawSpread( glow, ch, Point( x, y ), charH, glowColor, glowRadius, glowCount, glowAdditive );
++		const int width = DrawSpread( core, ch, Point( x, y ), charH, coreColor, coreRadius, coreCount, coreAdditive );
++		if( hotColor >> 24 )
++			g_FontMgr->DrawCharacterScaled( hot, ch, Point( x, y ), charH, hotColor, true );
++		x += width + tracking;
 +	}
 +}
 +
  CMenuFramework::CMenuBannerBitmap::CMenuBannerBitmap()
  {
  	SetRect( UI_BANNER_POSX, UI_BANNER_POSY, UI_BANNER_WIDTH, UI_BANNER_HEIGHT );
-@@ -237,17 +297,13 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
+@@ -237,17 +301,14 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
  	}
  	else
  	{
@@ -116,10 +120,11 @@ index b96c22a..a0b9453 100644
 +		// In its place the heading is as big as the picture would be, written with the fonts of the buttons magnified; in the animation that takes it from the button that opened the
 +		// screen to its place the box it is drawn in is smaller, and the characters are as big as that box allows (72% of its height, as they are in the picture)
 +		const float scale = uiStatic.scaleY;
-+		const int charH = (int)( sz.h * 84 / 128.0f );
++		const int charH = (int)( sz.h * 88 / 128.0f );
 +
-+		DrawHeadingText( uiStatic.hLightBlur, uiStatic.hHeavyBlur, pt, sz, szName, charH, 12 * charH / 84, 20 * charH / 84, -8 * charH / 84,
-+			0x38FFAA00, 10 * charH / 84, 1, 0xA0FF8C00, 0 * charH / 84, 1 );
++		DrawHeadingText( uiStatic.hLightBlur, uiStatic.hHeavyBlur, pt, sz, szName, charH, 10 * charH / 88, 24 * charH / 88, -12 * charH / 88,
++			0x6EFF9600, 5 * charH / 88, 2, false, 0x64FF6000, 0 * charH / 88, 1, true,
++			uiStatic.hLightBlur, 0x78FFE800 );
  	}
  }
  
