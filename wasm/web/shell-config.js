@@ -124,7 +124,8 @@ const TOUCH = '<section class="how-sec"><h3>Touch screen</h3><p class="how-note"
 const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class="how-keys">${kit.row(kit.capCode('Escape', 'Esc'), "The game's menu: its options, saved games and quitting")}</ul></section>${kit.touchOff ? '' : TOUCH}`;
 
 /** The options createCanvasShell takes for the Half-Life page.
- * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: a slider moved before then reaches nothing);
+ * engine: { command(text), cvar(name)? } types a console command into the running engine (a stand-in until the engine is up: a slider moved before then reaches nothing), and answers the value
+ * of a cvar there now (NaN before it is up: Brightness and Gamma then show what the entry's config.cfg has);
  * settingsText(): the config of the entry that starts, as the page kept it, or null; halt(): called before Forget deletes anything, so that the running game
  * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js); data: Export data and Import data (data-files.js; without it the
  * game bar has no Game section). storage and indexedDB are the browser's, replaceable for tests. */
@@ -135,6 +136,11 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 	};
 	// the engine takes the volume as a fraction, with the point of the number as a point
 	const fraction = (percent) => String(Math.round(percent) / 100);
+	// what a cvar has in the running engine now: null when it is not up (the page's engine object answers NaN) or has not the function
+	const liveCvar = (name) => {
+		const value = engine.cvar?.(name);
+		return typeof value === 'number' && Number.isFinite(value) ? value : null;
+	};
 	return {
 		id: SHELL_ID,
 		canvas,
@@ -190,15 +196,19 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 				}
 			},
 			// the game's own Brightness and Gamma, which the game bar shows from 0 to 100 as the in-game Video options do (the cvars brightness and gamma, which the engine keeps in config.cfg)
+			// both ways: what the game's own Video options screen sets (it writes the cvars as its sliders are dragged) is read from the running engine, and the game bar's sliders look again every
+			// `watch` ms, while the game runs; its screen follows the cvars that the game bar's sliders set (mainui-video-options-live.patch). Until the engine is up what is shown is what the
+			// entry's saved config.cfg has
 			light: {
+				watch: 120,
 				brightness: {
 					dflt: BRIGHTNESS_START,
-					get: () => { const value = readCvar(settingsText?.() ?? null, 'brightness'); return value === null ? null : percentOf(value, 0, BRIGHTNESS_TO); },
+					get: () => { const value = liveCvar('brightness') ?? readCvar(settingsText?.() ?? null, 'brightness'); return value === null ? null : percentOf(value, 0, BRIGHTNESS_TO); },
 					set: (percent) => engine.command(`brightness ${cvarOf(percent, 0, BRIGHTNESS_TO)}`)
 				},
 				gamma: {
 					dflt: GAMMA_START,
-					get: () => { const value = readCvar(settingsText?.() ?? null, 'gamma'); return value === null ? null : percentOf(value, GAMMA_FROM, GAMMA_TO); },
+					get: () => { const value = liveCvar('gamma') ?? readCvar(settingsText?.() ?? null, 'gamma'); return value === null ? null : percentOf(value, GAMMA_FROM, GAMMA_TO); },
 					set: (percent) => engine.command(`gamma ${cvarOf(percent, GAMMA_FROM, GAMMA_TO)}`)
 				}
 			}

@@ -161,6 +161,13 @@ function watchRange(r) {
   syncRange(r);
 }
 watchRange($('#volume'));
+// The slider of a row that the pointer has: a row that is set from outside (row.sync, below: the game moved a value) leaves it alone, so that a slider that is being dragged is not
+// carried off by what is read back from the game a moment later.
+let heldRange = null;
+// When it is let go of, the rows that the game moved while it was held catch up (a row that applies its value a moment later, the UI Scale, does not: what it shows is not yet its value).
+const letGo = () => { if (!heldRange) return; heldRange = null; for (const row of document.querySelectorAll('.prange')) row.release?.(); };
+window.addEventListener('pointerup', letGo);
+window.addEventListener('pointercancel', letGo);
 
 // ---- the Emupedia link: the site that is showing this page (the top window's domain, when it is one of Emupedia's), else emupedia.net ------------------------------------------
 const EMU_DOMAINS = ['emupedia.net', 'emupedia.org', 'emupedia.games', 'emuos.net', 'emuos.org', 'emuos.games'];
@@ -647,9 +654,11 @@ function describeVideo(d) {
   if (sel('scan') || sel('effect')) d.push(effectsRow());
   const bright = sel('brightness');                    // (video.js keeps it)
   const startOf = (input, fallback) => (input.dataset.default === undefined || input.dataset.default === '' ? fallback : Number(input.dataset.default));
-  if (bright) d.push(sliderRow(bright, 'Brightness', startOf(bright, 115)));       // (a game with its own canvas says its own: 100, or 0 to 100 that the game itself acts on)
   const gamma = sel('gamma');                          // (a game's own, canvas-video.js)
-  if (gamma) d.push(sliderRow(gamma, 'Gamma', startOf(gamma, 58)));
+  // (two sliders one under the other, a game's own Brightness and Gamma: the labels are as wide, so that the sliders are, as the three volumes' are; Brightness alone keeps its row as it was)
+  const pair = bright && gamma ? { cls: 'mix' } : {};
+  if (bright) d.push(sliderRow(bright, 'Brightness', startOf(bright, 115), pair));       // (a game with its own canvas says its own: 100, or 0 to 100 that the game itself acts on)
+  if (gamma) d.push(sliderRow(gamma, 'Gamma', startOf(gamma, 58), pair));
   const subpixel = sel('b-subpixel');                   // greyed while the frame rate is Original (the scroll in between needs the pictures in between)
   if (menu.video || subpixel) d.push({ kind: 'sep' });  // (a game with nothing to put after the rows above has no separator at the end)
   menu.video?.(d, ui);
@@ -1310,7 +1319,9 @@ function node(item) {
       setIcon();
     }
     row.append(label, input, value);
-    row.sync = () => show(item.get());                  // (for a value that changed outside the panel: the game's own volume sliders)
+    input.addEventListener('pointerdown', () => { heldRange = input; });
+    row.release = () => { if (item.live) show(item.get()); };
+    row.sync = () => { if (heldRange !== input) show(item.get()); };      // (for a value that changed outside the panel: the game's own sliders: its volumes, its Brightness and Gamma)
     return row;
   }
   const b = document.createElement('button');

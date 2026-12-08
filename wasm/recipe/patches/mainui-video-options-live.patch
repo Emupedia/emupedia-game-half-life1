@@ -1,0 +1,46 @@
+The two sliders of the in-game Video options screen (Gamma and Brightness) read their cvars when the screen is opened, and not again: a change of the cvars made while it is open (the
+game bar of the Half-Life page has sliders for the same two, and sends the console commands) did not move them, and the game bar's sliders could not follow the game's (the page reads
+the cvars, see engine-cvar-export.patch: the game's sliders write them as they are dragged already). CMenuVidOptions::Draw compares each slider with its cvar on every frame, as far as
+the range of the slider goes (1.8 to 3 and 0 to 3), and reads them again (GetConfig, which also makes the preview picture again) when they are apart by more than half a thousandth.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-underline-heading.patch with `git apply -p1`.
+diff --git a/3rdparty/mainui/menus/VideoOptions.cpp b/3rdparty/mainui/menus/VideoOptions.cpp
+index f3b0c37..3bf5e17 100644
+--- a/3rdparty/mainui/menus/VideoOptions.cpp
++++ b/3rdparty/mainui/menus/VideoOptions.cpp
+@@ -36,6 +36,7 @@ private:
+ 	void _Init() override;
+ 	void _VidInit() override;
+ 	void Reload() override;
++	void Draw() override;
+ 
+ public:
+ 	CMenuVidOptions() : CMenuFramework( "CMenuVidOptions" ) { }
+@@ -95,6 +96,27 @@ void CMenuVidOptions::GetConfig( void )
+ 	brightness.SetOriginalValue( val2 );
+ }
+ 
++/*
++=================
++CMenuVidOptions::Draw
++
++The sliders of Gamma and Brightness follow the cvars while the screen is open. The page around the game (the game bar of the Half-Life page) has sliders for the same two numbers, and
++moves them with console commands, which the sliders here did not hear of until the screen was opened again. A slider that has the mouse writes the cvars on every frame (UpdateConfig),
++so the sliders and the cvars agree then, and nothing is read back; the preview picture is made again with what is read.
++=================
++*/
++void CMenuVidOptions::Draw( void )
++{
++	const float gamma = bound( 1.8f, EngFuncs::GetCvarFloat( "gamma" ), 3.0f );
++	const float light = bound( 0.0f, EngFuncs::GetCvarFloat( "brightness" ), 3.0f );
++
++	if( fabsf( RemapVal( gammaIntensity.GetCurrentValue(), 0.0f, 1.0f, 1.8f, 3.0f ) - gamma ) > 0.0005f
++		|| fabsf( RemapVal( brightness.GetCurrentValue(), 0.0f, 1.0f, 0.0f, 3.0f ) - light ) > 0.0005f )
++		GetConfig();
++
++	CMenuFramework::Draw();
++}
++
+ void CMenuVidOptions::SaveAndPopMenu( void )
+ {
+ #if LEGACY_VIEWSIZE

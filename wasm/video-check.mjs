@@ -14,7 +14,9 @@
 //     of the game bar shows the same (it counts the pictures the game draws, not the ticks of the browser: 144 on a screen of 144 whatever the limit);
 //   - Aspect ratio 4:3: the canvas is 4:3 in the middle of the window (its box), and the engine has been told: its own picture is 4:3 as well; Stretch to fill gives the window back;
 //   - Widescreen filler: with a shape there is a video of the canvas under it, and the bars are not black (a mean brightness over 6 where the game draws nothing), with Stretch to fill there is none;
-//   - Brightness and Gamma: the engine's cvars follow the sliders (the world, with the menu closed and the game paused, gets lighter with Brightness at 100 than at 0, and with Gamma at 100 than at 0: a higher gamma lifts the dark parts).
+//   - Brightness and Gamma: the engine's cvars follow the sliders (the world, with the menu closed and the game paused, gets lighter with Brightness at 100 than at 0, and with Gamma at 100 than at 0: a higher gamma lifts the dark parts);
+//   - the same two numbers in the game's own Video options screen (menu_vidoptions), both ways: its sliders follow the game bar's (their orange thumbs are further right at 100 than at 0), and the game's
+//     Gamma slider, dragged with the mouse, moves the game bar's slider and the row of its open Video list while the button is still down, and they agree with the engine's cvar (Wasm_CvarValue).
 // Exit code 1 on a MISS.
 
 import fs from 'node:fs';
@@ -65,6 +67,23 @@ const MEAN = (png, x0, y0, x1, y1) => chrome.evaluate(`(async () => {
 	const d = g.getImageData(a, b, w, h).data;
 	let sum = 0; for (let k = 0; k < d.length; k += 4) sum += (d[k] + d[k + 1] + d[k + 2]) / 3;
 	return sum / (d.length / 4);
+})()`);
+// the orange thumbs of the sliders of the game's Video options in a picture of the screen (they are in its left third, between a quarter and a half of its height; the Gamma slider is above
+// the Brightness one): [{ x, y, height, n }], x and y as fractions of the picture's width and height, y the top row of the thumb, from the top down
+const THUMBS = (png) => chrome.evaluate(`(async () => {
+	const image = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = 'data:image/png;base64,${png}'; });
+	const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
+	const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
+	const W = image.width, H = image.height, w = Math.floor(W * 0.3), y0 = Math.floor(H * 0.25), h = Math.floor(H * 0.25);
+	const d = g.getImageData(0, y0, w, h).data;
+	const rows = new Map();
+	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+		const k = (y * w + x) * 4;
+		if (d[k] > 190 && d[k + 1] > 90 && d[k + 1] < 215 && d[k + 2] < 80) { const r = rows.get(y) || { n: 0, sx: 0 }; r.n++; r.sx += x; rows.set(y, r); }
+	}
+	const groups = [];
+	for (const y of [...rows.keys()].sort((a, b) => a - b)) { const last = groups.at(-1); if (last && y - last.at(-1) <= 3) last.push(y); else groups.push([y]); }
+	return groups.map((ys) => { let n = 0, sx = 0; for (const y of ys) { n += rows.get(y).n; sx += rows.get(y).sx; } return { x: sx / n / W, y: (y0 + ys[0]) / H, height: ys.length, n }; }).filter((t) => t.n > 30);
 })()`);
 // how many pictures the engine draws a second: the ticks of the page in which its WebGL context was drawn on
 const DRAWN = async (seconds = 3) => {
@@ -185,6 +204,53 @@ try {
 		await SLIDE('gamma', 58);
 		check(`${entry}: Brightness and Gamma are the engine's own: the world is lighter at Brightness 100 than at 0, and at Gamma 100 than at Gamma 0`, bright > base * 1.2 && highGamma > lowGamma * 1.2,
 			`(brightness 0: ${base.toFixed(1)}, 100: ${bright.toFixed(1)}; gamma 0: ${lowGamma.toFixed(1)}, 100: ${highGamma.toFixed(1)})`);
+
+		// ---- the same two numbers in the game's own Video options screen (menu_vidoptions), both ways: its sliders have an orange thumb on a grey bar, up in its left third
+		await command('pause');                                                                      // (the game runs again)
+		await chrome.evaluate(`document.getElementById('canvas').focus()`);
+		for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+		await sleep(1500);
+		await command('menu_vidoptions');
+		await sleep(2500);
+		await SLIDE('gamma', 0);
+		await SLIDE('brightness', 0);
+		const low = await THUMBS(await shot());
+		await SLIDE('gamma', 100);
+		await SLIDE('brightness', 100);
+		const high = await THUMBS(await shot());
+		save(entry, 'vidoptions-100', await shot());
+		check(`${entry}: the sliders of the game's Video options follow the game bar's: Gamma and Brightness at 100 have their thumbs to the right of where they are at 0`,
+			low.length === 2 && high.length === 2 && high[0].x - low[0].x > 0.08 && high[1].x - low[1].x > 0.08, JSON.stringify({ low, high }));
+		// the other way: a thumb of the game's screen is dragged with the mouse, and the game bar's slider moves while it is held, and so does the row of its open Video list
+		await SLIDE('gamma', 20);
+		await SLIDE('brightness', 20);
+		await chrome.evaluate(`(async () => { ${PANEL} await panel(); await open('Video'); })()`);
+		const [grab] = await THUMBS(await shot());                                                    // (the thumb of Gamma, the upper one)
+		const size = await chrome.evaluate('({ width: window.innerWidth, height: window.innerHeight })');
+		const [gx, gy] = [Math.round(grab.x * size.width), Math.round((grab.y * size.height) + grab.height / 2)];
+		const gammaOf = () => chrome.evaluate(`({ model: Number(document.getElementById('gamma').value), row: Number([...document.querySelectorAll('#bar-panel .prange')].find((r) => r.querySelector('.rl').textContent.trim() === 'Gamma').querySelector('input').value) })`);
+		const before = await gammaOf();
+		await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: gx, y: gy });
+		await chrome.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: gx, y: gy, button: 'left', buttons: 1, clickCount: 1 });
+		for (let step = 1; step <= 6; step++) {
+			await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: gx + Math.round(step * 0.012 * size.width), y: gy, button: 'left', buttons: 1 });
+			await sleep(150);
+		}
+		await sleep(300);
+		const held = await gammaOf();                                                                  // (the button is still down)
+		save(entry, 'vidoptions-drag', await shot());
+		await chrome.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: gx + Math.round(0.072 * size.width), y: gy, button: 'left', buttons: 0, clickCount: 1 });
+		await sleep(400);
+		const after = await gammaOf();
+		const cvar = await chrome.evaluate(`__mod.ccall('Wasm_CvarValue', 'number', ['string'], ['gamma'])`);
+		check(`${entry}: the game bar's Gamma slider, and its row in the open Video list, move while the game's own slider is dragged, and agree with the engine`,
+			held.model > before.model + 15 && held.row > before.row + 15 && Math.abs(held.row - held.model) <= 1 && Math.abs(after.model - Math.round(((cvar - 1.8) / 1.2) * 100)) <= 1,
+			`(before ${JSON.stringify(before)}, held ${JSON.stringify(held)}, let go ${JSON.stringify(after)}, the engine's gamma ${cvar.toFixed(3)})`);
+		await chrome.evaluate(`(async () => { ${PANEL} const bar = document.querySelector('#bar-panel'); if (!bar.getBoundingClientRect().width) { document.querySelector('#b-settings').click(); await wait(600); } await open('Video'); })()`);
+		await sleep(400);
+		save(entry, 'video-list', await shot());                                                       // (the Brightness and Gamma sliders, one under the other)
+		await chrome.evaluate(`(async () => { ${PANEL} await back(); })()`);
+		await SLIDE('gamma', 58);
 		await SLIDE('brightness', 0);
 		await chrome.evaluate(`['aspect', 'wide', 'framerate'].forEach((key) => localStorage.removeItem('half-life.' + key))`);
 	}
