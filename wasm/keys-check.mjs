@@ -4,9 +4,10 @@
 // (the keypad's arrows, the gamepad's buttons), without WASD. It needs the game data (the emupedia-data-halflife1 folder, an argument) and a Chrome with a graphics card, so it is not
 // part of `node --test`; run it again when web/keys.js, the launcher or the games' data change.
 //
-//   node wasm/keys-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1,hc,uplink]
+//   node wasm/keys-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1,hc,uplink] [--profiles=new,played]
 //
-// Every entry is started with nothing kept (a new browser profile), and the engine is asked what each key does (Wasm_KeyBinding, the export that the game bar's key screens use):
+// Every entry is started with nothing kept (a new browser profile: new) and then with the engine's own keys stored, as a game played before the first game started with its own keys has them
+// (played: wasm/test/old-config-fixture.mjs), and the engine is asked what each key does (Wasm_KeyBinding, the export that the game bar's key screens use):
 //   - the keys of the file: each does what the file says, but for F6 and F7, which are Quick save and Quick load in the words that the menu looks them up by;
 //   - the gamepad's buttons: they keep what the engine gives them (Use Defaults would take them, and nothing of the file gives them an action);
 //   - no others: every other key of the keyboard and the mouse is unbound (so that the Controls screen is what Use Defaults gives, and a key of the engine's own, such as the keypad's, is
@@ -22,16 +23,19 @@ import { ENGINE_KEYS } from './web/key-names.js';
 import { GAMEPAD_KEYS } from './web/keys.js';
 import { parseDefaults } from './web/key-lists.js';
 import { readZip } from './web/zip.js';
+import { oldConfig } from './test/old-config-fixture.mjs';
 
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
 if (!data) {
-	console.error('usage: node wasm/keys-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder>] [--entries=hl1,hc,uplink]');
+	console.error('usage: node wasm/keys-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder>] [--entries=hl1,hc,uplink] [--profiles=new,played]');
 	process.exit(2);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docs = path.resolve(option('docs', path.join(root, 'docs')));
 const entries = option('entries', 'hl1,hc,uplink').split(',');
+// a new profile, and one that has the engine's own keys stored (a game played before the first game started with its own keys)
+const profiles = option('profiles', 'new,played').split(',');
 const ZIPS = { hl1: 'hl1.zip', hc: 'hc.zip', uplink: 'uplink.zip', hldm: 'hldm.zip' };
 const QUICK = { f6: 'save quick', f7: 'load quick' };
 
@@ -49,7 +53,8 @@ const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok 
 const binding = (name) => chrome.evaluate(`__mod.ccall('Wasm_KeyBinding', 'string', ['string'], [${JSON.stringify(name)}])`);
 
 try {
-	for (const entry of entries) {
+	for (const profile of profiles) for (const entry of entries) {
+		const label = profile === 'new' ? entry : `${entry} (played before)`;
 		// the keys the file says: the data's kb_def.lst, as the game's own list reads it
 		const files = await readZip(new Uint8Array(fs.readFileSync(path.join(path.resolve(data), ZIPS[entry]))));
 		const list = files.find((f) => f.path === 'valve/gfx/shell/kb_def.lst');
@@ -61,11 +66,11 @@ try {
 		// the one key that the engine names twice: a raw ";" ends a command, so the page says SEMICOLON for it (key-names.js), and the file's ";" is that key
 		if (wanted.has(';')) wanted.set('semicolon', wanted.get(';'));
 
-		// a new profile: nothing kept (the page's own pref for Ask before closing the page is turned off, which has nothing to do with the keys)
+		// a new profile: nothing kept; or one with the engine's own keys stored, as the page before kept them (the page's own pref for Ask before closing the page is turned off, which has nothing to do with the keys)
 		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch { /* storage blocked */ }" });
 		await chrome.navigate(url);
 		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
-		await chrome.evaluate(`['emupedia-half-life-settings/${entry}'].forEach((key) => localStorage.removeItem(key))`);
+		await chrome.evaluate(profile === 'new' ? `localStorage.removeItem('emupedia-half-life-settings/${entry}')` : `localStorage.setItem('emupedia-half-life-settings/${entry}', ${JSON.stringify(JSON.stringify({ 'valve/config.cfg': oldConfig(), version: 2 }))})`);
 		await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
 		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
 		const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);
@@ -86,8 +91,8 @@ try {
 			const has = await binding(name);
 			if (has) extra.push(`${name} "${has}"`);
 		}
-		check(`${entry}: the keys of its kb_def.lst do what the file says`, wrong.length === 0, `(${wanted.size} keys; ${wrong.slice(0, 6).join('; ') || 'all as they should be'})`);
-		check(`${entry}: no other key is bound (no keypad arrows, no gamepad buttons of the engine's own)`, extra.length === 0, `(${extra.slice(0, 8).join('; ') || 'none'}${extra.length > 8 ? `, and ${extra.length - 8} more` : ''})`);
+		check(`${label}: the keys of its kb_def.lst do what the file says`, wrong.length === 0, `(${wanted.size} keys; ${wrong.slice(0, 6).join('; ') || 'all as they should be'})`);
+		check(`${label}: no other key is bound (no keypad arrows, no gamepad buttons of the engine's own)`, extra.length === 0, `(${extra.slice(0, 8).join('; ') || 'none'}${extra.length > 8 ? `, and ${extra.length - 8} more` : ''})`);
 	}
 } catch (error) {
 	console.error(`check failed: ${error.message}`);

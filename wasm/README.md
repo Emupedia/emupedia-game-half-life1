@@ -165,6 +165,9 @@ About text, what Forget data deletes (the saved games, the key bindings and sett
 A new game starts with the keys of its `kb_def.lst` and no others, as the Use Defaults button of the in-game Controls screen leaves them (`web/keys.js`, `addDefaultKeys`): the engine starts with its own keys
 (the keypad's arrows, the gamepad's buttons) and the startup file of Retail, Hazard Course and Uplink never runs their `default.cfg`, so a game started without WASD. The gamepad's buttons keep what the engine gives them
 (`unbindall` would take them) unless the file binds the button itself, and Quick save and Quick load are bound by the page in the words that the menu looks them up by.
+A game played before that has the engine's own table of keys in the stored `config.cfg` (the page keeps a copy of what the engine writes, and it goes over the data's config), which would have kept it
+without WASD for ever: a stored config whose keys are those of the engine's table and no others (`engineKeysOnly`) is the engine's and not the player's, so it is put after the data's config without its keys
+(`keysFromData`, from `settings.js`), and the entry's keys count; a config with a key of the player's in it is used whole, as before. `node wasm/keys-check.mjs` looks at both a new profile and one with the old keys stored.
 `web/key-names.js` turns a browser key into the engine's name for it. The bindings are read with one function added to the engine, `Wasm_KeyBinding` (`recipe/patches/engine-key-binding-export.patch`),
 and written with the console commands `bind` and `unbind`; after each change the engine writes its config and the page keeps its copy (`settings.js`), so the keys are there after a reload.
 

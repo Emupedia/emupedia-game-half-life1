@@ -191,3 +191,29 @@ test('a stored copy older than this page is read as the page would start with it
 	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': old, version: 2 }));
 	assert.equal(readStored('hc', storage)['valve/config.cfg'], old, 'a copy of this page\'s version is read as it is');
 });
+
+// A game that was played before the first game started with its own keys has the engine's table of keys stored; the stored config goes over the data's, which brought the keys of the entry
+// and not the engine's. Such a config is the engine's, not the player's: the data's keys count (keys.js, keysFromData).
+const ENGINE_OWN = written('unbindall\r\nbind ESCAPE "cancelselect"\r\nbind SPACE "+jump"\r\nbind UPARROW "+forward"\r\nbind KP_UPARROW "+forward"\r\nbind MOUSE1 "+attack"\r\nsensitivity "7"');
+const DATA_KEYS = new TextEncoder().encode('sensitivity "2"\n\nunbindall\nbind "w" "+forward"\nbind "SPACE" "+jump"\n');
+
+test('a stored config that has the engine\'s own keys is put after the data\'s, without them, so that the data\'s keys count', () => {
+	const storage = fakeStorage();
+	storage.setItem(settingsKey('hl1'), JSON.stringify({ 'valve/config.cfg': ENGINE_OWN, version: 2 }));
+	const files = new Map([['valve/config.cfg', DATA_KEYS]]);
+	make('hl1', { storage }).settings.apply(files);
+	const text = new TextDecoder().decode(files.get('valve/config.cfg'));
+	assert.ok(text.startsWith(new TextDecoder().decode(DATA_KEYS)));
+	assert.ok(text.includes('sensitivity "7"'));                                         // (what else the player had set stays)
+	assert.ok(text.includes('bind "w" "+forward"'));
+	assert.ok(!text.includes('KP_UPARROW') && !text.includes('bind UPARROW'));
+});
+
+test('a stored config that has a key of the player\'s goes over the data\'s whole, as it always did', () => {
+	const storage = fakeStorage();
+	storage.setItem(settingsKey('hl1'), JSON.stringify({ 'valve/config.cfg': ENGINE_OWN.replace('sensitivity', 'bind "g" "drop"\r\nsensitivity'), version: 2 }));
+	const files = new Map([['valve/config.cfg', DATA_KEYS]]);
+	make('hl1', { storage }).settings.apply(files);
+	const text = new TextDecoder().decode(files.get('valve/config.cfg'));
+	assert.ok(text.includes('bind "g" "drop"') && text.includes('KP_UPARROW') && !text.includes('bind "w"'));
+});
