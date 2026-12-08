@@ -3,6 +3,8 @@
 // mainui-menu-text.patch) has a cvar for it, ui_render_text (1: text, 0: pictures), which it reads every time it draws, so that the choice of the game bar acts at once, with the menu
 // open and without a restart. The choice is kept in the shell's prefs, with the game bar's other choices (and goes with Export data), and the engine is told when it is up.
 
+import { bindSelectPref } from './select-pref.js';
+
 const KEY = 'menulook';
 
 /** What a kept value means: 'pictures', or 'text' for anything else. */
@@ -24,20 +26,5 @@ export const MENU_LOOK_MODEL = `<label class="pick" title="How the menu of the g
  * Returns { apply() }: the engine is up now, so it is told what is kept (the menu starts with text).
  */
 export function bindMenuLook({ prefs, select, command }) {
-	const say = (look) => command(`ui_render_text ${look === 'pictures' ? 0 : 1}`);
-	const current = () => lookOf(select ? select.value : prefs.get(KEY, 'text'));
-	if (select) {
-		select.value = lookOf(prefs.get(KEY, 'text'));
-		select.addEventListener('change', () => {
-			const look = lookOf(select.value);
-			select.value = look;
-			prefs.set(KEY, look);
-			say(look);
-		});
-	}
-	return {
-		apply() {
-			say(select ? current() : lookOf(prefs.get(KEY, 'text')));
-		}
-	};
+	return bindSelectPref({ prefs, key: KEY, fallback: 'text', normalize: lookOf, select, say: (look) => command(`ui_render_text ${look === 'pictures' ? 0 : 1}`) });
 }
