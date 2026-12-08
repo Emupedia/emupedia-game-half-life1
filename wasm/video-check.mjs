@@ -7,7 +7,7 @@
 //   node wasm/video-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1] [--keep=<folder for the pictures>]
 //
 // For each entry, started with nothing kept:
-//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Picture size, Effects, Brightness and Gamma, in that order;
+//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Scale (1x), Effects, Brightness and Gamma, in that order;
 //   - Sound lists Master, Music, Sound FX and Suit voice, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
 //     loaded, its name and four paragraphs;
 //   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept, and the counter
@@ -123,11 +123,28 @@ try {
 		const video = await chrome.evaluate(`(async () => { ${PANEL} await panel(); await open('Video'); const rows = rowsOf(); await back(); return rows; })()`);
 		const labels = video.map((r) => r.label);
 		const byLabel = (label) => video.find((r) => r.label === label);
-		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Picture size, Effects, Brightness and Gamma, in Raptor's order`,
-			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Picture size', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
-		check(`${entry}: the Renderer says WebGL 2 and cannot be opened; the rest start where the engine does`,
-			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && byLabel('Frame rate')?.value === 'Display rate' && byLabel('Aspect ratio')?.value === 'Stretch to fill'
+		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Scale, Effects, Brightness and Gamma, in Raptor's order`,
+			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
+		// (the display rate says the rate of the screen in its name once the game has run for a second or two: Display rate (144 fps), as Raptor's list says it)
+		check(`${entry}: the Renderer says WebGL 2 and cannot be opened; the rest start where the engine does, and the Frame rate is the display rate, with the rate of the screen`,
+			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && /^Display rate \(\d+ fps\)$/.test(byLabel('Frame rate')?.value) && byLabel('Aspect ratio')?.value === 'Stretch to fill' && byLabel('Scale')?.value === '1x'
 			&& byLabel('Brightness')?.value === '0%' && byLabel('Gamma')?.value === '58%', JSON.stringify(video.map((r) => [r.label, r.value, r.disabled])));
+		// the choices of the lists that Raptor's has too, in its order: the slowest frame rate first and the display rate last, Stretch to fill last, Scale from 1x down
+		const choices = await chrome.evaluate(`(async () => { ${PANEL}
+			const out = {};
+			await open('Video');
+			for (const label of ['Frame rate', 'Aspect ratio', 'Scale']) { await open(label); out[label] = [...document.querySelectorAll('#bar-panel .prow.opt')].map((e) => e.querySelector('.rl').textContent.trim()); await back(); }
+			await back();
+			return out;
+		})()`);
+		check(`${entry}: the Frame rate list goes from 30 fps to the display rate, Aspect ratio ends with Stretch to fill, and Scale is 1x, 0.5x, 0.33x, 0.25x`,
+			/^30 fps,45 fps,60 fps,90 fps,120 fps,Display rate \(\d+ fps\)$/.test(choices['Frame rate'].join(','))
+			&& JSON.stringify(choices['Aspect ratio']) === JSON.stringify(['4:3 (original)', '16:10', '16:9', '21:9', 'Stretch to fill']) && JSON.stringify(choices.Scale) === JSON.stringify(['1x', '0.5x', '0.33x', '0.25x']), JSON.stringify(choices));
+		// the Game section has Saved Data as Raptor's has, which opens the saved games and Export data, Import data and Forget data
+		const game = await chrome.evaluate(`(async () => { ${PANEL} await open('Game'); const rows = rowsOf(); await open('Saved Data'); const saved = rowsOf(); await back(); await back(); return { rows, saved }; })()`);
+		check(`${entry}: Game has Saved Data, which opens Export data, Import data and Forget data after the saved games`,
+			game.rows.some((r) => r.label === 'Saved Data' && /^(no saved games|\d+ saved games?)$/.test(r.value) && r.icon) && ['Export data', 'Import data…', 'Forget data'].every((label) => game.saved.some((r) => r.label === label)) && !game.rows.some((r) => r.label === 'Export data'),
+			JSON.stringify(game));
 		const sound = await chrome.evaluate(`(async () => { ${PANEL} await open('Sound'); const rows = rowsOf(); await back(); return rows; })()`);
 		check(`${entry}: Sound lists Master, Music and Sound FX, as Raptor's does, and the Suit voice of the game's own Audio screen, each with its icon`,
 			JSON.stringify(sound.map((r) => r.label)) === JSON.stringify(['Master', 'Music', 'Sound FX', 'Suit voice']) && sound.every((r) => r.icon), JSON.stringify(sound.map((r) => [r.label, r.value, r.icon])));

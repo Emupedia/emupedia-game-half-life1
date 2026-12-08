@@ -1,7 +1,7 @@
-// The size a game that draws its own canvas is asked to draw at (canvas-video.js, the Picture size setting).  The game draws a whole number of times fewer pixels than the
+// The size a game that draws its own canvas is asked to draw at (canvas-video.js, the Scale setting).  The game draws a whole number of times fewer pixels than the
 // window has, in each direction, and the page stretches the picture to the window: a cell of a screen effect is then exactly that many screen pixels at any window size.
 
-/** What the Picture size setting can be: Full, Half, Third, Quarter of the window (the number a pixel of the game's picture is across, in screen pixels). */
+/** What the Scale setting can be: 1x, 0.5x, 0.33x and 0.25x of the window, which are the divisors 1, 2, 3 and 4 (the number a pixel of the game's picture is across, in screen pixels). */
 export const PICTURE_DIVISORS = [1, 2, 3, 4];
 
 /** The divisor a saved or given value means: a number, or a string of one, that is one of PICTURE_DIVISORS; anything else is Full (1). */

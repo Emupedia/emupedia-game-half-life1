@@ -11,14 +11,17 @@ const LIBRARIES = {
 
 export const engineArguments = (game) => ['-windowed', '-ref', 'webgl2', '+map', game.map];
 
+// where the engine writes the games it saves (saves.js keeps that folder across reloads)
+const SAVE_DIR = '/rodir/valve/save';
+
 // holds the engine back until the stored saves are in its file system
 const restoreFirst = (saves) => (Module) => {
 	Module.addRunDependency('saves');
 	saves.restore(Module.FS).finally(() => Module.removeRunDependency('saves'));
 };
 
-/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), cvar(name), saveSettings(), FS }: a console command typed into the running engine,
- * what a key does there (by the engine's name for it), the value of a cvar there now, the engine's settings written and a copy kept at once, and its file system.
+/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), cvar(name), savedGames(), saveSettings(), FS }: a console command typed into the running engine,
+ * what a key does there (by the engine's name for it), the value of a cvar there now, the games it has saved (name and size of each), the engine's settings written and a copy kept at once, and its file system.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
@@ -42,6 +45,15 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 				return engine.ccall('Wasm_CvarValue', 'number', ['string'], [name]);
 			} catch {
 				return NaN;
+			}
+		};
+		// the games the engine has saved (valve/save/NAME.sav, with NAME.bmp beside each), by name, with the size of each file: [] where the folder is not there yet
+		const savedGames = () => {
+			try {
+				return engine.FS.readdir(SAVE_DIR).filter((file) => /\.sav$/i.test(file)).map((file) => ({ name: file.replace(/\.sav$/i, ''), size: engine.FS.stat(`${SAVE_DIR}/${file}`).size }))
+					.sort((a, b) => a.name.localeCompare(b.name));
+			} catch {
+				return [];
 			}
 		};
 		const saveSettings = () => {
@@ -91,7 +103,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					this.FS.mkdir('/rwdir');
 					up = true;
 					watch();
-					resolve({ command, binding, cvar, saveSettings, FS: this.FS });
+					resolve({ command, binding, cvar, savedGames, saveSettings, FS: this.FS });
 				} catch (error) {
 					reject(error);
 				}

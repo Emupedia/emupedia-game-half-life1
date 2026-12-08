@@ -57,6 +57,12 @@ test('the three volumes are Music, Sound FX and Suit voice, the engine\'s MP3Vol
 	assert.deepEqual(engine.sent, ['volume 0.5', 'MP3Volume 1', 'volume 0', 'volume 0.33', 'suitvolume 0.6']);
 });
 
+// the engine (SDL) locks the pointer itself, when the game wants the mouse; the shell keeps the Capture mouse button and Controls, Capture mouse on click, as it does for Raptor, and
+// every lock is raw
+test('the shell keeps the capture of the mouse: the Capture mouse button and Capture mouse on click', () => {
+	assert.equal(options().capture, true);
+});
+
 test('the game is asked for a picture size by the engine\'s width and then height, with whole numbers', () => {
 	const engine = fakeEngine();
 	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
@@ -154,13 +160,20 @@ test('the options carry the key provider it is given, and none without one', () 
 	assert.equal('keys' in options(), false);
 });
 
+// the row that opens a view of the panel (ui.goRow of the shell), as a plain object
+const GO_ROW = (label, bind, value, help) => ({ go: label, bind, value, help });
+
 test('the data of the page, the Game section that has it, the words of Ask before closing and the part of How to play that is the game\'s are options of the shell', () => {
 	const data = { available: () => true };
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null, data });
 	assert.equal(o.bar.data, data);
 	const rows = [];
-	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle', 'data rows']);   // (the menu's lettering, then the switches of its background and title, then Export, Import and Forget)
+	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
+	// (the menu's lettering, then the switches of its background and title, then Saved Data, which opens the saved games and Export, Import and Forget, as Raptor's Game section has it)
+	assert.deepEqual(rows.slice(0, 3), ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
+	assert.deepEqual(rows[3], { kind: 'sep' });
+	assert.deepEqual([rows[4].go, rows[4].bind, rows[4].value], ['Saved Data', 'saved', 'no saved games']);
+	assert.equal(rows.length, 5);
 	assert.match(o.bar.menu.game.help, /[Ss]aved games/);
 	assert.equal(o.bar.menu.game.value(), '');
 	assert.match(o.bar.texts.askLeave, /lose the game you are in/);
@@ -176,11 +189,42 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	assert.match(html, /<section class="how-sec">/);
 });
 
+test('Saved Data says how many games the engine has saved, and opens a view of them with Export data, Import data and Forget data, as Raptor\'s does', () => {
+	const saved = [];
+	const engine = { ...fakeEngine(), savedGames: () => saved };
+	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null, data: { available: () => true } });
+	const ui = { sel: () => null, goRow: GO_ROW, dataRows: (d) => { d.push('data rows'); return d; } };
+	const value = () => { const rows = []; o.bar.menu.game.rows(rows, ui); return rows.at(-1); };
+	assert.equal(value().value, 'no saved games');
+	saved.push({ name: 'quick', size: 150000 });
+	assert.equal(value().value, '1 saved game');
+	saved.push({ name: 'autosave', size: 90 }, { name: 'HL1-0001', size: 4096 });
+	assert.equal(value().value, '3 saved games');
+	assert.equal(value().bind, 'saved');
+	assert.match(value().help, /saved games/);
+	// the view: a group, a line for each saved game with its size, then the data rows
+	const view = o.bar.menu.views.saved([], ui);
+	assert.deepEqual(view[0], { kind: 'grp', label: 'Game saves' });
+	assert.deepEqual(view.slice(1, 4).map((r) => [r.kind, r.label, r.value]), [['info', 'quick', '146 KB'], ['info', 'autosave', '1 KB'], ['info', 'HL1-0001', '4 KB']]);
+	assert.equal(view.at(-1), 'data rows');
+	// none yet: a note says how they are made
+	saved.length = 0;
+	const empty = o.bar.menu.views.saved([], ui);
+	assert.equal(empty[1].kind, 'note');
+	assert.equal(empty[1].info, true);
+	assert.match(empty[1].label, /No saved games yet/);
+	// an engine that is not up (the page's engine object has none) has none
+	const down = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null, data: { available: () => true } });
+	const rows = [];
+	down.bar.menu.game.rows(rows, ui);
+	assert.equal(rows.at(-1).value, 'no saved games');
+});
+
 test('without data there is no data and the Game section has only the menu\'s lettering, background and title', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.data, undefined);
 	const rows = [];
-	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
+	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
 	assert.deepEqual(rows, ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
 });
 
@@ -191,8 +235,8 @@ test('the menu\'s lettering, background and title are controls of the settings m
 	o.bar.menu.game.rows(some, { sel: (name) => (name === 'hdbackground' ? { id: name } : null), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, dataRows: (d) => d.push('data rows') });
 	assert.deepEqual(some, ['switch of hdbackground']);
 	const rows = [];
-	o.bar.menu.game.rows(rows, { sel: () => null, selectRow: () => { throw new Error('there is no select'); }, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, []);
+	o.bar.menu.game.rows(rows, { sel: () => null, selectRow: () => { throw new Error('there is no select'); }, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(rows, []);                                                     // (no data: no Saved Data either)
 });
 
 // How to play as Raptor's page has it: the movement as the clusters of a keyboard (WASD and the arrows), the mouse with its note, and the touch screen. The shell gives the parts of the game
@@ -261,9 +305,10 @@ test('the Frame rate is the display rate (the engine waits for the screen: gl_vs
 	const engine = fakeEngine();
 	const o = halfLifeShell({ canvas: {}, engine, settingsText: () => null });
 	const rate = o.picture.frameRate;
-	assert.deepEqual(rate.choices.map((c) => c.value), ['0', '120', '90', '60', '45', '30']);
-	assert.equal(rate.choices[0].label, 'Display rate');
-	assert.deepEqual(rate.choices.slice(1).map((c) => c.label), ['120 fps', '90 fps', '60 fps', '45 fps', '30 fps']);
+	// the slowest first and the display rate last, as in Raptor's list (Original, Smooth 60 fps, Smooth 120 fps, Smooth (display rate)); the shell puts the rate of the screen in the name of the display rate
+	assert.deepEqual(rate.choices.map((c) => c.value), ['30', '45', '60', '90', '120', '0']);
+	assert.deepEqual(rate.choices.map((c) => c.label), ['30 fps', '45 fps', '60 fps', '90 fps', '120 fps', 'Display rate']);
+	assert.deepEqual(rate.choices.map((c) => !!c.display), [false, false, false, false, false, true]);
 	assert.ok(rate.choices.every((c) => c.help.length > 20));
 	assert.equal(rate.dflt, '0');
 	rate.set('60');
