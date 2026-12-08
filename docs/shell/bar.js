@@ -1187,7 +1187,7 @@ const ICON = {
   pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/>',
   chip: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
   stopwatch: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
-  crop: '<path d="M6 3v15h15M3 6h15v15"/>',
+  ratio: '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><rect x="8" y="9" width="8" height="6" rx="1"/>',       // (Aspect ratio: a widescreen frame with a 4:3 picture in it)
   zoom: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M11 8v6M8 11h6"/>',
   grid: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/>',
   lines: '<path d="M3 6h18M3 10h18M3 14h18M3 18h18"/>',
@@ -1221,7 +1221,7 @@ const ICON = {
 // (a tick), the lists of pilots and the texts have none
 const ICON_OF = {
   'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'jet', 'User Interface': 'sliders', 'About': 'info',
-  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'crop', 'Scale': 'zoom', 'Picture size': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
+  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'ratio', 'Scale': 'zoom', 'Picture size': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
