@@ -1,4 +1,4 @@
-// The background and the title of the engine's own menu, each On or Off in the game bar's Game section, as a switch. On (the default): the menu draws the HD background and the animated
+// The background and the title of the engine's own menu (HD backgrounds and Animated game title), each On or Off in the In-game menu list of the game bar's Game section, as a switch. On (the default): the menu draws the HD background and the animated
 // title of the Half-Life 25th anniversary update (hd-background.js and animated-title.js bring them to every entry). Off: the older background of the game (gfx/shell/splash.bmp), or no title.
 // The menu library reads a cvar for each every time it draws, so that a choice acts at once, with the menu open and without a restart: ui_prefer_won_background (the menu's own: 1 prefers
 // the older background) and ui_animated_title (recipe/patches/mainui-title-switch.patch: 0 draws no title). Both are kept in the shell's prefs, with the game bar's other choices (and go
@@ -10,8 +10,8 @@ import { bindTogglePref } from './select-pref.js';
 export const onOf = (value) => (value === 'off' ? 'off' : 'on');
 
 /** The controls of the settings model of the game bar (options.stage.model): two buttons whose aria-pressed is the switch, which the Game section lists as switches (the shell's toggleRow). */
-export const MENU_ART_MODEL = `<button type="button" id="hdbackground" class="btn" aria-pressed="true" title="On (the default): the background of the menu of the game is the wide, sharp picture of the Half-Life 25th anniversary update. Off: it is the older picture that the game has always had.">HD background</button>
-<button type="button" id="animatedtitle" class="btn" aria-pressed="true" title="On (the default): the title at the top of the menu of the game blinks and drifts, as it does in the Half-Life 25th anniversary update. Off: the menu has no title at the top.">Animated title</button>
+export const MENU_ART_MODEL = `<button type="button" id="hdbackground" class="btn" aria-pressed="true" title="On (the default): the background of the menu of the game is the wide, sharp picture of the Half-Life 25th anniversary update. Off: it is the older picture that the game has always had.">HD backgrounds</button>
+<button type="button" id="animatedtitle" class="btn" aria-pressed="true" title="On (the default): the title at the top of the menu of the game blinks and drifts, as it does in the Half-Life 25th anniversary update. Off: the menu has no title at the top.">Animated game title</button>
 `;
 
 /**

@@ -8,12 +8,12 @@
 //   node wasm/menu-art-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hc,uplink,dayone,hl1] [--keep=<folder for the pictures>]
 //
 // Six pictures of the menu are taken 0.7 seconds apart, and for each entry:
-//   - options: the Game section lists HD background and Animated title as switches, both On, with nothing kept until one is changed;
+//   - options: the Game section's In-game menu lists HD backgrounds and Animated game title as switches, both On, with nothing kept until one is changed;
 //   - title drawn: the white letters of the title are there (pure white pixels in the part of the screen between 14% and 32% of its height: the menu itself has none, its text is gold and grey);
 //   - title alive: the top of the screen (the title's part) changes between the pictures, as its glow drifts and blinks (the pictures differ by more than 16 in at least 2000 pixels, in at
 //     least 3 of the 5 comparisons with the first), and the bottom of the screen does not (the buttons stand still: at most 1500 pixels, the frame counter is in there);
-//   - title off: with Animated title Off the letters are gone (fewer than 200 white pixels) and nothing at the top moves (at most 200 pixels change between two pictures); On brings them back;
-//   - background: with HD background Off the background of the bottom of the screen is another picture (at least 20000 pixels differ from the HD one) and On brings the HD one back (at most
+//   - title off: with Animated game title Off the letters are gone (fewer than 200 white pixels) and nothing at the top moves (at most 200 pixels change between two pictures); On brings them back;
+//   - background: with HD backgrounds Off the background of the bottom of the screen is another picture (at least 20000 pixels differ from the HD one) and On brings the HD one back (at most
 //     1500 differ from the first picture);
 //   - kept: both choices are in the shell's prefs (half-life.hdbackground, half-life.animatedtitle).
 // Exit code 1 on a MISS.
@@ -124,12 +124,14 @@ try {
 			await wait(600);
 			[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game').click();
 			await wait(500);
-			const found = rows().filter(([label]) => label === 'HD background' || label === 'Animated title');
+			[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'In-game menu').click();
+			await wait(500);
+			const found = rows().filter(([label]) => label === 'HD backgrounds' || label === 'Animated game title');
 			document.querySelector('#b-settings').click();
 			await wait(300);
 			return { found, kept: [localStorage.getItem('half-life.hdbackground'), localStorage.getItem('half-life.animatedtitle')] };
 		})()`);
-		check(`${entry}: the Game section lists HD background and Animated title as switches, both On, with nothing kept`, JSON.stringify(listed.found) === JSON.stringify([['HD background', 'On', 'menuitemcheckbox'], ['Animated title', 'On', 'menuitemcheckbox']]) && listed.kept.every((v) => v === null), JSON.stringify(listed));
+		check(`${entry}: the In-game menu of the Game section lists HD backgrounds and Animated game title as switches, both On, with nothing kept`, JSON.stringify(listed.found) === JSON.stringify([['HD backgrounds', 'On', 'menuitemcheckbox'], ['Animated game title', 'On', 'menuitemcheckbox']]) && listed.kept.every((v) => v === null), JSON.stringify(listed));
 
 		await escape();
 		await sleep(1500);
@@ -154,13 +156,13 @@ try {
 		const off = await movement();
 		save(entry, 'title-off', off.a);
 		const whiteOff = await look(off.a, WHITE(0.14, 0.32));
-		check(`${entry}: with Animated title Off the letters are gone and nothing at the top moves`, whiteOff < 200 && off.moved <= 200, `${whiteOff} white pixels, ${off.moved} pixels changed`);
+		check(`${entry}: with Animated game title Off the letters are gone and nothing at the top moves`, whiteOff < 200 && off.moved <= 200, `${whiteOff} white pixels, ${off.moved} pixels changed`);
 		await choose('animatedtitle', 'on');
 		await sleep(1500);
 		const on = await shot();
 		save(entry, 'title-on-again', on);
 		const whiteOn = await look(on, WHITE(0.14, 0.32));
-		check(`${entry}: with Animated title On again the letters are back`, whiteOn >= 1500, `${whiteOn} white pixels`);
+		check(`${entry}: with Animated game title On again the letters are back`, whiteOn >= 1500, `${whiteOn} white pixels`);
 
 		// ---- HD background Off, then On
 		await choose('hdbackground', 'off');
@@ -168,13 +170,13 @@ try {
 		const won = await shot();
 		save(entry, 'background-off', won);
 		const differs = await look(frames[0], DIFFER(won, 0.55, 1));
-		check(`${entry}: with HD background Off the background is another picture`, differs >= 20000, `${differs} pixels of the bottom of the screen differ from the HD one`);
+		check(`${entry}: with HD backgrounds Off the background is another picture`, differs >= 20000, `${differs} pixels of the bottom of the screen differ from the HD one`);
 		await choose('hdbackground', 'on');
 		await sleep(1500);
 		const hd = await shot();
 		save(entry, 'background-on-again', hd);
 		const same = await look(frames[0], DIFFER(hd, 0.55, 1));
-		check(`${entry}: with HD background On again the HD picture is back`, same <= 1500, `${same} pixels of the bottom of the screen differ from the first picture`);
+		check(`${entry}: with HD backgrounds On again the HD picture is back`, same <= 1500, `${same} pixels of the bottom of the screen differ from the first picture`);
 
 		// ---- kept
 		const kept = await chrome.evaluate(`[localStorage.getItem('half-life.hdbackground'), localStorage.getItem('half-life.animatedtitle')]`);

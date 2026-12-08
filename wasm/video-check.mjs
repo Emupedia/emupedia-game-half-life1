@@ -7,7 +7,10 @@
 //   node wasm/video-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1] [--keep=<folder for the pictures>]
 //
 // For each entry, started with nothing kept:
-//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Scale (1x), Effects, Brightness and Gamma, in that order;
+//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Scale (1x, with the resolution it gives: "1x (1264x625)"), Effects, Brightness and
+//     Gamma, in that order;
+//   - Scale: each label says the resolution it gives, and it is the size of the engine's canvas once the engine has taken that Scale (the page's device pixel ratio is in it: --dpr=1.5 tries another);
+//   - Game lists In-game menu (which opens the Renderer, HD backgrounds and Animated game title) and Saved Data;
 //   - Sound lists Master, Music, Sound FX and Suit voice, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
 //     loaded, its name and four paragraphs;
 //   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept, and the counter
@@ -43,7 +46,7 @@ await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${site.address().port}/emupedia-game-half-life1/`;
 const chrome = await launchChrome({
 	port: 9368, headless: false,
-	args: ['--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--ignore-gpu-blocklist',
+	args: ['--window-position=-32000,0', '--window-size=1280,900', `--force-device-scale-factor=${option('dpr', '1')}`, '--ignore-gpu-blocklist',
 		'--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
 });
 
@@ -127,7 +130,7 @@ try {
 			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
 		// (the display rate says the rate of the screen in its name once the game has run for a second or two: Display rate (144 fps), as Raptor's list says it)
 		check(`${entry}: the Renderer says WebGL 2 and cannot be opened; the rest start where the engine does, and the Frame rate is the display rate, with the rate of the screen`,
-			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && /^Display rate \(\d+ fps\)$/.test(byLabel('Frame rate')?.value) && byLabel('Aspect ratio')?.value === 'Stretch to fill' && byLabel('Scale')?.value === '1x'
+			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && /^Display rate \(\d+ fps\)$/.test(byLabel('Frame rate')?.value) && byLabel('Aspect ratio')?.value === 'Stretch to fill' && /^1x \(\d+×\d+\)$/.test(byLabel('Scale')?.value)
 			&& byLabel('Brightness')?.value === '0%' && byLabel('Gamma')?.value === '58%', JSON.stringify(video.map((r) => [r.label, r.value, r.disabled])));
 		// the choices of the lists that Raptor's has too, in its order: the slowest frame rate first and the display rate last, Stretch to fill last, Scale from 1x down
 		const choices = await chrome.evaluate(`(async () => { ${PANEL}
@@ -139,7 +142,26 @@ try {
 		})()`);
 		check(`${entry}: the Frame rate list goes from 30 fps to the display rate, Aspect ratio ends with Stretch to fill, and Scale is 1x, 0.5x, 0.33x, 0.25x`,
 			/^30 fps,45 fps,60 fps,90 fps,120 fps,Display rate \(\d+ fps\)$/.test(choices['Frame rate'].join(','))
-			&& JSON.stringify(choices['Aspect ratio']) === JSON.stringify(['4:3 (original)', '16:10', '16:9', '21:9', 'Stretch to fill']) && JSON.stringify(choices.Scale) === JSON.stringify(['1x', '0.5x', '0.33x', '0.25x']), JSON.stringify(choices));
+			&& JSON.stringify(choices['Aspect ratio']) === JSON.stringify(['4:3 (original)', '16:10', '16:9', '21:9', 'Stretch to fill']) && JSON.stringify(choices.Scale.map((label) => label.replace(/ \(\d+×\d+\)$/, ''))) === JSON.stringify(['1x', '0.5x', '0.33x', '0.25x']) && choices.Scale.every((label) => /\(\d+×\d+\)$/.test(label)), JSON.stringify(choices));
+		// each Scale label says the resolution it gives, and that is the size of the engine's own canvas once the engine has taken the Scale
+		const sizes = await chrome.evaluate(`(async () => {
+			const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+			const select = document.getElementById('picturesize'), canvas = document.getElementById('canvas'), out = [];
+			const pick = async (value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); await wait(1500); };
+			for (const value of ['1', '2', '3', '4', '1']) {
+				await pick(value);
+				const label = [...select.options].find((o) => o.value === value).textContent, m = /\\((\\d+)\\u00d7(\\d+)\\)$/.exec(label);
+				out.push({ value, label, said: m ? [Number(m[1]), Number(m[2])] : null, canvas: [canvas.width, canvas.height], dpr: window.devicePixelRatio });
+			}
+			return out;
+		})()`);
+		check(`${entry}: each Scale label says the resolution of the engine's canvas at that Scale (1x, 0.5x, 0.33x, 0.25x and back to 1x)`,
+			sizes.length === 5 && sizes.every((r, i) => r.said && Math.abs(r.said[0] - r.canvas[0]) <= (i === 0 ? 1 : 0) && Math.abs(r.said[1] - r.canvas[1]) <= (i === 0 ? 1 : 0)), JSON.stringify(sizes));   // (the first 1x is the engine's own size, as nothing has been asked of it: with a fractional window it can be a pixel more than what is asked)
+		// the Game section has In-game menu, which opens the Renderer (Fonts, the start) and the switches of the HD backgrounds and the animated game title, both On
+		const ingame = await chrome.evaluate(`(async () => { ${PANEL} await open('Game'); const rows = rowsOf(); await open('In-game menu'); const inside = rowsOf(); await back(); await back(); return { rows, inside }; })()`);
+		check(`${entry}: Game has In-game menu, which lists the Renderer (Fonts), HD backgrounds and Animated game title`,
+			ingame.rows.some((r) => r.label === 'In-game menu') && !ingame.rows.some((r) => ['Renderer', 'HD backgrounds', 'Animated game title'].includes(r.label))
+			&& JSON.stringify(ingame.inside.map((r) => r.label)) === JSON.stringify(['Renderer', 'HD backgrounds', 'Animated game title']) && ingame.inside[0].value === 'Fonts', JSON.stringify(ingame));   // (the two switches say On or Off by their state, which menu-art-check.mjs looks at)
 		// the Game section has Saved Data as Raptor's has, which opens the saved games and Export data, Import data and Forget data
 		const game = await chrome.evaluate(`(async () => { ${PANEL} await open('Game'); const rows = rowsOf(); await open('Saved Data'); const saved = rowsOf(); await back(); await back(); return { rows, saved }; })()`);
 		check(`${entry}: Game has Saved Data, which opens Export data, Import data and Forget data after the saved games`,
