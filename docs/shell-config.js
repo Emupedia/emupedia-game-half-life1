@@ -1,4 +1,4 @@
-// What the Half-Life page tells the Emupedia shell (wasm/shell, see createCanvasShell in its web/canvas-shell.js) about the game: the sound effects and music
+// What the Half-Life page tells the Emupedia shell (wasm/shell, see createCanvasShell in its web/canvas-shell.js) about the game: the music, sound effects and suit voice
 // sliders of the settings panel, the About text, what Forget data deletes, the keys to ask the browser for in fullscreen, the key bindings, and how to ask the engine
 // for a smaller picture (Picture size).
 
@@ -79,6 +79,7 @@ const STATS_TITLE = 'How many pictures the game draws each second: as many as yo
 
 const SOUND_HELP = 'The game\'s own volume for sound effects and voices. The volume of the bar is the loudness of the whole page; this is the balance inside the game.';
 const MUSIC_HELP = 'The game\'s own volume for its music (the CD tracks).';
+const SUIT_HELP = 'The game\'s own volume for the voice of the HEV suit: its warnings, and the reports of your health and ammunition.';
 
 const FORGET = 'Forget all data? This deletes the saved games, the key bindings and the settings of every Half-Life entry kept in this browser, and the choices of this bar. The game files you downloaded stay.';
 
@@ -130,17 +131,18 @@ const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class=
  * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js); data: Export data and Import data (data-files.js; without it the
  * game bar has no Game section). storage and indexedDB are the browser's, replaceable for tests. */
 export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys, data }) {
-	const cvar = (name) => {
-		const value = readCvar(settingsText?.() ?? null, name);
-		return value === null ? null : Math.round(value * 100);
-	};
-	// the engine takes the volume as a fraction, with the point of the number as a point
-	const fraction = (percent) => String(Math.round(percent) / 100);
-	// what a cvar has in the running engine now: null when it is not up (the page's engine object answers NaN) or has not the function
+	// what a cvar has in the running engine now: null when it is not up (the page's engine object answers NaN), has not the function or has not made the cvar yet
 	const liveCvar = (name) => {
 		const value = engine.cvar?.(name);
 		return typeof value === 'number' && Number.isFinite(value) ? value : null;
 	};
+	// a volume (0 to 1 in the engine) as the game bar shows it, 0 to 100: what the running engine has (its own Audio screen moves them too), or what the entry's saved config.cfg has until then
+	const cvar = (name) => {
+		const value = liveCvar(name) ?? readCvar(settingsText?.() ?? null, name);
+		return value === null ? null : Math.min(100, Math.max(0, Math.round(value * 100)));
+	};
+	// the engine takes the volume as a fraction, with the point of the number as a point
+	const fraction = (percent) => String(Math.round(percent) / 100);
 	return {
 		id: SHELL_ID,
 		canvas,
@@ -150,7 +152,7 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
 				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
-				icons: { Music: 'note', 'Sound FX': 'sparkles', 'About Half-Life': 'lambda' },
+				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda' },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
 				// the Game section: how the menu of the game is lettered (menu-look.js), the switches of its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
 				game: {
@@ -172,8 +174,12 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		},
 		volumes: [
 			{ id: 'music', label: 'Music', help: MUSIC_HELP, dflt: 100, get: () => cvar('MP3Volume'), set: (percent) => engine.command(`MP3Volume ${fraction(percent)}`) },
-			{ id: 'sfx', label: 'Sound FX', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) }
+			{ id: 'sfx', label: 'Sound FX', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) },
+			{ id: 'suit', label: 'Suit voice', help: SUIT_HELP, dflt: 25, get: () => cvar('suitvolume'), set: (percent) => engine.command(`suitvolume ${fraction(percent)}`) }
 		],
+		// the game's own Audio screen has sliders for the same three cvars and writes them as they are dragged, and takes them from the game bar's console commands (mainui-audio-live.patch):
+		// the game bar's sliders look again every this many ms, while the game runs
+		volumesWatch: 120,
 		// the size the player chose for the picture (Picture size of the game bar): the engine's own `width` and `height`, which are the size of its window in CSS pixels (its canvas is
 		// that times the device pixel ratio, so the shell's sizes, the box over the divisor in CSS pixels, need nothing more). The engine takes a new size at once while it runs, and the
 		// whole window again when the window changes, so the shell says it again after every change of the window (the engine does not keep it in config.cfg: the shell does)
