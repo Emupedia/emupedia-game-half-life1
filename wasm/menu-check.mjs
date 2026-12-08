@@ -134,6 +134,8 @@ const click = async (x, y) => {
 const escape = async () => { for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 }); };
 
 try {
+	// Ask before closing the page is turned off before every load: with it on, a reload while the game runs waits for a question that nobody answers
+	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('half-life.leave', '0'); } catch { /* storage blocked */ }" });
 	await chrome.navigate(url);
 	await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
 	// (the engine's module, to type commands into)

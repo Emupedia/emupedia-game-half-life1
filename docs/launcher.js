@@ -2,6 +2,7 @@
 
 import { addAnimatedTitle } from './animated-title.js';
 import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
+import { addHdBackground } from './hd-background.js';
 import { addQuickSaveKeys } from './keys.js';
 import { addMenuText } from './menu-text.js';
 import { dropMissingTraining } from './training.js';
@@ -65,6 +66,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 				addQuickSaveKeys(files);
 				addMenuText(files);
 				addAnimatedTitle(files);
+				addHdBackground(files);
 				dropMissingTraining(files);
 				show.status('Starting…');
 				await start({ game, files });

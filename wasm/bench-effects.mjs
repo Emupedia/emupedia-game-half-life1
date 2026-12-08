@@ -132,6 +132,8 @@ let failed = false;
 try {
 	await chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 	if (gpuTime) await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: GPU_TIMER });
+	// Ask before closing the page is turned off before every load: with it on, a reload while the game runs waits for a question that nobody answers
+	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('half-life.leave', '0'); } catch { /* storage blocked */ }" });
 	await chrome.navigate(url);
 	await chrome.waitFor(`document.querySelector('.menu button[data-id]')`);
 	const gpu = await chrome.evaluate(`(() => { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`);

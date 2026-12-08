@@ -94,11 +94,22 @@ test('a training map the data does not have is dropped before the game starts', 
 test('the animated title is turned on once its pictures and the game\'s gameinfo have been unpacked', async () => {
 	const pictures = TITLE_PICTURES.map((path) => ({ path, bytes: new Uint8Array(1) }));
 	const info = [{ path: 'valve/gameinfo.txt', bytes: new TextEncoder().encode('startmap "c0a0"\r\n') }];
-	const unzip = async (bytes) => (new TextDecoder().decode(bytes).endsWith('animated-title.zip') ? pictures : info);
+	const unzip = async (bytes) => { const url = new TextDecoder().decode(bytes); return url.endsWith('animated-title.zip') ? pictures : url.endsWith('hd-background.zip') ? [] : info; };
 	let started;
 	await createLauncher({ games: GAMES, load: async (url) => new TextEncoder().encode(url), unzip, start: async (x) => { started = x; }, show: screen() }).start('dayone');
 	assert.equal(new TextDecoder().decode(started.files.get('valve/gameinfo.txt')), 'startmap "c0a0"\r\nanimated_title\t1\r\n');
 	assert.ok(TITLE_PICTURES.every((path) => started.files.has(path)));
+});
+
+// the layout and its tiles come in hd-background.zip: the HD background is turned on when all of them are there, and the animated title's key is not added without its pictures
+test('the HD background is turned on once its layout, its tiles and the game\'s gameinfo have been unpacked', async () => {
+	const layout = 'resolution 3840 1600\r\nresource/background/21_9_1_a_loading.tga fit 0 0\r\n';
+	const pictures = [{ path: 'valve/resource/HD_BackgroundLayout.txt', bytes: new TextEncoder().encode(layout) }, { path: 'valve/resource/background/21_9_1_a_loading.tga', bytes: new Uint8Array(1) }];
+	const info = [{ path: 'valve/gameinfo.txt', bytes: new TextEncoder().encode('startmap "c0a0"\r\n') }];
+	const unzip = async (bytes) => { const url = new TextDecoder().decode(bytes); return url.endsWith('hd-background.zip') ? pictures : url.endsWith('animated-title.zip') ? [] : info; };
+	let started;
+	await createLauncher({ games: GAMES, load: async (url) => new TextEncoder().encode(url), unzip, start: async (x) => { started = x; }, show: screen() }).start('dayone');
+	assert.equal(new TextDecoder().decode(started.files.get('valve/gameinfo.txt')), 'startmap "c0a0"\r\nhd_background\t1\r\n');
 });
 
 test('data is asked for from the data base, and a plain file keeps its target path', async () => {
@@ -112,7 +123,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
 	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', ...ADDED]);
 });
 
@@ -125,7 +136,7 @@ test('a second start while one is loading does nothing', async () => {
 	await launcher.start('dayone');
 	release();
 	await first;
-	assert.deepEqual(asked, ['extras.pk3', 'animated-title.zip', 'uplink.zip']);
+	assert.deepEqual(asked, ['extras.pk3', 'animated-title.zip', 'hd-background.zip', 'uplink.zip']);
 });
 
 test('a disabled entry cannot be started', async () => {

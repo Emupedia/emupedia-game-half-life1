@@ -5,6 +5,7 @@
 import { GAMES } from './games.js';
 import { saveStore } from './saves.js';
 import { settingsKey } from './settings.js';
+import { MENU_ART_MODEL } from './menu-art.js';
 import { MENU_LOOK_MODEL } from './menu-look.js';
 
 const SHELL_ID = 'half-life';
@@ -64,8 +65,8 @@ const FORGET = 'Forget all data? This deletes the saved games, the key bindings 
 // the help of Ask before closing the page: the shell's has the mission of Raptor in it
 const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading the page (Ctrl+W, F5, the cross of the tab) makes the browser ask first, so one wrong key does not lose the game you are in; and where the browser lets a page stop it (in fullscreen, in Chrome and Edge) Ctrl+W does not close the page at all. Off: no question, and Ctrl+W closes the page at once. Kept in this browser, and in Export data.';
 
-const GAME_HELP = "How the game's menu is lettered, and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
-const MENU_LOOK_HELP = "How the game's menu is lettered.";
+const GAME_HELP = "How the game's menu looks (its lettering, background and title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
+const MENU_LOOK_HELP = "How the game's menu looks: its lettering, background and title.";
 
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
 const NOTHING_TO_IMPORT = 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data. A saved game or a config file on its own cannot be imported: in the ZIP file the saved games are in folders named after the entry (hc/valve/save/NAME.sav, with NAME.bmp beside it) and the settings are the file valve/config.cfg of that folder.';
@@ -88,19 +89,21 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 	return {
 		id: SHELL_ID,
 		canvas,
-		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL },
+		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL + MENU_ART_MODEL },
 		bar: {
 			about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' },
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
 				howTo: { more: howToMore },
-				// the Game section: how the menu of the game is lettered (menu-look.js), then, with data, Export data, Import data and Forget
+				// the Game section: how the menu of the game is lettered (menu-look.js), its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
 				game: {
 					value: () => '',
 					help: data ? GAME_HELP : MENU_LOOK_HELP,
 					rows: (d, ui) => {
-						const look = ui.sel('menulook');
-						if (look) d.push(ui.selectRow(look));
+						for (const id of ['menulook', 'hdbackground', 'animatedtitle']) {
+							const select = ui.sel(id);
+							if (select) d.push(ui.selectRow(select));
+						}
 						return data ? ui.dataRows(d) : d;
 					}
 				}

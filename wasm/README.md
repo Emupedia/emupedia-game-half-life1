@@ -31,7 +31,7 @@ node wasm/check-data.mjs               # one-time, when a data file changes: the
 node wasm/bench-effects.mjs            # one-time, when the screen effects or the engine's drawing change: what each effect costs on this machine's graphics card (--data=<folder>, --gpu-time), or with --brightness=<percent> what the Brightness setting costs
 node wasm/resize-check.mjs             # one-time, when the engine's menu or web/resize-guard.js change: what resizing the window costs the page, on the real engine (--data=<folder>)
 node wasm/menu-check.mjs              # one-time, when the engine's menu changes: how Retail's menu draws its old button pictures, on the real engine (--data=<folder>, --keep=<folder>)
-node wasm/title-check.mjs              # one-time, when web/animated-title.js, the entries of web/games.js or the engine's menu change: that every entry draws the menu's animated title, on the real engine (--data=<folder>, --entries=, --keep=<folder>)
+node wasm/menu-art-check.mjs           # one-time, when web/animated-title.js, web/hd-background.js, web/menu-art.js, the entries of web/games.js or the engine's menu change: that every entry draws the menu's HD background and animated title and the game bar's options switch them, on the real engine (--data=<folder>, --entries=, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -64,8 +64,18 @@ as the Half-Life 25th anniversary update does; without the key it looks for `med
 `animated-title.zip` of the game data brings the 11 pictures the menu loads (`valve/resource/logo.tga`, `logo_blip.tga`, `logo_blip2.tga`, `logo_big_blurred_0..3.tga` and
 `logo_big_blurred_blip_0..3.tga`, 4.5 MB, 246 KB zipped; Valve's own, taken unchanged from the anniversary update's `valve/resource` and packed with `tar -a -c -f animated-title.zip valve`), every
 entry of `web/games.js` lists it first, so that a game whose data brings its own pictures replaces them, and the launcher adds the key to `valve/gameinfo.txt` once the pictures are
-there (`web/animated-title.js`; a game that says `animated_title` itself, with either value, keeps its word). No engine change was needed. `node wasm/title-check.mjs` looks at it on the
-real engine.
+there (`web/animated-title.js`; a game that says `animated_title` itself, with either value, keeps its word).
+
+**The HD background.** With `hd_background 1` the menu reads `resource/HD_BackgroundLayout.txt`, the wide picture of the anniversary update (3840 x 1600) cut in 256 x 256 tiles, and
+draws it instead of the older background of the game (`gfx/shell/splash.bmp`), scaled to the height of the window and centred. `hd-background.zip` of the game data brings the layout and its
+105 tiles (`valve/resource/background/21_9_*.tga`, 17.6 MB, 3.8 MB zipped; Valve's own, unchanged, packed with `tar -a -c --options zip:compression-level=9 -f hd-background.zip valve`);
+every entry lists it second, and `web/hd-background.js` adds the key once the layout, read as the menu reads it, and every tile it names are there (the menu keeps the tiles it loaded before
+a missing one and would draw part of a picture). The older 800 x 600 layout (`BackgroundLayout.txt`) is not brought: the menu falls back to it only when the HD layout is missing.
+
+**Menu art options.** The game bar's Game section has HD background and Animated title, each On (the default) or Off (`web/menu-art.js`). They act at once, with the menu open: HD background
+types the menu's own cvar `ui_prefer_won_background` (Off is 1, which prefers `splash.bmp`, in every entry's data), Animated title types `ui_animated_title`, a cvar that
+`recipe/patches/mainui-title-switch.patch` adds to the menu library (0 draws no title). Both are kept in the shell's prefs (`half-life.hdbackground`, `half-life.animatedtitle`), go
+with Export data, and are typed into the engine when it is up. `node wasm/menu-art-check.mjs` looks at the title, the background and the options on the real engine, in every entry.
 
 Saved games are kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`.
 
@@ -148,7 +158,7 @@ copies as a folder. `web/shell-config.js` adds the page's own row (Esc is the ga
 
 ## Game data
 
-None belongs here. The page loads `/emupedia-data-halflife1/`, which needs `animated-title.zip`, `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `hc-gfx.wad` and `media/`. The sizes in
+None belongs here. The page loads `/emupedia-data-halflife1/`, which needs `animated-title.zip`, `hd-background.zip`, `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `hc-gfx.wad` and `media/`. The sizes in
 `web/games.js` must equal the files: change both together, or the page rejects the download. `node wasm/check-data.mjs` says whether they do.
 
 ## Publishing
