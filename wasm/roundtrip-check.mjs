@@ -50,6 +50,8 @@ async function browser(port) {
 }
 // loads the page, starts Hazard Course and waits for it to run; window.__mod is the engine's module, to type console commands into
 async function startGame(chrome) {
+	// Ask before closing the page is turned off before every load: with it on, a reload while the game runs waits for a question that nobody answers
+	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('half-life.leave', '0'); } catch { /* storage blocked */ }" });
 	await chrome.navigate(url);
 	await chrome.waitFor(`document.querySelector('.menu button[data-id]')`, 30000, 'the menu');
 	await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);

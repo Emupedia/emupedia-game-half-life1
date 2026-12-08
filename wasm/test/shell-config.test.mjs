@@ -137,7 +137,7 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	assert.equal(o.bar.data, data);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, ['row of menulook', 'data rows']);                           // (the menu lettering first, then Export, Import and Forget)
+	assert.deepEqual(rows, ['row of menulook', 'row of hdbackground', 'row of animatedtitle', 'data rows']);   // (the menu's lettering, background and title first, then Export, Import and Forget)
 	assert.match(o.bar.menu.game.help, /[Ss]aved games/);
 	assert.equal(o.bar.menu.game.value(), '');
 	assert.match(o.bar.texts.askLeave, /lose the game you are in/);
@@ -153,17 +153,20 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	assert.match(html, /<section class="how-sec">/);
 });
 
-test('without data there is no data and the Game section has only the menu lettering', () => {
+test('without data there is no data and the Game section has only the menu\'s lettering, background and title', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.data, undefined);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, ['row of menulook']);
+	assert.deepEqual(rows, ['row of menulook', 'row of hdbackground', 'row of animatedtitle']);
 });
 
-test('the menu lettering is a control of the settings model, and the Game section has no row for it when the model has none', () => {
+test('the menu\'s lettering, background and title are controls of the settings model, and the Game section has no row for one the model has none of', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
-	assert.equal(o.stage.model.split('id="menulook"').length - 1, 1);
+	for (const id of ['menulook', 'hdbackground', 'animatedtitle']) assert.equal(o.stage.model.split(`id="${id}"`).length - 1, 1, id);
+	const some = [];
+	o.bar.menu.game.rows(some, { sel: (name) => (name === 'hdbackground' ? { id: name } : null), selectRow: (select) => `row of ${select.id}`, dataRows: (d) => d.push('data rows') });
+	assert.deepEqual(some, ['row of hdbackground']);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: () => null, selectRow: () => { throw new Error('there is no select'); }, dataRows: (d) => d.push('data rows') });
 	assert.deepEqual(rows, []);

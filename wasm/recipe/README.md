@@ -91,6 +91,11 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   `UI_RenderMenuText()` is that flag or the cvar, which is read every time something is drawn, so the switch acts at once, with the menu open, and the pictures stay loaded. A heading
   written as text is the name of the button that opened its screen (`banner.szName`), as the menu does when there is no picture. The page keeps the choice of the player and types the cvar
   into the engine (`wasm/web/menu-look.js`).
+- `mainui-title-switch.patch` adds the cvar `ui_animated_title` (registered with 1, not saved) to the menu library: `CMenuAnimatedBanner::Draw` draws nothing when it is 0. The menu adds
+  the animated title to the main menu once, when the game's gameinfo has `animated_title` and all its pictures are there (`controls/AnimatedBanner.cpp`), and drew it every frame with no way
+  to turn it off; the cvar is read every time, so the switch acts at once and the pictures stay loaded. The background needs no patch: the menu's own cvar `ui_prefer_won_background`
+  (0: the background of `resource/*BackgroundLayout.txt`, the HD one when the gameinfo says `hd_background`; 1: `gfx/shell/splash.bmp`) is read every time it draws. The page keeps both
+  choices and types the cvars into the engine (`wasm/web/menu-art.js`).
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth

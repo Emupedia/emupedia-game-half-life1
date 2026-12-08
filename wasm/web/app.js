@@ -11,6 +11,7 @@ import { createDataFiles } from './data-files.js';
 import { createIdbStore } from './idb-store.js';
 import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
+import { bindMenuArt } from './menu-art.js';
 import { bindMenuLook } from './menu-look.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
@@ -68,6 +69,8 @@ const shell = createCanvasShell({
 quietResize();
 // how the game's own menu is lettered (the game bar's Game section): the engine is told what the player chose when it is up, and again at every change
 const menuLook = bindMenuLook({ prefs: shell.prefs, select: $('#menulook'), command: (text) => engine.command(text) });
+// and its background and title (the same section)
+const menuArt = bindMenuArt({ prefs: shell.prefs, background: $('#hdbackground'), title: $('#animatedtitle'), command: (text) => engine.command(text) });
 
 // ---- intro: the Sierra and Valve films once, then the looping logo
 
@@ -181,6 +184,7 @@ const launcher = createLauncher({
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
 			shell.picture.apply();                      // the engine is up: it is asked for the picture size the player chose (Full asks nothing)
 			menuLook.apply();                           // and told how the player wants its menu lettered (it starts with text)
+			menuArt.apply();                            // and which background and title it draws (it starts with both)
 		}, (error) => {
 			shell.stop();
 			throw error;
