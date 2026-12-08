@@ -7,6 +7,7 @@ import { saveStore } from './saves.js';
 import { settingsKey } from './settings.js';
 import { MENU_ART_MODEL } from './menu-art.js';
 import { MENU_LOOK_MODEL } from './menu-look.js';
+import { TOUCH_MODEL } from './touch.js';
 
 const SHELL_ID = 'half-life';
 
@@ -71,8 +72,37 @@ const MENU_LOOK_HELP = "How the game's menu looks: its lettering, background and
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
 const NOTHING_TO_IMPORT = 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data. A saved game or a config file on its own cannot be imported: in the ZIP file the saved games are in folders named after the entry (hc/valve/save/NAME.sav, with NAME.bmp beside it) and the settings are the file valve/config.cfg of that folder.';
 
-// what How to play says about the game that its key bindings do not: Esc is the engine's, not an action of its list
-const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class="how-keys">${kit.row(kit.capCode('Escape', 'Esc'), "The game's menu: its options, saved games and quitting")}</ul></section>`;
+// What How to play says about the game besides its key bindings (the shell lists those by group, and draws what is below on top of them, as Raptor's page does for its ship)
+
+// the arrow keys of a keyboard
+const isArrow = (key) => /^(UP|DOWN|LEFT|RIGHT)ARROW$/.test(key);
+
+/**
+ * The movement as the clusters of a keyboard, from the keys that are bound now (kit: the shell's, see howToGameKeysHtml in shell/web/bar.js). WASD: the first key of each of Move forward,
+ * Move back, Step left and Step right that is not an arrow; the arrows: those of Move forward and Move back, and of Turn left and Turn right. A place with no such key is blank, and a
+ * cluster with none at all has no row. The keys that are not in a cluster stay in the lists of the shell, below.
+ */
+export function howToKeyboard(kit) {
+	const pick = (action, arrows) => {
+		const key = kit.keysOf(action).find((k) => isArrow(k) === arrows);
+		return key ? [action, key] : null;
+	};
+	const cluster = (arrows, left, right) => {
+		const places = { up: pick('+forward', arrows), down: pick('+back', arrows), left: pick(left, arrows), right: pick(right, arrows) };
+		return Object.values(places).some(Boolean) ? kit.cluster(places) : '';
+	};
+	const wasd = cluster(false, '+moveleft', '+moveright'), arrows = cluster(true, '+left', '+right');
+	return (wasd ? kit.row(wasd, 'Walk forward and back, and step to the sides') : '') + (arrows ? kit.row(arrows, 'Walk forward and back, and turn') : '');
+}
+
+// under the picture of the mouse
+const MOUSE_NOTE = 'Move the mouse to look around. A click on the game captures the mouse, and Esc lets go of it.';
+
+// where the engine's touch controls are (its default layout: touch_default in the engine, drawn over the picture while Show controls, in Controls, lets it)
+const TOUCH = '<section class="how-sec"><h3>Touch screen</h3><p class="how-note">Drag a finger on the left half of the screen to move and on the right half to look around. The buttons are at the edges: fire, the second fire, jump, duck and use at the right; the previous and the next weapon, and reload, at the left; the game\'s menu at the bottom left. Show controls, in Controls, says when they are used.</p></section>';
+
+// Esc is the engine's, not an action of its list; and the touch screen, unless the touch controls are never used
+const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class="how-keys">${kit.row(kit.capCode('Escape', 'Esc'), "The game's menu: its options, saved games and quitting")}</ul></section>${kit.touchOff ? '' : TOUCH}`;
 
 /** The options createCanvasShell takes for the Half-Life page.
  * engine: { command(text) } types a console command into the running engine (a stand-in until the engine is up: a slider moved before then reaches nothing);
@@ -89,20 +119,23 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 	return {
 		id: SHELL_ID,
 		canvas,
-		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL + MENU_ART_MODEL },
+		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL + MENU_ART_MODEL + TOUCH_MODEL },
 		bar: {
 			about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' },
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
-				howTo: { more: howToMore },
-				// the Game section: how the menu of the game is lettered (menu-look.js), its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
+				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
+				// the Game section: how the menu of the game is lettered (menu-look.js), the switches of its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
 				game: {
 					value: () => '',
 					help: data ? GAME_HELP : MENU_LOOK_HELP,
 					rows: (d, ui) => {
-						for (const id of ['menulook', 'hdbackground', 'animatedtitle']) {
-							const select = ui.sel(id);
-							if (select) d.push(ui.selectRow(select));
+						const look = ui.sel('menulook');
+						if (look) d.push(ui.selectRow(look));
+						// the background and the title are switches
+						for (const id of ['hdbackground', 'animatedtitle']) {
+							const button = ui.sel(id);
+							if (button) d.push(ui.toggleRow(button));
 						}
 						return data ? ui.dataRows(d) : d;
 					}
