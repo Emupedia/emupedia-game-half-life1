@@ -646,7 +646,7 @@ function describeEffects(d) {
 }
 // the Video section: the scaler and its scale, the renderer, the effects (with the scanlines), the frame rate, the game's own switches and the sub-pixel scroll
 function describeVideo(d) {
-  // (Picture size is for a game with its own canvas, which has no scaler or scale: it comes after the Aspect ratio)
+  // (Scale is the same row for both kinds of game: a game with its own canvas has the fraction of the window it draws at, 1x, 0.5x, 0.33x or 0.25x, a game with a scaler the multiple of its picture the scaler makes; after the Aspect ratio)
   for (const name of ['renderer', 'smooth', 'shape', 'picturesize', 'scale', 'scaling']) {
     const select = sel(name);
     if (select) d.push(selectRow(select));
@@ -1059,10 +1059,10 @@ const aboutHtml = (block) => {
   return copy.outerHTML;                               // (with the block itself: its class styles the name and the logo)
 };
 
-// the Video row of a game with its own canvas (no scaler to show): its screen effect and its picture size, each when it is not the default (Off, Full)
+// the Video row of a game with its own canvas (no scaler to show, as Raptor's row does): its screen effect when there is one, and its Scale (1x, 0.5x, ...) when it can take one
 function canvasVideoValue() {
   const effect = sel('effect'), size = sel('picturesize');
-  return [effect && effect.value !== 'off' ? chosen(effect) : '', size && size.value !== '1' ? chosen(size) : ''].filter(Boolean).join(', ');
+  return [effect && effect.value !== 'off' ? chosen(effect) : '', size ? chosen(size) : ''].filter(Boolean).join(', ');
 }
 
 function describe() {
@@ -1157,7 +1157,7 @@ const ICON = {
   video: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   gamepad: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/>',
-  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/>',       // (the Game section: a die, for any game; the shell is not for one game)
+  invader: '<path fill="currentColor" stroke="none" d="M5.35 4.4h1.9v1.9h-1.9zM16.75 4.4h1.9v1.9h-1.9zM7.25 6.3h1.9v1.9h-1.9zM14.85 6.3h1.9v1.9h-1.9zM5.35 8.2h13.3v1.9h-13.3zM3.45 10.1h3.8v1.9h-3.8zM9.15 10.1h5.7v1.9h-5.7zM16.75 10.1h3.8v1.9h-3.8zM1.55 12h20.9v1.9h-20.9zM1.55 13.9h1.9v1.9h-1.9zM5.35 13.9h13.3v1.9h-13.3zM20.55 13.9h1.9v1.9h-1.9zM1.55 15.8h1.9v1.9h-1.9zM5.35 15.8h1.9v1.9h-1.9zM16.75 15.8h1.9v1.9h-1.9zM20.55 15.8h1.9v1.9h-1.9zM7.25 17.7h3.8v1.9h-3.8zM12.95 17.7h3.8v1.9h-3.8z"/>',       // (the Game section: the pixel invader, the usual picture of a video game: any game's, as the shell is for every game)
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
@@ -1222,8 +1222,8 @@ const ICON = {
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
 // (a tick), the lists of pilots and the texts have none
 const ICON_OF = {
-  'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'dice', 'User Interface': 'sliders', 'About': 'info',
-  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'ratio', 'Scale': 'zoom', 'Picture size': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
+  'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'invader', 'User Interface': 'sliders', 'About': 'info',
+  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'ratio', 'Scale': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
