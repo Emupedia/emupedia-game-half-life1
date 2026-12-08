@@ -11,6 +11,10 @@
 //   - it acts at once: Pictures, chosen in the game bar, changes what the open menu shows (many pixels of its column of buttons), and Text brings the first picture back;
 //   - the headings follow: the Configuration screen (opened with a click on its button, as a player does) has another heading with the pictures than with the text;
 //   - it is kept: the choice is in the shell's prefs (half-life.menulook);
+//   with the text, which is to look like the pictures it replaces (wasm/recipe/patches/mainui-underline-heading.patch, wasm/web/menu-text.js):
+//   - words: each button of the main menu is about as wide as its picture (0.7 to 1.35 times), which is how a button that says Options where the picture says Configuration is seen;
+//   - underlines: the letter of each button's hotkey is underlined (a run of gold pixels about as wide as a letter, with nothing gold in the two rows above it);
+//   - heading: the heading of Configuration is as big as the picture (at least 0.6 times as high, and 6% of the height of the window) and as bright (half as many orange pixels);
 //   with the pictures:
 //   - no line: the longest run of pure yellow pixels in the column of buttons. The strip's first palette colour is yellow, and the rows the menu cleared with it were drawn as a yellow line
 //     the width of the button under every button (264 pixels at the first size); the bar is a run shorter than 100;
@@ -119,6 +123,33 @@ const DIFFER = (other, region) => `(image, data) => new Promise((resolve, reject
 	second.src = 'data:image/png;base64,${other}';
 })`;
 
+// for each band ({ top, bottom, left, right }) of gold text: whether there is a line under a letter of it, a run of gold pixels `min` wide in one row with nothing gold in the two rows above it
+// (the underline of the hotkey is the only thing the text has that is flat, wide and set off from the letters by a gap)
+const UNDERLINES = (bands, min) => `(image, data) => {
+	const isGold = (x, y) => { const k = (y * image.width + x) * 4, r = data[k], g = data[k + 1], b = data[k + 2]; return r >= 170 && g >= 100 && g <= 235 && b <= 90; };
+	return ${JSON.stringify(bands)}.map((band) => {
+		for (let y = band.top + 2; y <= Math.min(band.bottom, image.height - 1); y++) {
+			let run = 0;
+			for (let x = band.left; x <= band.right + 1; x++) {
+				if (x <= band.right && isGold(x, y) && !isGold(x, y - 1) && !isGold(x, y - 2)) run++;
+				else { if (run >= ${min}) return { y: y - band.top, x: x - run - band.left, width: run }; run = 0; }
+			}
+		}
+		return null;
+	});
+}`;
+
+// the box of the orange and yellow of a heading, in the top of the screen (its minimize and close buttons are in the right corner, left out)
+const HEADING = `(image, data) => {
+	let top = Infinity, bottom = -1, pixels = 0;
+	const y1 = Math.floor(image.height * 0.32), x1 = Math.floor(image.width * 0.85);
+	for (let y = 0; y < y1; y++) for (let x = 0; x < x1; x++) {
+		const k = (y * image.width + x) * 4;
+		if (data[k] >= 150 && data[k + 1] >= 80 && data[k + 2] <= 110) { pixels++; if (y < top) top = y; if (y > bottom) bottom = y; }
+	}
+	return { height: bottom - top + 1, pixels, size: [image.width, image.height] };
+}`;
+
 const results = [];
 let failed = false;
 const check = (name, ok, detail) => { results.push(ok); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
@@ -170,16 +201,28 @@ try {
 	await sleep(1500);
 	const asPictures = await shot();
 	save('pictures', asPictures);
-	const changed = await chrome.evaluate(LOOK(asText, DIFFER(asPictures, [0, 0.36, 0.34, 0.97])));
+	const changed = await chrome.evaluate(LOOK(asText, DIFFER(asPictures, [0, 0.5, 0.34, 0.97])));
 	check('Pictures changes what the open menu shows at once', changed.differ > 3000, `(${changed.differ} pixels of the column of buttons differ)`);
 	await lettering('text');
 	await sleep(1500);
 	const textAgain = await shot();
-	const back = await chrome.evaluate(LOOK(asText, DIFFER(textAgain, [0, 0.36, 0.34, 0.97])));
+	const back = await chrome.evaluate(LOOK(asText, DIFFER(textAgain, [0, 0.5, 0.34, 0.97])));
 	check('Text brings the first picture of the menu back', back.differ < 200, `(${back.differ} pixels of the column of buttons differ)`);
 	await lettering('pictures');
 	await sleep(1000);
 	check('the choice is kept in the prefs of the shell', await chrome.evaluate(`localStorage.getItem('half-life.menulook') === 'pictures'`), '');
+
+	// ---- text is like the pictures: its words are as wide, and the letter of each hotkey is underlined
+	const textBands = (await chrome.evaluate(LOOK(asText, BANDS))).bands, pictureBands = (await chrome.evaluate(LOOK(asPictures, BANDS))).bands;
+	const widthOf = (band) => band.right - band.left + 1;
+	const ratios = textBands.map((band, i) => (pictureBands[i] ? widthOf(band) / widthOf(pictureBands[i]) : 0));
+	check("the text menu has as many buttons as the pictures", textBands.length === pictureBands.length && textBands.length >= 8, `(${textBands.length} against ${pictureBands.length})`);
+	check("every button says what its picture says: its line is as wide (0.7 to 1.35 times)", ratios.every((ratio) => ratio >= 0.7 && ratio <= 1.35), `(${ratios.map((ratio) => ratio.toFixed(2)).join(" ")})`);
+	const { height: screenHeight } = await chrome.evaluate(LOOK(asText, "(image) => ({ height: image.height })"));
+	const minUnderline = Math.round(0.45 * 26 * screenHeight / 768);
+	const underlined = await chrome.evaluate(LOOK(asText, UNDERLINES(textBands, minUnderline)));
+	const without = underlined.map((line, i) => (line ? null : i)).filter((i) => i !== null);
+	check("the letter of the hotkey of each button is underlined in the text menu", without.length === 0, `(no line under button ${without.join(", ") || "none"}; a line is ${minUnderline} pixels or wider; widths found ${underlined.map((line) => line?.width ?? 0).join(" ")})`);
 
 	// ---- the pictures: the line, the buttons, the sharpness, at three sizes
 	const { windowId } = await chrome.send('Browser.getWindowForTarget');
@@ -219,6 +262,9 @@ try {
 	save('configuration-text', optionsWithText);
 	const heading = await chrome.evaluate(LOOK(optionsWithPictures, DIFFER(optionsWithText, [0, 0.05, 0.75, 0.3])));
 	check('the heading of Configuration is written as text, not the old picture', heading.differ > 2000, `(${heading.differ} pixels of the heading differ)`);
+	const bigPicture = await chrome.evaluate(LOOK(optionsWithPictures, HEADING)), bigText = await chrome.evaluate(LOOK(optionsWithText, HEADING));
+	check("the heading written as text is as big as the picture", bigText.height >= 0.6 * bigPicture.height && bigText.height >= 0.06 * bigText.size[1], `(${bigText.height} pixels high against ${bigPicture.height} of the picture)`);
+	check("and as bright and blurred: as much orange as the picture", bigText.pixels >= 0.5 * bigPicture.pixels, `(${bigText.pixels} pixels against ${bigPicture.pixels})`);
 
 	console.log(failed ? '\nMISSED' : `\n${results.length} checks passed${keep ? `; the pictures are in ${keep}` : ''}`);
 	await command('echo done');
