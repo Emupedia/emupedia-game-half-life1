@@ -1,0 +1,45 @@
+The three sliders of the in-game Audio screen (Sound effects volume, Music volume, Suit voice volume) read their cvars when the screen is opened, and not again: a change of the cvars made
+while it is open (the game bar of the Half-Life page has sliders for the same three, and sends the console commands) did not move them, and the game bar's sliders could not follow the
+game's (the page reads the cvars, see engine-cvar-export.patch: the game's sliders write them as they are dragged already). CMenuAudio::Draw compares each slider with its cvar on every
+frame (the range of the sliders is 0 to 1) and reads it again (LinkCvar) when they are apart by more than half a thousandth.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after the other patches with `git apply -p1`. build-engine.sh applies every patch of this
+folder in the order of their names; it touches a file that no other patch does.
+diff --git a/3rdparty/mainui/menus/Audio.cpp b/3rdparty/mainui/menus/Audio.cpp
+index 152fb47..51c3a44 100644
+--- a/3rdparty/mainui/menus/Audio.cpp
++++ b/3rdparty/mainui/menus/Audio.cpp
+@@ -38,6 +38,7 @@ public:
+ private:
+ 	void _Init() override;
+ 	void _VidInit() override;
++	void Draw() override;
+ 	void GetConfig();
+ 	void VibrateChanged();
+ 	void SaveAndPopMenu() override;
+@@ -176,4 +177,25 @@ void CMenuAudio::_VidInit( )
+ 	GetConfig();
+ }
+ 
++/*
++=================
++CMenuAudio::Draw
++
++The three volume sliders follow their cvars while the screen is open. The page around the game (the game bar of the Half-Life page) has sliders for the same three numbers, and moves
++them with console commands, which the sliders here did not hear of until the screen was opened again. A slider that has the mouse writes its cvar each time it changes
++(WriteCvarCb), so the slider and the cvar agree then and nothing is read back.
++=================
++*/
++void CMenuAudio::Draw( void )
++{
++	if( fabsf( soundVolume.GetCurrentValue() - bound( 0.0f, EngFuncs::GetCvarFloat( "volume" ), 1.0f )) > 0.0005f )
++		soundVolume.LinkCvar( "volume" );
++	if( fabsf( musicVolume.GetCurrentValue() - bound( 0.0f, EngFuncs::GetCvarFloat( "MP3Volume" ), 1.0f )) > 0.0005f )
++		musicVolume.LinkCvar( "MP3Volume" );
++	if( fabsf( suitVolume.GetCurrentValue() - bound( 0.0f, EngFuncs::GetCvarFloat( "suitvolume" ), 1.0f )) > 0.0005f )
++		suitVolume.LinkCvar( "suitvolume" );
++
++	CMenuFramework::Draw();
++}
++
+ ADD_MENU( menu_audio, CMenuAudio, UI_Audio_Menu );

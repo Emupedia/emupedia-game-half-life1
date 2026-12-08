@@ -1157,7 +1157,7 @@ const ICON = {
   video: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   gamepad: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/>',
-  jet: '<path d="M12 2.5l1.8 6.5 7.2 4.5v2L13.8 13l-.5 4.5 2.2 1.7V21L12 20l-3.5 1v-1.8l2.2-1.7-.5-4.5L3 15.5v-2L10.2 9 12 2.5z"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/>',       // (the Game section: a die, for any game; the shell is not for one game)
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
@@ -1182,12 +1182,13 @@ const ICON = {
   mouseR: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12M18 10a6 6 0 0 0-6-7v7h6z"/>',
   mouseM: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M6 10h12M12 5.5v3.5"/>',
   gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>',
-  wide: '<rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6 12h12M8 10l-2 2 2 2M16 10l2 2-2 2"/>',
+  wide: '<rect x="2" y="5.5" width="20" height="13" rx="2"/><path d="M6.5 12h11M9 9.5L6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5"/>',       // (Widescreen filler: the drawing of its button of the bar, dom.js; the rows that have a button have its drawing, the stage check compares them)
+  capture: '<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v7.5M6 10h12"/>',       // (Capture mouse on click: the drawing of the Capture mouse button of the bar)
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/>',
   chip: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
   stopwatch: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
-  ratio: '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><rect x="8" y="9" width="8" height="6" rx="1"/>',       // (Aspect ratio: a widescreen frame with a 4:3 picture in it)
+  ratio: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M7.5 9H11M7.5 9v3.5M16.5 15H13M16.5 15v-3.5"/>',       // (Aspect ratio: the drawing of its button of the bar)
   zoom: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M11 8v6M8 11h6"/>',
   grid: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/>',
   lines: '<path d="M3 6h18M3 10h18M3 14h18M3 18h18"/>',
@@ -1198,6 +1199,7 @@ const ICON = {
   emupedia: '<g stroke-width="0.9"><path d="M12 1.2L13.3 4.9L12 4.4L10.7 5z" fill="currentColor"/><circle cx="12" cy="6.3" r="1.3" fill="currentColor"/><path d="M12 8.3L11.9 10.6L10.6 11L9.9 11.3L8.5 12.5L6.3 11.1L6.2 8.2L8.5 8.9L10 8.4L10.5 7.6z"/><path d="M17.8 11.1L15.5 12.4L14.2 11.3L12.3 10.6L12.2 8.2L13.6 7.6L14.2 8.5L15.4 8.9L17.9 8.2z"/><path d="M20.5 13.6L18.9 15.4L8.7 15.4L8.3 15L9.7 13.2L14.7 13.3L17.8 11.4L18 11.4z"/><path d="M6.3 11.4L8.4 12.7L8 14.4L8.3 16.2L5.6 18.1L4.8 17.7L5.5 16.5L5.3 15.5L3.5 13.6z"/><path d="M18.7 15.8L18.5 16.6L19.1 17.8L18.4 18.1L17.9 18.6L17.7 19L17.6 19.9L16.2 19.7L15.3 20.4L14.4 22.8L12.2 21L12.2 18.5L13.5 18.1L14.6 17.5L15.3 16.7L15.8 15.7z"/><path d="M11.9 20.9L9.6 22.8L8.8 20.3L7.7 19.5L6.3 19.9L5.9 18.1L8.4 16.5L9.3 17.4L9.9 17.9L11.8 18.6z"/><circle cx="4.6" cy="19.4" r="1.2" fill="currentColor"/><circle cx="19.3" cy="19.4" r="1.2" fill="currentColor"/><path d="M3 19.4L3.3 20.5L3.7 20.8L4.3 21.1L0.8 22.4z" fill="currentColor"/><path d="M23.3 22.4L19.7 21.1L20.6 20.5L20.8 20.1L21 19.5z" fill="currentColor"/></g>',       // (the shapes of web/emupedia-logo.png traced and simplified: the six plates of the ring as outlines, the three orbs as dots and the three points filled, so that it still reads at 18 pixels)
   volume: '<path d="M4 9.5v5h4l5 4v-13l-5 4H4z"/><path d="M16.5 9a4.2 4.2 0 0 1 0 6M19 6.2a8 8 0 0 1 0 11.6"/>',     // (the drawings of the sound button of the bar: speaker with waves, and crossed out)
   mute: '<path d="M4 9.5v5h4l5 4v-13l-5 4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
+  voice: '<path d="M4 5.5h16v11h-8.5L7 20.5v-4H4z"/><path d="M8.5 9.5v3M12 8v6M15.5 9.5v3"/>',       // (a speech bubble with the bars of a voice: Suit voice, the HEV suit's)
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   left: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
@@ -1220,13 +1222,13 @@ const ICON = {
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
 // (a tick), the lists of pilots and the texts have none
 const ICON_OF = {
-  'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'jet', 'User Interface': 'sliders', 'About': 'info',
+  'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'dice', 'User Interface': 'sliders', 'About': 'info',
   'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'ratio', 'Scale': 'zoom', 'Picture size': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
   'Saved Data': 'save', 'Export data': 'download', 'Import data…': 'upload', 'Forget data': 'trash',
-  'FPS counter': 'gauge', 'Widescreen filler': 'wide', 'Capture mouse on click': 'mouseL', 'UI Scale': 'expand', 'Bar position': 'dock', 'Minimal game bar': 'minibar', 'Minimal bar corner': 'corner', 'Keep game bar visible': 'pin', 'Ask before closing the page': 'shield', 'On-screen keyboard': 'keyboard',
+  'FPS counter': 'gauge', 'Widescreen filler': 'wide', 'Capture mouse on click': 'capture', 'UI Scale': 'expand', 'Bar position': 'dock', 'Minimal game bar': 'minibar', 'Minimal bar corner': 'corner', 'Keep game bar visible': 'pin', 'Ask before closing the page': 'shield', 'On-screen keyboard': 'keyboard',
   'About Emupedia': 'emupedia', 'How to play': 'book',
   ...menu.icons,
 };
