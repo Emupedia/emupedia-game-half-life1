@@ -54,9 +54,25 @@ export async function forgetEverything({ storage = undefined, indexedDB = global
 }
 
 const ABOUT = `<section class="about-block" data-about="game">
+  <img class="about-logo" src="images/half-life-icon.png" width="88" height="88" alt="Half-Life">
   <h3>Half-Life</h3>
-  <p>Half-Life, Valve's 1998 game, runs in this page on Xash3D FWGS, a free engine for it, built for the browser. Its game files are downloaded once and kept by the browser.</p>
+  <p>A first-person shooter made by Valve and published by Sierra in 1998. You play Gordon Freeman, a scientist at the Black Mesa Research Facility, where an experiment goes wrong and something comes through.</p>
+  <p>This page runs Xash3D FWGS, a free engine for it (version 1.2.2), compiled to WebAssembly: Retail, the Hazard Course tutorial, and the Uplink and Day One demos. Its game files are downloaded once, and they and your settings stay in this browser.</p>
+  <p>The HD background and the animated title of the game's menu are from the Half-Life 25th anniversary update; the Game section of these settings can switch them off, and change how the menu is lettered.</p>
+  <p>The engine is free software; Half-Life, its name and its files are Valve's.</p>
 </section>`;
+
+// the Frame rate of the Video section: the engine draws a picture each time the browser asks for one (gl_vsync 1: the display rate), or at most so many a second (fps_max, with gl_vsync 0)
+const FRAME_RATES = [
+	{ value: '0', label: 'Display rate', help: 'The game draws a picture each time your screen shows one: as many a second as your screen can show, which is the smoothest. The default.' },
+	...[120, 90, 60, 45, 30].map((fps) => ({ value: String(fps), label: `${fps} fps`, help: `The game draws at most ${fps} pictures a second: easier on the processor and the graphics card than the display rate, and less smooth.` }))
+];
+
+// the ranges of the in-game Video options: brightness 0 to 3 and gamma 1.8 to 3 are the 0 to 100 of its two sliders (menus/VideoOptions.cpp), and so of the game bar's
+const GAMMA_FROM = 1.8, GAMMA_TO = 3, BRIGHTNESS_TO = 3;
+const percentOf = (value, from, to) => Math.round(Math.min(100, Math.max(0, ((value - from) / (to - from)) * 100)));
+const cvarOf = (percent, from, to) => String(Math.round((from + (percent / 100) * (to - from)) * 100) / 100);
+const BRIGHTNESS_START = 0, GAMMA_START = percentOf(2.5, GAMMA_FROM, GAMMA_TO);      // (the engine starts with a brightness of 0 and a gamma of 2.5)
 
 const SOUND_HELP = 'The game\'s own volume for sound effects and voices. The volume of the bar is the loudness of the whole page; this is the balance inside the game.';
 const MUSIC_HELP = 'The game\'s own volume for its music (the CD tracks).';
@@ -121,9 +137,11 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		canvas,
 		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL + MENU_ART_MODEL + TOUCH_MODEL },
 		bar: {
-			about: { label: 'Half-Life', help: 'About Half-Life and the engine it runs on, and about Emupedia, the nonprofit project this page is part of.' },
+			about: { label: 'About Half-Life', help: 'The game: what it is, who made it, and what this page runs.' },
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
+				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
+				icons: { Music: 'note', 'Sound FX': 'sparkles', 'About Half-Life': 'lambda' },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
 				// the Game section: how the menu of the game is lettered (menu-look.js), the switches of its background and its title (menu-art.js), then, with data, Export data, Import data and Forget
 				game: {
@@ -144,16 +162,42 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 			...(data ? { data } : {})
 		},
 		volumes: [
-			{ id: 'sfx', label: 'Sound effects', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) },
-			{ id: 'music', label: 'Music', help: MUSIC_HELP, dflt: 100, get: () => cvar('MP3Volume'), set: (percent) => engine.command(`MP3Volume ${fraction(percent)}`) }
+			{ id: 'music', label: 'Music', help: MUSIC_HELP, dflt: 100, get: () => cvar('MP3Volume'), set: (percent) => engine.command(`MP3Volume ${fraction(percent)}`) },
+			{ id: 'sfx', label: 'Sound FX', help: SOUND_HELP, dflt: 70, get: () => cvar('volume'), set: (percent) => engine.command(`volume ${fraction(percent)}`) }
 		],
 		// the size the player chose for the picture (Picture size of the game bar): the engine's own `width` and `height`, which are the size of its window in CSS pixels (its canvas is
 		// that times the device pixel ratio, so the shell's sizes, the box over the divisor in CSS pixels, need nothing more). The engine takes a new size at once while it runs, and the
 		// whole window again when the window changes, so the shell says it again after every change of the window (the engine does not keep it in config.cfg: the shell does)
+		// the Aspect ratio of the game bar (the shell's aspect.js): the picture at a shape in the middle of the window, which the game is asked to draw at with the size below
+		aspect: true,
 		picture: {
 			size: (width, height) => {
 				engine.command(`width ${width}`);
 				engine.command(`height ${height}`);
+			},
+			// what draws the picture: the engine is started with -ref webgl2 (engine.js)
+			renderer: 'WebGL 2',
+			// the engine waits for the screen (gl_vsync 1), or draws at most so many pictures a second (fps_max, with gl_vsync off)
+			frameRate: {
+				choices: FRAME_RATES, dflt: '0',
+				set: (value) => {
+					if (value === '0') { engine.command('gl_vsync 1'); return; }
+					engine.command('gl_vsync 0');
+					engine.command(`fps_max ${value}`);
+				}
+			},
+			// the game's own Brightness and Gamma, which the game bar shows from 0 to 100 as the in-game Video options do (the cvars brightness and gamma, which the engine keeps in config.cfg)
+			light: {
+				brightness: {
+					dflt: BRIGHTNESS_START,
+					get: () => { const value = readCvar(settingsText?.() ?? null, 'brightness'); return value === null ? null : percentOf(value, 0, BRIGHTNESS_TO); },
+					set: (percent) => engine.command(`brightness ${cvarOf(percent, 0, BRIGHTNESS_TO)}`)
+				},
+				gamma: {
+					dflt: GAMMA_START,
+					get: () => { const value = readCvar(settingsText?.() ?? null, 'gamma'); return value === null ? null : percentOf(value, GAMMA_FROM, GAMMA_TO); },
+					set: (percent) => engine.command(`gamma ${cvarOf(percent, GAMMA_FROM, GAMMA_TO)}`)
+				}
 			}
 		},
 		forget: {

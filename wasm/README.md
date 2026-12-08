@@ -34,6 +34,7 @@ node wasm/menu-check.mjs              # one-time, when the engine's menu changes
 node wasm/menu-art-check.mjs           # one-time, when web/animated-title.js, web/hd-background.js, web/menu-art.js, the entries of web/games.js or the engine's menu change: that every entry draws the menu's HD background and animated title and the game bar's options switch them, on the real engine (--data=<folder>, --entries=, --keep=<folder>)
 node wasm/keys-check.mjs              # one-time, when web/keys.js, the launcher or the games' data change: that every entry starts with the keys of its kb_def.lst and no others, on the real engine (--data=<folder>)
 node wasm/howto-touch-check.mjs       # one-time, when web/shell-config.js, web/touch.js or the shell change: How to play (the mouse, the clusters of keys, the key pictures) and the touch controls of the game bar, on the real engine (--data=<folder>, --keep=<folder>)
+node wasm/video-check.mjs             # one-time, when web/shell-config.js, the shell or the engine's menu change: the game bar's Video (Renderer, Frame rate, Aspect ratio, Widescreen filler, Brightness, Gamma), Sound and About sections, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -174,6 +175,13 @@ groups, the keys that no cluster drew; Esc and the touch screen; and the page's 
 **Touch controls** (Controls, Touch controls, Show controls: Automatic, On or Off; `web/touch.js`) switch the engine's own touch layer, its `touch_enable`: its buttons over the picture, the left half of the screen to move and the
 right half to look. The engine starts with it off on the web, as on a desktop; Automatic turns it on for a device whose main pointer is a finger (`(pointer: coarse)`), On always, Off never. It is typed into the engine when it
 is up and at every change (a game on a network keeps the input devices it connected with; the menu and a single-player game take a change at once), kept in the shell's prefs (`half-life.touch`) and in Export data.
+
+**Video, Sound and About** are laid out as Raptor's are. Video: Renderer (WebGL 2, as the engine is started with `-ref webgl2`: shown, not chosen), Frame rate (Display rate, which is `gl_vsync 1`: the engine draws when
+the browser asks for a picture; or 120, 90, 60, 45 or 30 fps, which is `gl_vsync 0` with `fps_max`; kept as `half-life.framerate` and typed into the engine when it is up and at every change), Aspect ratio (the
+shell's: Stretch to fill, the start, or 4:3, 16:10, 16:9, 21:9, with Widescreen filler for the bars; the engine is asked to draw at the size of the shape with its `width` and `height`, as for Picture size),
+Picture size, Effects, and the game's own Brightness and Gamma: the engine's `brightness` (0 to 3) and `gamma` (1.8 to 3), as the 0 to 100 of the sliders of its Video options have them, starting from what the
+entry's saved `config.cfg` has (the engine keeps them there). Sound: Master, Music (`MP3Volume`) and Sound FX (`volume`), with the icons that Raptor's rows have. About Half-Life has the icon of the game
+(`web/images/half-life-icon.png`, the icon of Half-Life on the EmuOS desktop), its name and four paragraphs. `node wasm/video-check.mjs` looks at all of it on the real engine.
 
 **How to play** is drawn from the engine's bindings as they are when it opens (the provider's `code(key)` is `codeOf` of `web/key-names.js`, the reverse of `engineKey`), with the key pictures of the shell's `keys/`
 folder: Kai Noack's [Free Keyboard Graphics and Key Icons for Screencasts](https://github.com/q2apro/keyboard-keys-speedflips) (speedflips, 2014, public domain), 98 SVG files that the shell names in code and `pack-web.mjs` therefore
