@@ -30,11 +30,13 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 
 let settings = null; // of the entry that starts
 let saves = null;    // the same: its saved games (an import stops both from writing, see data below)
-let running = null;  // { command, binding, saveSettings } of the engine, once it is up
+let running = null;  // { command, binding, cvar, saveSettings } of the engine, once it is up
 // what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
 const engine = {
 	command: (text) => running?.command(text),
 	binding: (name) => running?.binding(name) ?? '',
+	// what a cvar has now, in the running engine: NaN while there is none (the game bar then shows what the entry's config.cfg had)
+	cvar: (name) => running?.cvar(name) ?? NaN,
 	saveSettings: () => running?.saveSettings()
 };
 const keys = engineKeys({ engine, quickKeys: QUICK_KEYS });

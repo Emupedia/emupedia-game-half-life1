@@ -183,7 +183,9 @@ is up and at every change (a game on a network keeps the input devices it connec
 the browser asks for a picture; or 120, 90, 60, 45 or 30 fps, which is `gl_vsync 0` with `fps_max`; kept as `half-life.framerate` and typed into the engine when it is up and at every change), Aspect ratio (the
 shell's: Stretch to fill, the start, or 4:3, 16:10, 16:9, 21:9, with Widescreen filler for the bars; the engine is asked to draw at the size of the shape with its `width` and `height`, as for Picture size),
 Picture size, Effects, and the game's own Brightness and Gamma: the engine's `brightness` (0 to 3) and `gamma` (1.8 to 3), as the 0 to 100 of the sliders of its Video options have them, starting from what the
-entry's saved `config.cfg` has (the engine keeps them there). Sound: Master, Music (`MP3Volume`) and Sound FX (`volume`), with the icons that Raptor's rows have. About Half-Life has the icon of the game
+entry's saved `config.cfg` has (the engine keeps them there). They move both ways while the game runs: the game bar's sliders are typed into the engine (`brightness`, `gamma`), the sliders of the in-game Video
+options screen follow those cvars (`mainui-video-options-live.patch`), and the game bar reads the cvars back every 120 ms (`Wasm_CvarValue`, `engine-cvar-export.patch`) to move its own sliders with the in-game ones, even
+while they are dragged; the two sliders have labels of the same width, so they are as wide as each other. Sound: Master, Music (`MP3Volume`) and Sound FX (`volume`), with the icons that Raptor's rows have. About Half-Life has the icon of the game
 (`web/images/half-life-icon.png`, the icon of Half-Life on the EmuOS desktop), its name and four paragraphs. `node wasm/video-check.mjs` looks at all of it on the real engine.
 
 **How to play** is drawn from the engine's bindings as they are when it opens (the provider's `code(key)` is `codeOf` of `web/key-names.js`, the reverse of `engineKey`), with the key pictures of the shell's `keys/`

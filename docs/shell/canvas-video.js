@@ -140,7 +140,8 @@ export function brightnessOf(value) {
  * Makes the controls of the model act (the stage must have them: canvasVideoModel): the choices are kept in core.prefs (picturesize, effect, brightness, aspect, wide, framerate) and are
  * what they were when the page was left.
  * picture: { size(width, height) } of the game, when it can take a size; and, for a game that gives them (see canvasVideoModel), frameRate: { choices, dflt, set(value) } and
- * light: { brightness: { dflt, get(), set(percent) }, gamma: { ... } }, which the game acts on itself (get() answers the game's own number, from 0 to 100, or null for its default).
+ * light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, which the game acts on itself (get() answers the game's own number, from 0 to 100, or null for its default).
+ * watch: when the game can move them itself (a screen of its own with the same two sliders), the ms between two reads of get() while the game runs, from apply() to stop(): the sliders follow it.
  * aspect: the game has an Aspect ratio (the model has it, and the stage has the bar's buttons for it and for Widescreen filler): the canvas is kept at the shape chosen in the middle of the
  * frame (style.css, .boxed), the game is asked to draw at that size, and Widescreen filler fills the bars with a blurred copy of the game's picture (a video of its canvas).
  * load(): the module of the display (display.js), asked for the first time an effect other than Off is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the
@@ -197,6 +198,21 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
       const now = v.get?.();
       input.value = String(now === null || now === undefined || !Number.isFinite(Number(now)) ? v.dflt : Math.min(100, Math.max(0, Number(now))));
     }
+  };
+  // The game moves them as well (its own Video options screen): while it runs they are read from it every light.watch ms, and what moved is said to the settings panel ('refresh' on the
+  // slider of the model, which the bar listens for, bar.js), so that its rows move with the game's, whether or not the panel is open. A value that the game cannot give (null) is left alone.
+  let watching = 0;
+  const follow = () => {
+    for (const [input, v] of sliders) {
+      const now = v.get?.();
+      if (now === null || now === undefined || !Number.isFinite(Number(now))) continue;
+      const next = String(Math.min(100, Math.max(0, Number(now))));
+      if (input.value !== next) { input.value = next; input.dispatchEvent(new Event('refresh', { bubbles: true })); }
+    }
+  };
+  const watchLight = () => {
+    clearInterval(watching);
+    watching = light?.watch > 0 && sliders.length ? setInterval(follow, light.watch) : 0;
   };
   if (light) {
     showLight();
@@ -297,12 +313,12 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
   }
 
   return {
-    apply() { up = true; ask(); if (rate) rate.set(rateOf(prefs.get('framerate', rate.dflt))); },
+    apply() { up = true; ask(); if (rate) rate.set(rateOf(prefs.get('framerate', rate.dflt))); watchLight(); },
     refresh() { showLight(); },
     get display() { return display; },
-    /** The game has ended: the display stops copying (its effect stays on the last picture). */
-    stop() { stopped = true; display?.pause(); filler?.pause(); },
+    /** The game has ended: the display stops copying (its effect stays on the last picture), and nothing is read from the game. */
+    stop() { stopped = true; display?.pause(); filler?.pause(); clearInterval(watching); watching = 0; },
     /** The game runs (again). */
-    start() { stopped = false; display?.resume(); filler?.play().catch(() => {}); },
+    start() { stopped = false; display?.resume(); filler?.play().catch(() => {}); if (up) watchLight(); },
   };
 }

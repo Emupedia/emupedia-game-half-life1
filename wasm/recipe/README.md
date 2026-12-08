@@ -74,6 +74,8 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 
 The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
 
+- `engine-cvar-export.patch` adds `Wasm_CvarValue(name)` to `engine/common/cvar.c`, exported like `Cmd_ExecuteString`: the value of a cvar (`Cvar_VariableValue`, which answers 0 for one that does not exist). The page reads
+  the engine's `brightness` and `gamma` with it, a few times a second, to move the sliders of its game bar with those of the game's own Video options: `ccall('Wasm_CvarValue', 'number', ['string'], [name])`.
 - `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
   by (`Key_StringToKeynum` is static). The page reads the player's bindings with it for the game bar's Redefine keys, with `ccall('Wasm_KeyBinding', 'string', ['string'], [name])`.
 - `engine-sound-smoothing.patch` puts back the linear and cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
@@ -109,6 +111,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   the 9 copies, 6 units off), and over them the hot colour of the inside of the strokes, the lightly blurred font in 0x71FFD900, added, 87 of the 128 units tall, 10 units further apart. The numbers were found on the real engine (a build that read them from cvars), against the picture of the same screen (Configuration and New game),
   one number at a time, to make the two differ least (the squared difference of the pixels, and of the looks: the distributions of the colours and of the sharpness, and the blurred mass), each screen on its own and then the mean of the two; the blur is the picture's (a gaussian of 2 to 3 pixels of its 460, measured on its stems, which the lightly blurred font gives), what is left is the face, which is not the picture's.
   In the animation from the button that opened the screen the box is smaller and the characters are as big as it allows.
+- `mainui-video-options-live.patch` makes the sliders of the in-game Video options screen (Gamma and Brightness) follow their cvars while the screen is open (`CMenuVidOptions::Draw`: each frame it compares them
+  with `gamma` and `brightness`, and reads them again, with the preview picture, when they are apart): the game bar's sliders set the cvars with console commands, and the screen heard of that only when it was opened again.
+  The other way needs nothing here: the screen's sliders write the cvars as they are dragged (`UpdateConfig`), and the page reads them with `Wasm_CvarValue`.
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth
