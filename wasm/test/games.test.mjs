@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA_BASE, GAMES, sizeLabel, totalBytes } from '../web/games.js';
+import { DATA_BASE, GAMES, HD_BACKGROUND, sizeLabel, totalBytes } from '../web/games.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
 
@@ -23,6 +23,12 @@ test('every entry has the zips of the menu\'s title and HD background, and has t
 		assert.deepEqual(g.files.slice(0, 2).map((f) => f.bytes), [246279, 3835465], g.id);
 		assert.equal(g.files.filter((f) => f.url === 'animated-title.zip' || f.url === 'hd-background.zip').length, 2, g.id);
 	}
+});
+
+// the page's menu paints the same HD background from the same zip (backdrop.js), so that the browser has it for the game
+test('the HD background of the page\'s menu is the zip that every entry lists', () => {
+	for (const g of GAMES) assert.equal(g.files[1], HD_BACKGROUND, g.id);
+	assert.deepEqual([HD_BACKGROUND.url, HD_BACKGROUND.bytes], ['hd-background.zip', 3835465]);
 });
 
 test('size labels are decimal megabytes', () => {

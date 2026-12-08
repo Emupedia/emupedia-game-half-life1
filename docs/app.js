@@ -1,6 +1,7 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
-import { DATA_BASE, GAMES, sizeLabel, totalBytes } from './games.js';
+import { DATA_BASE, GAMES, HD_BACKGROUND, sizeLabel, totalBytes } from './games.js';
+import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { startEngine } from './engine.js';
@@ -144,6 +145,16 @@ function showError(message) {
 	error.hidden = false;
 }
 
+// ---- the HD background of the game's menu, behind the page's menu (backdrop.js): painted from the zip that every game starts with, which the browser then keeps for the game.
+// The older picture stays behind the menu until it is there, and when it cannot be had.
+
+const backdrop = $('.container .backdrop');
+let landing = true; // false once a game has the screen
+showBackdrop({
+	canvas: backdrop, prefs: shell.prefs, unzip: readZip,
+	load: () => loadFile(DATA_BASE + HD_BACKGROUND.url, HD_BACKGROUND.bytes, () => {})
+}).then(() => { if (!landing) releaseBackdrop(backdrop); }, () => { /* the older picture stays */ });
+
 // ---- starting a game
 
 const forgotten = forgetOldPage(); // done before anything is downloaded
@@ -159,6 +170,8 @@ const launcher = createLauncher({
 	start: ({ game, files }) => {
 		stopFilms();
 		container.hidden = true;
+		landing = false;
+		releaseBackdrop(backdrop); // the game has the screen: the picture's 24 MB are given back
 		mount.hidden = false;
 		settings = createSettings(game.id);
 		saves = createSaves(game.id);
