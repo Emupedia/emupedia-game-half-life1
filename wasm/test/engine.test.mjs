@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { engineArguments, startEngine } from '../web/engine.js';
 import { canUnpack, createLauncher, hasWebGL2, whyNot } from '../web/launcher.js';
 import { GAMES } from '../web/games.js';
+import { TITLE_PICTURES } from '../web/animated-title.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
 const ADDED = ['valve/config.cfg', 'valve/resource/gameui_english.txt']; // what the page puts in beside the game data
@@ -89,6 +90,17 @@ test('a training map the data does not have is dropped before the game starts', 
 	assert.equal(new TextDecoder().decode(started.files.get('valve/gameinfo.txt')), 'startmap "c0a0"\n');
 });
 
+// the pictures come in a zip of their own (animated-title.zip) and the gameinfo in the game's: the animated title is turned on when both are there
+test('the animated title is turned on once its pictures and the game\'s gameinfo have been unpacked', async () => {
+	const pictures = TITLE_PICTURES.map((path) => ({ path, bytes: new Uint8Array(1) }));
+	const info = [{ path: 'valve/gameinfo.txt', bytes: new TextEncoder().encode('startmap "c0a0"\r\n') }];
+	const unzip = async (bytes) => (new TextDecoder().decode(bytes).endsWith('animated-title.zip') ? pictures : info);
+	let started;
+	await createLauncher({ games: GAMES, load: async (url) => new TextEncoder().encode(url), unzip, start: async (x) => { started = x; }, show: screen() }).start('dayone');
+	assert.equal(new TextDecoder().decode(started.files.get('valve/gameinfo.txt')), 'startmap "c0a0"\r\nanimated_title\t1\r\n');
+	assert.ok(TITLE_PICTURES.every((path) => started.files.has(path)));
+});
+
 test('data is asked for from the data base, and a plain file keeps its target path', async () => {
 	const asked = [];
 	let started;
@@ -100,7 +112,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
 	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', ...ADDED]);
 });
 
@@ -113,7 +125,7 @@ test('a second start while one is loading does nothing', async () => {
 	await launcher.start('dayone');
 	release();
 	await first;
-	assert.deepEqual(asked, ['extras.pk3', 'uplink.zip']);
+	assert.deepEqual(asked, ['extras.pk3', 'animated-title.zip', 'uplink.zip']);
 });
 
 test('a disabled entry cannot be started', async () => {
@@ -280,7 +292,9 @@ test('a game that has stopped has its settings kept once, and is not asked again
 
 test('a damaged zip is dropped from the cache and named', async () => {
 	const forgotten = [], show = screen();
-	const launcher = createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => { throw new Error('the ZIP file is damaged'); }, start: async () => {}, forget: async (url) => { forgotten.push(url); }, show });
+	// (the title's zip comes first and is fine: it is the game's own that is damaged)
+	const unzip = async (bytes) => { if (new TextDecoder().decode(bytes).endsWith('uplink.zip')) throw new Error('the ZIP file is damaged'); return []; };
+	const launcher = createLauncher({ games: GAMES, load: async (url) => new TextEncoder().encode(url), unzip, start: async () => {}, forget: async (url) => { forgotten.push(url); }, show });
 	await launcher.start('uplink');
 	assert.deepEqual(forgotten, ['/emupedia-data-halflife1/uplink.zip']);
 	assert.deepEqual(show.log.filter(([what]) => what === 'error'), [['error', 'uplink.zip: the ZIP file is damaged']]);

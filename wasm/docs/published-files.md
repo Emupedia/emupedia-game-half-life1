@@ -6,12 +6,13 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 |---|---|---|---|
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
+| `animated-title.js` | wasm/web/animated-title.js | copied | 68c40f8500d114c3e23cb49100314c800b6d8ef5068a5703fdc195f9d2eca50c |
 | `app.js` | wasm/web/app.js | copied | 99ec0965efbf4b87ce5a4d6bf26b62a0a53889a7b843ecf862e2793ce7ab8e57 |
 | `data-files.js` | wasm/web/data-files.js | copied | 197a2615443d0a72da5ef747f996f13c1dd82fe253e742cba3cd2207f509680d |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine-keys.js` | wasm/web/engine-keys.js | copied | 1069ce8f020c69b7e7d428e76fde722e2b40bb3186ab39b7a769cf7c43bd62c8 |
 | `engine.js` | wasm/web/engine.js | copied | d727f2eec39d50e8777d0fd48d0ec395bd70dea01dbf8048d10777e871e6916e |
-| `games.js` | wasm/web/games.js | copied | 6d8346e6b075517560621d07b3c7b00e3bd15c368ae862c921108b2b0a84a4fa |
+| `games.js` | wasm/web/games.js | copied | ffac605508ee7681d2d6260aa3bcc1a8d8ce75d526d7e25d01713ab64ce03950 |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
 | `idb-store.js` | wasm/web/idb-store.js | copied | a019fbce55f78bdbf3ba3cf90f6e89fccf23e1db72661ff5f851b92fe80d2c7f |
@@ -22,7 +23,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `key-lists.js` | wasm/web/key-lists.js | copied | 9b5c8f74650fa1e7baa61bf63e956c23c63bd470c9ceb0891a79c921fb63586f |
 | `key-names.js` | wasm/web/key-names.js | copied | 53902f906843db41ecbce2ff69d2c96a24eeceda012268ee28131c51f99e9b5d |
 | `keys.js` | wasm/web/keys.js | copied | c252a764f1bdfa2dda6756d237cf51b725d549ecc208a69a7c192bbf1b889908 |
-| `launcher.js` | wasm/web/launcher.js | copied | c1eac43c47a34ef624d64c6f8ee0231ad6bb1c8bc46817f461040668543d5078 |
+| `launcher.js` | wasm/web/launcher.js | copied | 4f8b43f17b82b3b40e2532d13668b7e6ccf16d4d8ce9b2ab0c296aa34627f67b |
 | `menu-look.js` | wasm/web/menu-look.js | copied | 591a6c12bddf95ce8a9a1468522934da51572d58458625c05fa17e5afb76ee38 |
 | `menu-text.js` | wasm/web/menu-text.js | copied | 94518ee491aae83103a5a9549b0346123deaf1fa17e0228046a868526787f683 |
 | `resize-guard.js` | wasm/web/resize-guard.js | copied | e98cd95b0ff7e102a72f9afca2bc4dffa5596fda3c1dd3a22c914bdbc89f6d65 |
