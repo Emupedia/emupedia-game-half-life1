@@ -87,6 +87,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   little smaller. The pictures are named with their zoom (`#btns_<n>_<zoom>x.bmp`), because the engine finds a picture again by its name and a new size of the window can have another
   zoom. A button with a picture of its own (Touch, Gamepad: `SetPicture` with a file name, from `extras.pk3`) took the width of its source rectangle from the strip and would have been
   squashed by the zoom; it takes the width of its own picture (`controls/PicButton.cpp`).
+  A button keeps the picture it got when it was made (`SetPicture`: `hPic = uiStatic.buttonsPics[ID]`) while `UI_LoadBmpButtons` makes the strip anew, with the zoom of the new size and so another name,
+  whenever the screen changes: told to draw at a smaller size (the Scale of the game bar: `width` and `height`), the menu drew the old strip, zoom 2, with the rectangles of the new, zoom 1, and every
+  button was its top left quarter. `CMenuPicButton::DrawButton` takes the picture of the strip that is there each time it draws. `node wasm/menu-check.mjs` measures the buttons at 0.5x, 0.33x and 1x again.
 - `mainui-menu-text.patch` adds the cvar `ui_render_text` (registered with 1, not saved) to the menu library: 1 makes the menu write its buttons and headings itself, in its own font,
   instead of drawing the pictures of the game, 0 makes it draw the pictures. The menu draws a button from the strip of pictures (`CMenuPicButton::Draw`) and a heading from a picture
   of its own (`CMenuBannerBitmap::Draw`) whenever there is one; the only way to ask for text was the gameinfo flag `render_picbutton_text`, read once at start and not covering the headings.
