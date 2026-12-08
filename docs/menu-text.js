@@ -39,6 +39,9 @@ const COLOURS = { Blue: 'Blue', Brown: 'Brown', Dkgray: 'Dark grey', Green: 'Gre
 
 const lines = (prefix, words) => Object.entries(words).map(([name, value]) => `"${prefix}_${name}" "${value}"`);
 
+// a name the menu asks for by its own words and not by a GameUI_ name: the label of the saved games button (Main.cpp, L("Save\\Load Game"))
+const BY_WORDS = ['"Save\\Load Game" "Save/load game"'];
+
 // A saved game is named after its chapter, as "#C0A0TITLE", and the menu looks that up like any other name. The words are the game's own:
 // titles.txt has each as the name on a line, then the text between braces.
 function chapterNames(titles) {
@@ -53,7 +56,7 @@ function chapterNames(titles) {
 /** files maps path -> bytes and is changed in place. Game data that brings the file keeps its own. */
 export function addMenuText(files) {
 	if (files.has(PATH)) return;
-	const tokens = [...lines('GameUI', GAME_UI), ...lines('Valve', COLOURS), ...chapterNames(files.get('valve/titles.txt'))];
+	const tokens = [...lines('GameUI', GAME_UI), ...lines('Valve', COLOURS), ...BY_WORDS, ...chapterNames(files.get('valve/titles.txt'))];
 	const text = ['"lang"', '{', '"Language" "english"', '"Tokens"', '{', ...tokens, '}', '}', ''].join('\n');
 	files.set(PATH, new TextEncoder().encode(text));
 }

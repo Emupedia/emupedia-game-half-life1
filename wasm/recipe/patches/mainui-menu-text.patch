@@ -1,0 +1,84 @@
+The menu can write its buttons and headings itself instead of drawing the pictures of the game, and the player can switch it while the menu is open: the cvar ui_render_text.
+
+The menu draws a button from the strip of pictures in gfx/shell/btns_main.bmp (CMenuPicButton::Draw) and a heading from gfx/shell/head_*.bmp (CMenuFramework::CMenuBannerBitmap::Draw)
+whenever there is a picture. Without one it writes the name in its own font (hLightBlur and hHeavyBlur, the same for every button and heading). The only way to ask for the text was
+the gameinfo flag render_picbutton_text, which is read once when the menu starts, and which does not cover the headings.
+
+UI_RenderMenuText() is that flag or ui_render_text, which is read every time something is drawn: 1 is the text, 0 the pictures. The cvar is registered with 1 and is not saved
+(FCVAR_ARCHIVE is not set): the page that runs the engine keeps the choice of the player and sets it when the engine starts and whenever it changes. The pictures stay loaded, so
+the switch needs nothing to be loaded again. A heading written as text is the name of the button that opened its screen, which the menu keeps (banner.szName) as it does when there is no picture.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-button-art.patch with `git apply -p1`.
+diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+index 9d72bd2..92eafa8 100644
+--- a/3rdparty/mainui/BaseMenu.cpp
++++ b/3rdparty/mainui/BaseMenu.cpp
+@@ -35,6 +35,7 @@ cvar_t		*ui_showmodels;
+ cvar_t		*ui_show_window_stack;
+ cvar_t		*ui_borderclip;
+ cvar_t		*ui_prefer_won_background;
++cvar_t		*ui_render_text;
+ 
+ uiStatic_t	uiStatic;
+ static CMenuEntry	*s_pEntries = NULL;
+@@ -1138,6 +1139,7 @@ void UI_Init( void )
+ 	ui_show_window_stack = EngFuncs::CvarRegister( "ui_show_window_stack", "0", FCVAR_ARCHIVE );
+ 	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
+ 	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
++	ui_render_text = EngFuncs::CvarRegister( "ui_render_text", "1", 0 );
+ 
+ 	// show cl_predict dialog
+ 	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
+diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
+index aa333ab..9921531 100644
+--- a/3rdparty/mainui/BaseMenu.h
++++ b/3rdparty/mainui/BaseMenu.h
+@@ -60,6 +60,7 @@ extern cvar_t	*ui_showmodels;
+ extern cvar_t   *ui_show_window_stack;
+ extern cvar_t	*ui_borderclip;
+ extern cvar_t	*ui_prefer_won_background;
++extern cvar_t	*ui_render_text;
+ 
+ enum EUISounds
+ {
+@@ -138,6 +139,14 @@ extern float	cursorDY;			// use for touch scroll
+ extern bool g_bCursorDown;
+ extern uiStatic_t		uiStatic;
+ 
++// Whether the menu writes its buttons and headings itself, in its own font, instead of drawing the pictures of the game (the strip of buttons gfx/shell/btns_main.bmp and the head_*
++// pictures of the headings): the gameinfo of the game says so (render_picbutton_text, read once), or the player does with ui_render_text, which is read every time and can change
++// while the menu is open. It is 1 until it is set.
++inline bool UI_RenderMenuText()
++{
++	return uiStatic.renderPicbuttonText || ( ui_render_text != nullptr && ui_render_text->value != 0.0f );
++}
++
+ #define DLG_X ((uiStatic.width - 640) / 2 - 192) // Dialogs are 640px in width
+ 
+ extern unsigned int	uiColorHelp;
+diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
+index 425ba72..b96c22a 100644
+--- a/3rdparty/mainui/controls/Framework.cpp
++++ b/3rdparty/mainui/controls/Framework.cpp
+@@ -231,7 +231,7 @@ void CMenuFramework::CMenuBannerBitmap::SetPicture(const char *pic)
+ 
+ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
+ {
+-	if( image.IsValid() )
++	if( image.IsValid() && !UI_RenderMenuText( ))
+ 	{
+ 		UI_DrawPic( pt, sz, uiColorWhite, image, QM_DRAWADDITIVE );
+ 	}
+diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
+index 0de6800..dc93831 100644
+--- a/3rdparty/mainui/controls/PicButton.cpp
++++ b/3rdparty/mainui/controls/PicButton.cpp
+@@ -266,7 +266,7 @@ void CMenuPicButton::Draw( )
+ 
+ 	int a = (512 - (uiStatic.realTime - m_iLastFocusTime)) >> 1;
+ 
+-	if( hPic && !uiStatic.renderPicbuttonText )
++	if( hPic && !UI_RenderMenuText( ))
+ 	{
+ 		int r, g, b;
+ 
