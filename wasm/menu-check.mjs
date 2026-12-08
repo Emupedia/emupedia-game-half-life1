@@ -1,17 +1,24 @@
 #!/usr/bin/env node
-// A ONE-TIME check, not a routine test: how the game's own menu draws the old button pictures of Retail's data (gfx/shell/btns_main.bmp), on the real engine. It needs the game data (the
-// emupedia-data-halflife1 folder, an argument) and a Chrome with a graphics card, so it is not part of `node --test`; run it again when wasm/recipe/patches/mainui-button-art.patch changes.
+// A ONE-TIME check, not a routine test: how the game's own menu is lettered, on the real engine: the text it writes itself (the default) or the pictures of the game (Retail's data has
+// the old pictures of the first Xash3D: gfx/shell/btns_main.bmp for the buttons and gfx/shell/head_*.bmp for the headings), and the Menu lettering option of the game bar's Game section
+// that chooses. It needs the game data (the emupedia-data-halflife1 folder, an argument) and a Chrome with a graphics card, so it is not part of `node --test`; run it again when
+// wasm/recipe/patches/mainui-button-art.patch or mainui-menu-text.patch, or wasm/web/menu-look.js, change.
 //
 //   node wasm/menu-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entry=hl1] [--keep=<folder for the pictures>]
 //
-// A Chrome with a window placed off the screen starts the entry (Retail by default, the only one whose data has the pictures), opens the in-game menu with Escape and looks at the screen:
-//   - no line: the longest run of pure yellow pixels in a row of the column of buttons. The strip's first palette colour is yellow, and the rows the menu cleared with it were drawn as a
-//     yellow line the width of the button under every button (264 pixels at this size); the bar is a run shorter than 100;
-//   - drawn: the buttons are still there (enough gold pixels in the column of buttons);
-//   - Touch and Gamepad: the two buttons of Configuration that have pictures of their own are as wide as they are drawn (at least 60 and 100 pixels at the height of 813, scaled
-//     with the height): they were squashed to half when the strip's pictures were zoomed and these were not;
-//   - sharp: how sharp the buttons are, the mean step between neighbouring pixels of the gold text. It has no bar of its own, as it depends on the art and the window; it is printed to be
-//     compared, and the pictures are kept with --keep, to be looked at.
+// A Chrome with a window placed off the screen starts the entry (Retail by default, the only one whose data has the old pictures), opens the in-game menu with Escape and looks at it:
+//   - the option: the game bar's Game section lists Menu lettering, it starts at Text, and nothing is kept until it is changed;
+//   - it acts at once: Pictures, chosen in the game bar, changes what the open menu shows (many pixels of its column of buttons), and Text brings the first picture back;
+//   - the headings follow: the Configuration screen (opened with a click on its button, as a player does) has another heading with the pictures than with the text;
+//   - it is kept: the choice is in the shell's prefs (half-life.menulook);
+//   with the pictures:
+//   - no line: the longest run of pure yellow pixels in the column of buttons. The strip's first palette colour is yellow, and the rows the menu cleared with it were drawn as a yellow line
+//     the width of the button under every button (264 pixels at the first size); the bar is a run shorter than 100;
+//   - drawn: the buttons are there (enough gold pixels in the column of buttons);
+//   - Touch and Gamepad: the two buttons of Configuration that have pictures of their own are as wide as they are drawn (at least 60 and 100 pixels at the height of 813, scaled with
+//     the height): they were squashed to half when the strip's pictures were zoomed and these were not;
+//   - sharp: how sharp the buttons are, the mean step between neighbouring pixels of the gold lettering. It has no bar of its own, as it depends on the art and the window; it is printed
+//     to be compared, and the pictures are kept with --keep, to be looked at.
 // Exit code 1 on a MISS.
 
 import fs from 'node:fs';
@@ -39,22 +46,27 @@ const chrome = await launchChrome({
 	args: ['--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist'],
 });
 
-// what the screen shows in the column of the buttons (the left third, from a third of the height down)
-const ANALYSE = (png) => `(async () => {
+// A picture of the screen, read in the page: `body` is a function of (image, pixels) -> result; the column of buttons is the left third from a third of the height down
+const LOOK = (png, body) => `(async () => {
 	const image = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = 'data:image/png;base64,${png}'; });
 	const canvas = document.createElement('canvas');
 	canvas.width = image.width; canvas.height = image.height;
 	const g = canvas.getContext('2d', { willReadFrequently: true });
 	g.drawImage(image, 0, 0);
-	const x0 = 0, x1 = Math.floor(image.width * 0.34), y0 = Math.floor(image.height * 0.36), y1 = Math.floor(image.height * 0.97);
-	const { data } = g.getImageData(0, 0, image.width, image.height);
+	const pixels = g.getImageData(0, 0, image.width, image.height).data;
+	return (${body})(image, pixels);
+})()`;
+
+// the column of buttons: the longest run of pure yellow, the gold pixels, and the mean step between neighbouring gold pixels
+const COLUMN = `(image, data) => {
+	const x1 = Math.floor(image.width * 0.34), y0 = Math.floor(image.height * 0.36), y1 = Math.floor(image.height * 0.97);
 	const at = (x, y) => { const k = (y * image.width + x) * 4; return [data[k], data[k + 1], data[k + 2]]; };
 	const isYellow = ([r, gr, b]) => r >= 240 && gr >= 235 && b <= 40;
 	const isGold = ([r, gr, b]) => r >= 170 && gr >= 100 && gr <= 225 && b <= 70;
 	let longest = 0, gold = 0, steps = 0, stepped = 0;
 	for (let y = y0; y < y1; y++) {
 		let run = 0;
-		for (let x = x0; x < x1; x++) {
+		for (let x = 0; x < x1; x++) {
 			const p = at(x, y);
 			if (isYellow(p)) { run++; if (run > longest) longest = run; } else run = 0;
 			if (isGold(p)) {
@@ -64,16 +76,10 @@ const ANALYSE = (png) => `(async () => {
 		}
 	}
 	return { size: [image.width, image.height], longestYellowRun: longest, goldPixels: gold, meanStep: stepped ? steps / stepped : 0 };
-})()`;
+}`;
 
-// the rows of gold text in the column of buttons, under the heading of Configuration: { top, bottom, left, right } of each
-const BANDS = (png) => `(async () => {
-	const image = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = 'data:image/png;base64,${png}'; });
-	const canvas = document.createElement('canvas');
-	canvas.width = image.width; canvas.height = image.height;
-	const g = canvas.getContext('2d', { willReadFrequently: true });
-	g.drawImage(image, 0, 0);
-	const { data } = g.getImageData(0, 0, image.width, image.height);
+// the rows of gold text in the column of buttons: { top, bottom, left, right } of each
+const BANDS = `(image, data) => {
 	const x1 = Math.floor(image.width * 0.3), y0 = Math.floor(image.height * 0.36), y1 = Math.floor(image.height * 0.9);
 	const bands = [];
 	let band = null, gap = 0;
@@ -89,11 +95,44 @@ const BANDS = (png) => `(async () => {
 		} else if (band && ++gap > 4) band = null;
 	}
 	return { size: [image.width, image.height], bands };
-})()`;
+}`;
+
+// how many pixels of a region (fractions of the width and height) differ by more than 16 between two pictures of the screen
+const DIFFER = (other, region) => `(image, data) => new Promise((resolve, reject) => {
+	const second = new Image();
+	second.onload = () => {
+		const canvas = document.createElement('canvas');
+		canvas.width = second.width; canvas.height = second.height;
+		const g = canvas.getContext('2d', { willReadFrequently: true });
+		g.drawImage(second, 0, 0);
+		const b = g.getImageData(0, 0, second.width, second.height).data;
+		if (second.width !== image.width || second.height !== image.height) return resolve({ sizes: [[image.width, image.height], [second.width, second.height]], differ: -1 });
+		const [x0, y0, x1, y1] = ${JSON.stringify(region)}.map((f, i) => Math.floor(f * (i % 2 ? image.height : image.width)));
+		let differ = 0;
+		for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+			const k = (y * image.width + x) * 4;
+			if (Math.max(Math.abs(data[k] - b[k]), Math.abs(data[k + 1] - b[k + 1]), Math.abs(data[k + 2] - b[k + 2])) > 16) differ++;
+		}
+		resolve({ differ });
+	};
+	second.onerror = reject;
+	second.src = 'data:image/png;base64,${other}';
+})`;
 
 const results = [];
 let failed = false;
 const check = (name, ok, detail) => { results.push(ok); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
+const save = (name, png) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `menu-${entry}-${name}.png`), Buffer.from(png, 'base64')); } };
+// the Menu lettering select of the game bar, as the settings panel acts on it
+const lettering = (value) => chrome.evaluate(`(() => { const s = document.getElementById('menulook'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+const command = (text) => chrome.evaluate(`__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`);
+const click = async (x, y) => {
+	await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+	for (const type of ['mousePressed', 'mouseReleased']) await chrome.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+};
+const escape = async () => { for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 }); };
+
 try {
 	await chrome.navigate(url);
 	await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
@@ -102,35 +141,85 @@ try {
 	await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
 	await chrome.waitFor(`window.__mod && document.getElementById('canvas').width > 0 && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${entry} running`);
 	await sleep(6000);
+
+	// ---- the option, in the game bar's Game section
+	const listed = await chrome.evaluate(`(async () => {
+		const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+		const rows = () => [...document.querySelectorAll('#bar-panel .prow')].map((e) => [e.querySelector('.rl')?.textContent.trim(), e.querySelector('.rv')?.textContent.trim()]);
+		document.querySelector('#b-settings').click();
+		await wait(600);
+		[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game').click();
+		await wait(500);
+		const found = rows().find(([label]) => label === 'Menu lettering') || null;
+		document.querySelector('#b-settings').click();
+		await wait(300);
+		return { found, kept: localStorage.getItem('half-life.menulook') };
+	})()`);
+	check('the Game section lists Menu lettering, and it starts at Text with nothing kept', listed.found?.[1] === 'Text' && listed.kept === null, JSON.stringify(listed));
+
 	await chrome.evaluate(`document.getElementById('canvas').focus()`);
-	for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+	await escape();
 	await sleep(3000);
+
+	// ---- it acts at once
+	const asText = await shot();
+	save('text', asText);
+	await lettering('pictures');
+	await sleep(1500);
+	const asPictures = await shot();
+	save('pictures', asPictures);
+	const changed = await chrome.evaluate(LOOK(asText, DIFFER(asPictures, [0, 0.36, 0.34, 0.97])));
+	check('Pictures changes what the open menu shows at once', changed.differ > 3000, `(${changed.differ} pixels of the column of buttons differ)`);
+	await lettering('text');
+	await sleep(1500);
+	const textAgain = await shot();
+	const back = await chrome.evaluate(LOOK(asText, DIFFER(textAgain, [0, 0.36, 0.34, 0.97])));
+	check('Text brings the first picture of the menu back', back.differ < 200, `(${back.differ} pixels of the column of buttons differ)`);
+	await lettering('pictures');
+	await sleep(1000);
+	check('the choice is kept in the prefs of the shell', await chrome.evaluate(`localStorage.getItem('half-life.menulook') === 'pictures'`), '');
+
+	// ---- the pictures: the line, the buttons, the sharpness, at three sizes
 	const { windowId } = await chrome.send('Browser.getWindowForTarget');
 	for (const size of [null, [1000, 700], [1500, 1000]]) {
 		if (size) {
 			await chrome.send('Browser.setWindowBounds', { windowId, bounds: { width: size[0], height: size[1], windowState: 'normal' } });
 			await sleep(4000);
 		}
-		const { data: png } = await chrome.send('Page.captureScreenshot', { format: 'png' });
-		const seen = await chrome.evaluate(ANALYSE(png));
+		const png = await shot();
+		const seen = await chrome.evaluate(LOOK(png, COLUMN));
 		const label = `${seen.size.join('x')}`;
-		if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `menu-${entry}-${label}.png`), Buffer.from(png, 'base64')); }
+		save(`pictures-${label}`, png);
 		check(`no line under the buttons at ${label}`, seen.longestYellowRun < 100, `(the longest run of yellow is ${seen.longestYellowRun} pixels)`);
 		check(`the buttons are drawn at ${label}`, seen.goldPixels > 1500, `(${seen.goldPixels} gold pixels in the column of buttons)`);
 		console.log(`      sharp: the mean step between neighbouring gold pixels is ${seen.meanStep.toFixed(1)}`);
 	}
-	// Configuration: Controls, Audio, Video, Touch, Gamepad, Update, Done (Controls is above the part that is looked at)
-	await chrome.evaluate(`__mod.ccall('Cmd_ExecuteString', null, ['string'], ['menu_options'])`);
-	await sleep(2500);
-	const { data: options } = await chrome.send('Page.captureScreenshot', { format: 'png' });
-	const rows = await chrome.evaluate(BANDS(options));
-	if (keep) fs.writeFileSync(path.join(keep, `menu-${entry}-options.png`), Buffer.from(options, 'base64'));
+
+	// Configuration, opened as a player opens it: a click on its button in the main menu (the heading is then the name of that button, which the menu keeps)
+	const main = await chrome.evaluate(LOOK(await shot(), BANDS));
+	const configuration = main.bands[3];
+	await click(Math.round((configuration.left + configuration.right) / 2), Math.round((configuration.top + configuration.bottom) / 2));
+	await sleep(3000);
+	const optionsWithPictures = await shot();
+	save('configuration-pictures', optionsWithPictures);
+	const rows = await chrome.evaluate(LOOK(optionsWithPictures, BANDS));
 	const scale = rows.size[1] / 813;
 	const width = (band) => (band ? band.right - band.left + 1 : 0);
+	// (Controls, Audio, Video, Touch, Gamepad, Update, Done: Controls is above the part that is looked at)
 	const [touch, gamepad] = [rows.bands[2], rows.bands[3]];
 	check('Touch is as wide as it is drawn', width(touch) >= 60 * scale, `(${width(touch)} pixels wide; at least ${Math.round(60 * scale)})`);
 	check('Gamepad is as wide as it is drawn', width(gamepad) >= 100 * scale, `(${width(gamepad)} pixels wide; at least ${Math.round(100 * scale)})`);
+
+	// ---- the headings follow
+	await lettering('text');
+	await sleep(1500);
+	const optionsWithText = await shot();
+	save('configuration-text', optionsWithText);
+	const heading = await chrome.evaluate(LOOK(optionsWithPictures, DIFFER(optionsWithText, [0, 0.05, 0.75, 0.3])));
+	check('the heading of Configuration is written as text, not the old picture', heading.differ > 2000, `(${heading.differ} pixels of the heading differ)`);
+
 	console.log(failed ? '\nMISSED' : `\n${results.length} checks passed${keep ? `; the pictures are in ${keep}` : ''}`);
+	await command('echo done');
 } catch (error) {
 	console.error(`check failed: ${error.message}`);
 	failed = true;

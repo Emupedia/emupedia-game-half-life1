@@ -11,6 +11,7 @@ import { createDataFiles } from './data-files.js';
 import { createIdbStore } from './idb-store.js';
 import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
+import { bindMenuLook } from './menu-look.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
 import { QUICK_KEYS } from './keys.js';
@@ -65,6 +66,8 @@ const shell = createCanvasShell({
 // The shell's own listeners are on the window now and the engine's come when a game starts: from here the engine hears the resizes of the window once the window has been quiet
 // (a drag of its edge costs it a rebuild of the menu's fonts at every few steps otherwise, see resize-guard.js).
 quietResize();
+// how the game's own menu is lettered (the game bar's Game section): the engine is told what the player chose when it is up, and again at every change
+const menuLook = bindMenuLook({ prefs: shell.prefs, select: $('#menulook'), command: (text) => engine.command(text) });
 
 // ---- intro: the Sierra and Valve films once, then the looping logo
 
@@ -177,6 +180,7 @@ const launcher = createLauncher({
 			running = started;
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
 			shell.picture.apply();                      // the engine is up: it is asked for the picture size the player chose (Full asks nothing)
+			menuLook.apply();                           // and told how the player wants its menu lettered (it starts with text)
 		}, (error) => {
 			shell.stop();
 			throw error;

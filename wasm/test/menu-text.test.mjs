@@ -47,6 +47,14 @@ test('chapter names for saved games come from the game\'s own titles.txt', () =>
 	assert.equal(text.get('GameUI_Time'), 'Time');
 });
 
+// the menu asks for this one by the words themselves (L("Save\\Load Game") in Main.cpp), and without an answer it shows them, with the backslash
+test('the label of the saved games button is not shown with a backslash', () => {
+	const files = new Map();
+	addMenuText(files);
+	const text = parse(files.get(PATH));
+	assert.equal(text.get('Save\\Load Game'), 'Save/load game');
+});
+
 test('game data that brings its own menu text keeps it', () => {
 	const own = new Uint8Array([1, 2, 3]), files = new Map([[PATH, own]]);
 	addMenuText(files);

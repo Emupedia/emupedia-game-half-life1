@@ -6,7 +6,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 |---|---|---|---|
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
-| `app.js` | wasm/web/app.js | copied | 12d70e59a8a11a107254c5c07cf5e04aa0fb17160ec1ddc66b4263430e4949c7 |
+| `app.js` | wasm/web/app.js | copied | 99ec0965efbf4b87ce5a4d6bf26b62a0a53889a7b843ecf862e2793ce7ab8e57 |
 | `data-files.js` | wasm/web/data-files.js | copied | 197a2615443d0a72da5ef747f996f13c1dd82fe253e742cba3cd2207f509680d |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine-keys.js` | wasm/web/engine-keys.js | copied | 1069ce8f020c69b7e7d428e76fde722e2b40bb3186ab39b7a769cf7c43bd62c8 |
@@ -23,11 +23,12 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `key-names.js` | wasm/web/key-names.js | copied | 53902f906843db41ecbce2ff69d2c96a24eeceda012268ee28131c51f99e9b5d |
 | `keys.js` | wasm/web/keys.js | copied | c252a764f1bdfa2dda6756d237cf51b725d549ecc208a69a7c192bbf1b889908 |
 | `launcher.js` | wasm/web/launcher.js | copied | c1eac43c47a34ef624d64c6f8ee0231ad6bb1c8bc46817f461040668543d5078 |
-| `menu-text.js` | wasm/web/menu-text.js | copied | b73443782375f2cd27afec448b25ce05c8e527fa8a0e97bb973957fa8270b633 |
+| `menu-look.js` | wasm/web/menu-look.js | copied | 591a6c12bddf95ce8a9a1468522934da51572d58458625c05fa17e5afb76ee38 |
+| `menu-text.js` | wasm/web/menu-text.js | copied | 94518ee491aae83103a5a9549b0346123deaf1fa17e0228046a868526787f683 |
 | `resize-guard.js` | wasm/web/resize-guard.js | copied | e98cd95b0ff7e102a72f9afca2bc4dffa5596fda3c1dd3a22c914bdbc89f6d65 |
 | `saves.js` | wasm/web/saves.js | copied | a072679c5eda8e0f724d3a264f8955b2bd6d955833d4fd5fc1c863ded3a614e9 |
 | `settings.js` | wasm/web/settings.js | copied | cc5356358894b15c7cb4b9a23bc4f14d9238a831ffaf6f63e9c3d6713d86c454 |
-| `shell-config.js` | wasm/web/shell-config.js | copied | d57d5ef2e032168625333572c75340cb0ce03a82a7d0b7a8ef58386bf95becfd |
+| `shell-config.js` | wasm/web/shell-config.js | copied | cb9e5fee0f73fca3d9c63adf9faa10542003142e2d206f1be970d04ac9642b8c |
 | `shell/bar.js` | wasm/shell at 5050090 | copied | c22e865718760305e2fe723a5c2ae511be8e3cc70901f60a669a7980e9baf0c5 |
 | `shell/canvas-shell.js` | wasm/shell at 5050090 | copied | f95757b5ceac6ad7a366cee61e13fd6d969902d42423d8629538bea746fccc53 |
 | `shell/canvas-video.js` | wasm/shell at 5050090 | copied | a49e446a3a3c35b7d43ecaa69435dfd6a6cdb2dd3fc0a072279e46bb364dae54 |
@@ -153,7 +154,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `training.js` | wasm/web/training.js | copied | a7a05a83f57df6be156f5219392a839f8cf97d29207a96b1eb7583cd75075cb0 |
 | `xash3d/filesystem_stdio.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 1be979f8cfae08192b59f6c08e8b27eb2eb56a1499219ae8b35106e85811e8f1 |
-| `xash3d/libmenu.wasm` | this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch) | emsdk 4.0.23, wasm/recipe/build-engine.sh | 889ad6681203ababc147f291a09446fbc2f56e9631de1355c69ffe923545a2c0 |
+| `xash3d/libmenu.wasm` | this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch), and the cvar ui_render_text for text instead of pictures (wasm/recipe/patches/mainui-menu-text.patch) | emsdk 4.0.23, wasm/recipe/build-engine.sh | 635fec53953b340c274c969837bddbc465a4cef3aaa747bbb9e1c65f8bb167a6 |
 | `xash3d/libref_webgl2.wasm` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits) | emsdk 4.0.23 | 325c1102d2865fed1028d8413f2b553e892ac6f18eaf5701990d81559e057f52 |
 | `xash3d/raw.js` | this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch) | emsdk 4.0.23, wasm/recipe/build-engine.sh | eeb0ba8217330dab89eaab69754c7bcc7c388a511afdda1f2251e96ad769a471 |
 | `xash3d/valve/extras.pk3` | this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits), fonts and menu pictures from 3rdparty/extras/xash-extras 0c83a63d | emsdk 4.0.23 | 80876298b26f979c1d73caa5257f4d4d3c0c663c28823ac5016eec21ef09b45f |

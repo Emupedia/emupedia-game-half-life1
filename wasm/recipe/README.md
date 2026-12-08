@@ -70,7 +70,7 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
-## Engine with the sound smoothing, a key binding export, a cheaper menu font blur and the old button pictures drawn right (`build-engine.sh`)
+## Engine with the sound smoothing, a key binding export, a cheaper menu font blur, the old button pictures drawn right and a switch for the menu's lettering (`build-engine.sh`)
 
 The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
 
@@ -85,6 +85,12 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   little smaller. The pictures are named with their zoom (`#btns_<n>_<zoom>x.bmp`), because the engine finds a picture again by its name and a new size of the window can have another
   zoom. A button with a picture of its own (Touch, Gamepad: `SetPicture` with a file name, from `extras.pk3`) took the width of its source rectangle from the strip and would have been
   squashed by the zoom; it takes the width of its own picture (`controls/PicButton.cpp`).
+- `mainui-menu-text.patch` adds the cvar `ui_render_text` (registered with 1, not saved) to the menu library: 1 makes the menu write its buttons and headings itself, in its own font,
+  instead of drawing the pictures of the game, 0 makes it draw the pictures. The menu draws a button from the strip of pictures (`CMenuPicButton::Draw`) and a heading from a picture
+  of its own (`CMenuBannerBitmap::Draw`) whenever there is one; the only way to ask for text was the gameinfo flag `render_picbutton_text`, read once at start and not covering the headings.
+  `UI_RenderMenuText()` is that flag or the cvar, which is read every time something is drawn, so the switch acts at once, with the menu open, and the pictures stay loaded. A heading
+  written as text is the name of the button that opened its screen (`banner.szName`), as the menu does when there is no picture. The page keeps the choice of the player and types the cvar
+  into the engine (`wasm/web/menu-look.js`).
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth
@@ -122,6 +128,9 @@ Results (2026-12-06, Docker Desktop, Windows):
   1500x913) to 0; the mean step between neighbouring gold pixels of the lettering, a measure of sharpness, from 68.1, 99.2 and 54.4 to 81.2, 107.1 and 72.2; Touch and Gamepad of
   Configuration are 82 and 128 pixels wide at 1500x913 (a first version of the zoom without the change to `PicButton.cpp` made them 41 and 64, which the check catches). Custom game is
   the picture 62 of the table of buttons and the strip has 62 pictures (0 to 61), so it is written as text, as it always was; the old art has no button for it.
+- **The lettering switch (2026-12-08).** With the other four patches already in, only `libmenu.wasm` differs. On the real engine (Retail, in-game menu, `wasm/menu-check.mjs`), the game
+  bar's Menu lettering set to Pictures changes 18,509 pixels of the open menu's column of buttons at once, Text brings the first picture back exactly (0 pixels differ), and the heading
+  of Configuration, opened with a click as a player does, differs by 53,152 pixels between the two.
 - **What it does to the sound.** The Hazard Course tutorial walked for 40 s in Chrome, with a recorder on what the engine hands to the browser. Relative to the content of the voice
   lines (0.1 to 5 kHz), what lies between 5.8 and 10.5 kHz went from -18.2 dB to -27.6 dB, and what lies between 10.5 and 16 kHz from -21.1 dB to -43.8 dB. Nothing in an 11025 Hz
   sound has any business up there: it is what repeated samples add. The peak stayed at 22907 and nothing reached full scale. Hazard Course, Uplink, Day One and Retail start with
