@@ -8,7 +8,8 @@
 //
 // For each entry, started with nothing kept:
 //   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Picture size, Effects, Brightness and Gamma, in that order;
-//   - Sound lists Master, Music and Sound FX, each with its icon; About has About Half-Life, with the icon of the game loaded, its name and four paragraphs;
+//   - Sound lists Master, Music and Sound FX, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
+//     loaded, its name and four paragraphs;
 //   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept;
 //   - Aspect ratio 4:3: the canvas is 4:3 in the middle of the window (its box), and the engine has been told: its own picture is 4:3 as well; Stretch to fill gives the window back;
 //   - Widescreen filler: with a shape there is a video of the canvas under it, and the bars are not black (a mean brightness over 6 where the game draws nothing), with Stretch to fill there is none;
@@ -106,7 +107,10 @@ try {
 		const sound = await chrome.evaluate(`(async () => { ${PANEL} await open('Sound'); const rows = rowsOf(); await back(); return rows; })()`);
 		check(`${entry}: Sound lists Master, Music and Sound FX, each with its icon, as Raptor's does`,
 			JSON.stringify(sound.map((r) => r.label)) === JSON.stringify(['Master', 'Music', 'Sound FX']) && sound.every((r) => r.icon), JSON.stringify(sound.map((r) => [r.label, r.value, r.icon])));
-		await chrome.evaluate(`(async () => { ${PANEL} await open('About'); await open('About Half-Life'); })()`);
+		const aboutList = await chrome.evaluate(`(async () => { ${PANEL} await open('About'); return rowsOf(); })()`);
+		save(entry, 'about-list', await shot());
+		await chrome.evaluate(`(async () => { ${PANEL} await open('About Half-Life'); })()`);
+		check(`${entry}: the About list has About Half-Life and About Emupedia, each with an icon`, JSON.stringify(aboutList.map((r) => r.label)) === JSON.stringify(['About Half-Life', 'About Emupedia']) && aboutList.every((r) => r.icon), JSON.stringify(aboutList.map((r) => [r.label, r.icon])));
 		await sleep(500);
 		const about = await chrome.evaluate(`(async () => {
 			const block = document.querySelector('#bar-panel .about-block');
