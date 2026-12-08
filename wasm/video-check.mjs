@@ -10,7 +10,8 @@
 //   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Picture size, Effects, Brightness and Gamma, in that order;
 //   - Sound lists Master, Music and Sound FX, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
 //     loaded, its name and four paragraphs;
-//   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept;
+//   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept, and the counter
+//     of the game bar shows the same (it counts the pictures the game draws, not the ticks of the browser: 144 on a screen of 144 whatever the limit);
 //   - Aspect ratio 4:3: the canvas is 4:3 in the middle of the window (its box), and the engine has been told: its own picture is 4:3 as well; Stretch to fill gives the window back;
 //   - Widescreen filler: with a shape there is a video of the canvas under it, and the bars are not black (a mean brightness over 6 where the game draws nothing), with Stretch to fill there is none;
 //   - Brightness and Gamma: the engine's cvars follow the sliders (the world, with the menu closed and the game paused, gets lighter with Brightness at 100 than at 0, and with Gamma at 100 than at 0: a higher gamma lifts the dark parts).
@@ -123,14 +124,19 @@ try {
 		await chrome.evaluate(`(async () => { ${PANEL} await back(); await back(); await open('Video'); })()`);
 
 		// ---- the Frame rate
+		const counter = async () => parseInt(await chrome.evaluate(`document.getElementById('fps').textContent`), 10);
 		const display = await DRAWN();
+		const counterDisplay = await counter();
 		await CHOOSE('smooth', '30');
 		const thirty = await DRAWN();
+		await sleep(1200);
+		const counterThirty = await counter();
 		const kept30 = await chrome.evaluate(`localStorage.getItem('half-life.framerate')`);
 		await CHOOSE('smooth', '0');
 		const again = await DRAWN();
 		check(`${entry}: at 30 fps the engine draws about 30 pictures a second, at the display rate more, and the choice is kept`, thirty >= 22 && thirty <= 38 && display > 40 && again > 40 && kept30 === '30',
 			`(display rate ${display.toFixed(1)}, 30 fps ${thirty.toFixed(1)}, display rate again ${again.toFixed(1)}; kept ${kept30})`);
+		check(`${entry}: the counter of the game bar shows the pictures the game draws: about 30 at 30 fps, and more at the display rate`, counterThirty >= 22 && counterThirty <= 38 && counterDisplay > 40, `(counter ${counterDisplay} at the display rate, ${counterThirty} at 30 fps)`);
 
 		// ---- the Aspect ratio and the filler
 		const state = () => chrome.evaluate(`(() => { const c = document.getElementById('canvas'), r = c.getBoundingClientRect(), f = document.getElementById('frame'); return { box: [Math.round(r.width), Math.round(r.height)], backing: [c.width, c.height], frame: [f.clientWidth, f.clientHeight], filler: !!f.querySelector('video.filler'), fillerWidth: f.querySelector('video.filler')?.videoWidth ?? 0 }; })()`);

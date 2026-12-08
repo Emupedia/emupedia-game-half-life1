@@ -74,6 +74,9 @@ const percentOf = (value, from, to) => Math.round(Math.min(100, Math.max(0, ((va
 const cvarOf = (percent, from, to) => String(Math.round((from + (percent / 100) * (to - from)) * 100) / 100);
 const BRIGHTNESS_START = 0, GAMMA_START = percentOf(2.5, GAMMA_FROM, GAMMA_TO);      // (the engine starts with a brightness of 0 and a gamma of 2.5)
 
+// the number in the game bar: the shell counts the pictures that the game draws (the ticks of the browser in which its WebGL context was drawn on)
+const STATS_TITLE = 'How many pictures the game draws each second: as many as your screen shows at most, fewer when the Frame rate setting (Video) limits it or the game cannot keep up.';
+
 const SOUND_HELP = 'The game\'s own volume for sound effects and voices. The volume of the bar is the loudness of the whole page; this is the balance inside the game.';
 const MUSIC_HELP = 'The game\'s own volume for its music (the CD tracks).';
 
@@ -135,7 +138,7 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 	return {
 		id: SHELL_ID,
 		canvas,
-		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL + MENU_ART_MODEL + TOUCH_MODEL },
+		stage: { label: 'Half-Life', about: ABOUT, model: MENU_LOOK_MODEL + MENU_ART_MODEL + TOUCH_MODEL, texts: { stats: { title: STATS_TITLE } } },
 		bar: {
 			about: { label: 'About Half-Life', help: 'The game: what it is, who made it, and what this page runs.' },
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
