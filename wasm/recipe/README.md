@@ -96,15 +96,19 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   to turn it off; the cvar is read every time, so the switch acts at once and the pictures stay loaded. The background needs no patch: the menu's own cvar `ui_prefer_won_background`
   (0: the background of `resource/*BackgroundLayout.txt`, the HD one when the gameinfo says `hd_background`; 1: `gfx/shell/splash.bmp`) is read every time it draws. The page keeps both
   choices and types the cvars into the engine (`wasm/web/menu-art.js`).
-- `mainui-underline-heading.patch` makes the menu in text mode (`ui_render_text 1`) look more like the pictures it replaces. The pictures of the buttons have the letter of the button's hotkey
+- `mainui-underline-heading.patch` makes the menu in text mode (`ui_render_text 1`) look more like the pictures it replaces, in three ways. The pictures of the buttons have the letter of the button's hotkey
   underlined: `CMenuPicButton::DrawHotkeyUnderline` draws a line under the first letter of the name that is the hotkey (`g_hotkeys`), the width of the letter, below the baseline of the line
-  that `UI_DrawString` writes (the font's ascent is the baseline), in the colour of the text, black while the button is pressed. The picture of a screen's heading is big and blurred (736 x 128
-  units); its text was written at the size of a button, and a font cannot be asked for another size here (`SCALE_FONTS` is not defined: a font is made for a size, and made again when the window's
-  scale moves by more than a tenth). The heading has two fonts of its own, `uiStatic.hBannerLight` and `hBannerHeavy` (made in `CFontManager::VidInit`), of 92 units, 72% of the height of its
-  box, blurred by 10 and by 18. The blur of a font (`CBaseFont::ApplyBlur`) is a gaussian of half its number in pixels, so the buttons' 8 is 4 pixels at 26 units, 15% of the size, and scaled
-  to the heading's size it would be a haze round it, where the picture's blur is about 5 pixels: 10 is the core and 18 the glow, which is orange (255, 140, 0) round a core in the colour of the
-  buttons, as the picture's is. `CMenuBannerBitmap::Draw` writes the heading with them once it is in its place; in the animation from the button that opened the screen, in a box that is
-  smaller, it is written with the fonts of the buttons as before.
+  that `UI_DrawString` writes (the font's ascent is the baseline), in the colour of the text, black while the button is pressed. A text button was lit when it was `ItemAtCursor()`, which is the last
+  item the cursor was on and stays so when the cursor leaves them all, so it stayed lit; the pictures are lit by the flags that say the button has the cursor (the mouse is on it, or the keyboard
+  is), and the text now uses the same state (`menu-check.mjs`: lit while the cursor is on it, and 0 pixels differ after it left, in both lettering modes). The picture of a screen's heading is big,
+  bold and blurred (736 x 128 units); its text was written at the size of a button, and a font cannot be asked for another size here (`SCALE_FONTS` is not defined: a font is made for a size, and made
+  again when the window's scale moves by more than a tenth, with every character of its set, which for fonts as big as the heading overflowed the engine's fixed 256 MB, `Aborted(OOM)`, when it was
+  tried). So the heading is written with the fonts of the buttons, magnified: `CBaseFont::DrawCharacterScaled` draws a glyph at the height asked for (what `SCALE_FONTS` would do for every draw; a
+  gaussian blur looks the same at any scale; it takes the cell of the glyph in by one texel on every side, as a texel is three pixels or more magnified, and the filter at the edge of the cell blended in the cell next to it in the atlas: a thin line under the characters), and `DrawHeadingText` draws each character with `DrawSpread`, which draws it where it is and in the places of a ring round it, each at a fraction of the
+  colour, added to the screen, so that the lines are thicker, as a bold face has them. The glow is the heavily blurred font in 0xA0FF8C00, the core the lightly blurred font in 0x38FFAA00 (the alpha of each of
+  the 5 copies, 10 units off), 84 of the 128 units tall, 12 units further apart. The numbers were found by a search on the real engine (a build that read them from cvars,
+  scored against the picture of the heading in the same screen: size, place, amount and colour of the orange, and the difference of the two pictures in blocks, from several starts, and then
+  looked at). In the animation from the button that opened the screen the box is smaller and the characters are as big as it allows.
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth

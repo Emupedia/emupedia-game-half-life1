@@ -1,78 +1,162 @@
-In text mode (ui_render_text 1, mainui-menu-text.patch) the menu has no pictures of the buttons and headings: it writes them, and two things of the pictures were missing.
+In text mode (ui_render_text 1, mainui-menu-text.patch) the menu has no pictures of the buttons and headings: it writes them, and three things of the pictures were missing or wrong.
 
 The pictures of the buttons underline the letter of the button's hotkey. CMenuPicButton::DrawHotkeyUnderline draws that line under the first letter of the name that is the hotkey
 (CMenuPicButton::hotkey, from g_hotkeys), the width of the letter, below the baseline of the line that UI_DrawString writes (centred in the height of the button; the font's ascent is the
 baseline), in the colour of the text (black while it is pressed). A button whose name has no such letter, or is not left aligned, has none.
 
-The picture of a heading is big and blurred (736 x 128 units, in CMenuFramework::CMenuBannerBitmap); the text of it was written at the size of a button, with the same two blurred fonts.
-The fonts are not scaled to the size asked for (SCALE_FONTS is not defined: a font is made for a size, and made again when the window's scale moves by more than a tenth), so the heading has
-two fonts of its own, uiStatic.hBannerLight and hBannerHeavy, of 92 units (72% of the height of its box) and blurred by 10 and by 18 (the blur of a font is a gaussian of half its number
-in pixels: the buttons' heavy blur is 15% of their size, and at the heading's size it would be a haze round it, where the picture's blur is about 5 pixels). The heading is written with them
-when it is in its place, the glow orange and the core the colour of the buttons, as the picture's is; in the animation that takes it from the button that opened the screen, in a box that
-is smaller, it is written with the fonts of the buttons as before.
+The text of a button was lit when it was the item at the cursor (ItemAtCursor), which is the last item the cursor was on and stays so when the cursor leaves them all: the button stayed lit.
+The pictures are lit by the flags that say that the button has the cursor (the mouse is on it, or the keyboard is), which go with it; the text now uses the same state.
+
+The picture of a heading is big and blurred (736 x 128 units, in CMenuFramework::CMenuBannerBitmap); the text of it was written at the size of a button. A font is not scaled to the size
+asked for here (SCALE_FONTS is not defined: it is made for a size, and made again when the window's scale moves by more than a tenth, with every character of its set: a font as big as the
+heading, two of them for its blurs, would have been tens of megabytes of an engine whose memory is 256 and fixed). So the heading is written with the fonts of the buttons, magnified:
+CBaseFont::DrawCharacterScaled draws a glyph at the height asked for, which SCALE_FONTS would do for every draw. A blur looks the same at any scale, and the lightly blurred font of the
+buttons (a gaussian of one pixel at 26 units, 4% of the size) is about the picture's. DrawHeadingText does the writing: the characters 84 of the 128 units of the box tall, 12 units
+further apart than the font has them, where the picture's are, and, as the picture's lettering is a bold face with a wide glow, each character is drawn by DrawSpread (the character in the
+places of a ring round where it is, each at a fraction of the colour, added: the colours add where they overlap, so that the lines are thicker, as a bold face has them): the glow in font 2
+(the heavily blurred one) in 0xA0FF8C00, and the core in font 1 (the lightly blurred one) in 0x38FFAA00 (the alpha is that of each of the 5 copies, 10 units off). The
+numbers were found by trying them against the picture of the heading on the real engine (a build that read them from cvars, a search that moved one at a time, from several starts, and
+scored the size, place, amount and colour of the orange, and the difference of the two pictures in blocks), and the result was looked at: the weight of the letters and the softness of their edge
+are those of the picture, as far as the font that the menu has can go (its face is not the picture's).
 
 Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-title-switch.patch with `git apply -p1`.
-diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
-index eee5c67..81560a5 100644
---- a/3rdparty/mainui/BaseMenu.h
-+++ b/3rdparty/mainui/BaseMenu.h
-@@ -96,6 +96,8 @@ typedef struct
- 	HFont hBoldFont;
- 	HFont hLightBlur;
- 	HFont hHeavyBlur;
-+	HFont hBannerLight; // the heading of a screen written as text: as big as its picture, blurred lightly
-+	HFont hBannerHeavy; // and heavily
- 
- 	bool	m_fDemosPlayed;
- 	bool	m_fNoOldBackground;
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index b96c22a..83856a6 100644
+index b96c22a..a0b9453 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
-@@ -237,16 +237,24 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
+@@ -14,6 +14,7 @@ GNU General Public License for more details.
+ */
+ #include "Framework.h"
+ #include "PicButton.h"
++#include "utflib.h"
+ 
+ // menu banners used fiexed rectangle (virtual screenspace at 640x480)
+ #define UI_BANNER_POSX		72
+@@ -219,6 +220,65 @@ bool CMenuFramework::DrawAnimation()
+ 	return b;
+ }
+ 
++/*
++=================
++DrawSpread
++
++One character of a heading, drawn where it is and in the places a radius round it (the five, or nine, of a ring: the centre, the four sides, the four corners), each at the alpha of the
++colour, added to the screen: where they overlap the colours add, so that the character is thickened (and, in a font that is blurred, spread wider) by the radius. Answers the width of the
++character.
++=================
++*/
++static int DrawSpread( HFont font, int ch, Point pt, int charH, unsigned int color, int radius, int count )
++{
++	static const int ring[9][2] = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
++	static const int places[3] = { 1, 5, 9 };
++	const int n = radius > 0 ? places[Q_min( Q_max( count, 0 ), 2 )] : 1;
++	int width = 0;
++
++	for( int i = 0; i < n; i++ )
++	{
++		// (the corners are as far off as the sides: a ring of the radius, not a square)
++		const int dx = ( i > 4 ? ring[i][0] * radius * 7 / 10 : ring[i][0] * radius );
++		const int dy = ( i > 4 ? ring[i][1] * radius * 7 / 10 : ring[i][1] * radius );
++		const int w = g_FontMgr->DrawCharacterScaled( font, ch, Point( pt.x + dx, pt.y + dy ), charH, color, true );
++		if( !i )
++			width = w;
++	}
++
++	return width;
++}
++
++/*
++=================
++DrawHeadingText
++
++The heading of a screen written as text, where the picture of it would be: a line aligned to the left and centred in the height of the box, as UI_DrawString writes it, but with the
++characters magnified to charH (the fonts are not scaled to a size here: DrawCharacterScaled does it) and further apart (tracking). The picture's lettering is a bold face with a glow:
++the glow is drawn first, in the font of the glow (blurred), spread by its radius, then the core on it, in the font of the core, spread by its radius, which makes it bold. dx and dy move it.
++=================
++*/
++static void DrawHeadingText( HFont core, HFont glow, Point pt, Size sz, const char *text, int charH, int tracking, int dx, int dy,
++	unsigned int coreColor, int coreRadius, int coreCount, unsigned int glowColor, int glowRadius, int glowCount )
++{
++	if( !text )
++		return;
++
++	int x = pt.x + dx;
++	const int y = pt.y + ( sz.h - charH ) / 2 + dy;
++	utfstate_t state;
++
++	for( const char *c = text; *c; c++ )
++	{
++		const uint32_t ch = state.Decode( (uint8_t)*c );
++		if( !ch )
++			continue;
++
++		DrawSpread( glow, ch, Point( x, y ), charH, glowColor, glowRadius, glowCount );
++		x += DrawSpread( core, ch, Point( x, y ), charH, coreColor, coreRadius, coreCount ) + tracking;
++	}
++}
++
+ CMenuFramework::CMenuBannerBitmap::CMenuBannerBitmap()
+ {
+ 	SetRect( UI_BANNER_POSX, UI_BANNER_POSY, UI_BANNER_WIDTH, UI_BANNER_HEIGHT );
+@@ -237,17 +297,13 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
  	}
  	else
  	{
 -		UI_DrawString( uiStatic.hHeavyBlur, pt,
-+		// In its place the heading is as big as the picture would be (the fonts of the banner are made for it); in the animation that takes it from the button that opened the screen to
-+		// its place, when the box it is drawn in is smaller, the fonts of the buttons are used, as before (a font is not scaled to a size)
-+		const bool inPlace = uiStatic.hBannerHeavy && uiStatic.hBannerLight && sz.h >= m_scSize.h;
-+		const HFont heavy = inPlace ? uiStatic.hBannerHeavy : uiStatic.hHeavyBlur;
-+		const HFont light = inPlace ? uiStatic.hBannerLight : uiStatic.hLightBlur;
-+		const int charH = inPlace ? g_FontMgr->GetFontTall( heavy ) : m_scChSize;
-+
-+		// (the picture's glow is orange round a yellow core: the heavy blur is orange, 255 140 0, and the light one is the colour of the buttons)
-+		UI_DrawString( heavy, pt,
- 			sz,
- 			szName,
+-			sz,
+-			szName,
 -			uiPromptTextColor, m_scChSize,
-+			inPlace ? 0xFFFF8C00 : uiPromptTextColor, charH,
- 			QM_LEFT, ETF_ADDITIVE | ETF_NOSIZELIMIT | ETF_FORCECOL );
- 
+-			QM_LEFT, ETF_ADDITIVE | ETF_NOSIZELIMIT | ETF_FORCECOL );
+-
 -		UI_DrawString( uiStatic.hLightBlur, pt,
-+		UI_DrawString( light, pt,
- 			sz,
- 			szName,
+-			sz,
+-			szName,
 -			uiPromptTextColor, m_scChSize,
-+			uiPromptTextColor, charH,
- 			QM_LEFT, ETF_ADDITIVE | ETF_NOSIZELIMIT | ETF_FORCECOL );
+-			QM_LEFT, ETF_ADDITIVE | ETF_NOSIZELIMIT | ETF_FORCECOL );
++		// In its place the heading is as big as the picture would be, written with the fonts of the buttons magnified; in the animation that takes it from the button that opened the
++		// screen to its place the box it is drawn in is smaller, and the characters are as big as that box allows (72% of its height, as they are in the picture)
++		const float scale = uiStatic.scaleY;
++		const int charH = (int)( sz.h * 84 / 128.0f );
++
++		DrawHeadingText( uiStatic.hLightBlur, uiStatic.hHeavyBlur, pt, sz, szName, charH, 12 * charH / 84, 20 * charH / 84, -8 * charH / 84,
++			0x38FFAA00, 10 * charH / 84, 1, 0xA0FF8C00, 0 * charH / 84, 1 );
  	}
  }
+ 
 diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
-index dc93831..fdfc6d6 100644
+index dc93831..3bcfdc9 100644
 --- a/3rdparty/mainui/controls/PicButton.cpp
 +++ b/3rdparty/mainui/controls/PicButton.cpp
-@@ -359,6 +359,9 @@ void CMenuPicButton::Draw( )
+@@ -332,7 +332,8 @@ void CMenuPicButton::Draw( )
+ 		pos.x += 7 * uiStatic.scaleX;
+ 		pos.y -= uiStatic.scaleY;
+ 
+-		if( this != m_pParent->ItemAtCursor() )
++		// lit as the pictures are, by the flags that say that the button has the cursor (the last button the cursor was on stays the one at the cursor, and was lit for ever)
++		if( state == BUTTON_NOFOCUS )
+ 		{
+ 			if( a > 0 )
+ 			{
+@@ -359,6 +360,9 @@ void CMenuPicButton::Draw( )
  				InterpColor( uiColorBlack, heavy_blur_color, pulsar ), m_scChSize, eTextAlignment, heavy_blur_flags );
  			UI_DrawString( uiStatic.hLightBlur, pos, m_scSize, szName, light_blur_color, m_scChSize, eTextAlignment, light_blur_flags );
  		}
 +
 +		// the letter of the hotkey is underlined, as it is in the pictures of the buttons (the text is drawn without them)
-+		DrawHotkeyUnderline( pos, m_bPressed && this == m_pParent->ItemAtCursor() ? 0xFF000000 : (unsigned int)light_blur_color );
++		DrawHotkeyUnderline( pos, state == BUTTON_PRESSED ? 0xFF000000 : (unsigned int)light_blur_color );
  	}
  	else
  	{
-@@ -390,6 +393,48 @@ void CMenuPicButton::Draw( )
+@@ -370,7 +374,7 @@ void CMenuPicButton::Draw( )
+ 		{
+ 			UI_DrawString( font, m_scPos, m_scSize, szName, uiColorDkGrey, m_scChSize, eTextAlignment, textflags );
+ 		}
+-		else if( this != m_pParent->ItemAtCursor() )
++		else if( state == BUTTON_NOFOCUS )
+ 		{
+ 			UI_DrawString( font, m_scPos, m_scSize, szName, colorBase, m_scChSize, eTextAlignment, textflags );
+ 		}
+@@ -390,6 +394,48 @@ void CMenuPicButton::Draw( )
  	iOldState = state;
  }
  
@@ -133,25 +217,112 @@ index b90e3ed..237cc91 100644
  
  	bool bEnableTransitions;
  	bool bPulse;
+diff --git a/3rdparty/mainui/font/BaseFontBackend.cpp b/3rdparty/mainui/font/BaseFontBackend.cpp
+index 65db1db..1307cc0 100644
+--- a/3rdparty/mainui/font/BaseFontBackend.cpp
++++ b/3rdparty/mainui/font/BaseFontBackend.cpp
+@@ -578,6 +578,59 @@ int CBaseFont::DrawCharacter(int ch, Point pt, int charH, const unsigned int col
+ 	return width;
+ }
+ 
++/*
++=================
++CBaseFont::DrawCharacterScaled
++
++DrawCharacter as it is when SCALE_FONTS is defined, for the caller that asks for it: the glyph, and its bearing, are scaled by charH over the height the font was made for.
++The cell of the glyph is taken in by one texel on every side: magnified, a texel is three pixels or more, and the filter at the edge of the cell blended in the row of the cell next to it
++in the atlas, a thin line under the character. (A blurred font has that texel empty; the plain one loses its outermost row.) Answers the width of the character at that height.
++=================
++*/
++int CBaseFont::DrawCharacterScaled(int ch, Point pt, int charH, const unsigned int color, bool forceAdditive)
++{
++	const float factor = (float)charH / (float)Q_max( 1, GetTall() );
++	int a, b, c;
++
++	GetCharABCWidths( ch, a, b, c );
++	const int width = (int)( ( a + b + c ) * factor + 0.5f );
++
++	if( ch == ' ' )
++		return width;
++
++	CBaseFont::glyph_t find( ch );
++	int idx = m_glyphs.Find( find );
++
++	if( m_glyphs.IsValidIndex( idx ) )
++	{
++		const CBaseFont::glyph_t &glyph = m_glyphs[idx];
++		int r, g, bl, alpha;
++
++		UnpackRGBA( r, g, bl, alpha, color );
++
++		wrect_t rect = glyph.rect;
++		rect.left++;
++		rect.right--;
++		rect.top++;
++		rect.bottom--;
++
++		Size charSize;
++		charSize.w = (int)( ( rect.right - rect.left ) * factor + 0.5f );
++		charSize.h = (int)( ( GetHeight() - 2 ) * factor + 0.5f );
++
++		pt.x += (int)floorf( ( a + 1 ) * factor + 0.5f );
++		pt.y += (int)floorf( factor + 0.5f );
++
++		EngFuncs::PIC_Set( glyph.texture, r, g, bl, alpha );
++		if( forceAdditive )
++			EngFuncs::PIC_DrawAdditive( pt, charSize, &rect );
++		else
++			EngFuncs::PIC_DrawTrans( pt, charSize, &rect );
++	}
++
++	return width;
++}
++
+ #define CACHED_FONT_IDENT \
+ 	(('T'<<24)+('F'<<16)+('I'<<8)+'U') // little-endian "UIFT"
+ 
+diff --git a/3rdparty/mainui/font/BaseFontBackend.h b/3rdparty/mainui/font/BaseFontBackend.h
+index 07d1663..10353c4 100644
+--- a/3rdparty/mainui/font/BaseFontBackend.h
++++ b/3rdparty/mainui/font/BaseFontBackend.h
+@@ -71,6 +71,7 @@ public:
+ 	virtual void GetCharABCWidths( int ch, int &a, int &b, int &c );
+ 	virtual void UploadGlyphsForRanges( charRange_t *range, int rangeSize );
+ 	virtual int  DrawCharacter(int ch, Point pt, int charH, const unsigned int color, bool forceAdditive = false);
++	int  DrawCharacterScaled(int ch, Point pt, int charH, const unsigned int color, bool forceAdditive = false); // as the font would be made for charH: the glyph magnified
+ 
+ 	inline int GetHeight() const       { return m_iHeight + GetEfxOffset(); }
+ 	inline int GetTall() const         { return m_iTall; }
 diff --git a/3rdparty/mainui/font/FontManager.cpp b/3rdparty/mainui/font/FontManager.cpp
-index 16e10e4..cc6eafd 100644
+index 16e10e4..cf5329c 100644
 --- a/3rdparty/mainui/font/FontManager.cpp
 +++ b/3rdparty/mainui/font/FontManager.cpp
-@@ -97,6 +97,17 @@ void CFontManager::VidInit( void )
- 			uiStatic.hHeavyBlur = CFontBuilder( DEFAULT_MENUFONT, UI_MED_CHAR_HEIGHT * scale, DEFAULT_WEIGHT )
- 				.SetBlurParams( 8 * scale, 2.0f )
- 				.Create();
-+
-+			// the headings of the screens (CMenuBannerBitmap), as big as their pictures: characters of 72% of the 128 units of the box they are in. The blur of a font is a gaussian of half
-+			// its number in pixels: the buttons' 8 is 4 pixels at 26 units, 15% of the size, and at this size it would be a haze round the heading; the picture's blur is about 5 pixels
-+			// at this size, so the light blur here is 10 and the heavy one, which is the glow, 18
-+			uiStatic.hBannerLight = CFontBuilder( DEFAULT_MENUFONT, 92 * scale, DEFAULT_WEIGHT )
-+				.SetBlurParams( 10 * scale, 1.25f )
-+				.Create();
-+
-+			uiStatic.hBannerHeavy = CFontBuilder( DEFAULT_MENUFONT, 92 * scale, DEFAULT_WEIGHT )
-+				.SetBlurParams( 18 * scale, 2.0f )
-+				.Create();
- 		}
+@@ -462,6 +462,16 @@ int CFontManager::DrawCharacter(HFont fontHandle, int ch, Point pt, int charH, c
+ 	return font->DrawCharacter( ch, pt, charH, color, forceAdditive );
+ }
  
- 		uiStatic.hConsoleFont = CFontBuilder( DEFAULT_CONFONT, UI_CONSOLE_CHAR_HEIGHT * scale, 500 )
++int CFontManager::DrawCharacterScaled(HFont fontHandle, int ch, Point pt, int charH, const unsigned int color, bool forceAdditive )
++{
++	CBaseFont *font = GetIFontFromHandle( fontHandle );
++
++	if( !font )
++		return 0;
++
++	return font->DrawCharacterScaled( ch, pt, charH, color, forceAdditive );
++}
++
+ void CFontManager::DebugDraw(HFont fontHandle)
+ {
+ 	CBaseFont *font = GetIFontFromHandle(fontHandle);
+diff --git a/3rdparty/mainui/font/FontManager.h b/3rdparty/mainui/font/FontManager.h
+index edb77f2..c843ec8 100644
+--- a/3rdparty/mainui/font/FontManager.h
++++ b/3rdparty/mainui/font/FontManager.h
+@@ -64,6 +64,7 @@ public:
+ 	int GetTextWideScaled( HFont font, const char *text, const int height, int size = -1 );
+ 
+ 	int DrawCharacter( HFont font, int ch, Point pt, int charH, const unsigned int color, bool forceAdditive = false );
++	int DrawCharacterScaled( HFont font, int ch, Point pt, int charH, const unsigned int color, bool forceAdditive = false ); // the glyph magnified to charH
+ 
+ 	void DebugDraw( HFont font );
+ 	CBaseFont *GetIFontFromHandle( HFont font );
