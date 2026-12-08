@@ -60,3 +60,24 @@ test('game data that brings its own menu text keeps it', () => {
 	addMenuText(files);
 	assert.equal(files.get(PATH), own);
 });
+
+// Retail's data has the old pictures of the buttons (gfx/shell/btns_main.bmp, 62 of them, read off the strip), and the page's words for the same buttons are theirs: the menu in text
+// mode says what it says with the pictures. [the name the menu asks for, the words of the picture of the button that has it]
+const PICTURE_WORDS = [
+	['GameUI_GameMenu_ResumeGame', 'Resume game'], ['GameUI_NewGame', 'New game'], ['GameUI_TrainingRoom', 'Hazard course'], ['GameUI_Options', 'Configuration'],
+	['GameUI_LoadGame', 'Load game'], ['GameUI_SaveGame', 'Save game'], ['GameUI_Multiplayer', 'Multiplayer'], ['GameUI_GameMenu_Quit', 'Quit'],
+	['GameUI_Easy', 'Easy'], ['GameUI_Medium', 'Medium'], ['GameUI_Hard', 'Difficult'], ['GameUI_Cancel', 'Cancel'], ['GameUI_Video', 'Video'], ['GameUI_Audio', 'Audio'],
+	['GameUI_UseDefaults', 'Use Defaults'], ['GameUI_OK', 'Ok'], ['GameUI_GameMenu_Customize', 'Customize'], ['GameUI_GameMenu_CreateServer', 'Create game'],
+	['GameUI_GameMenu_Disconnect', 'Disconnect'], ['GameUI_Console', 'Console'], ['GameUI_ChangeGame', 'Custom game'],
+	// the Gamepad button of Configuration has a picture of its own (btn_gamepad.tga of the engine's extras.pk3)
+	['GameUI_Joystick', 'Gamepad'],
+	// the menu asks for these by their own words, which are short for what the pictures say
+	['Save\\Load Game', 'Save/load game'], ['Adv. Controls', 'Advanced controls'], ['Adv. Options', 'Advanced options'], ['Internet game', 'Internet games']
+];
+
+test('the words of the buttons are the words of their pictures', () => {
+	const files = new Map();
+	addMenuText(files);
+	const text = parse(files.get(PATH));
+	assert.deepEqual(PICTURE_WORDS.filter(([name, words]) => text.get(name) !== words).map(([name]) => `${name}: ${text.get(name)}`), []);
+});
