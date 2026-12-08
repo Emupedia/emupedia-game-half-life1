@@ -1,0 +1,157 @@
+In text mode (ui_render_text 1, mainui-menu-text.patch) the menu has no pictures of the buttons and headings: it writes them, and two things of the pictures were missing.
+
+The pictures of the buttons underline the letter of the button's hotkey. CMenuPicButton::DrawHotkeyUnderline draws that line under the first letter of the name that is the hotkey
+(CMenuPicButton::hotkey, from g_hotkeys), the width of the letter, below the baseline of the line that UI_DrawString writes (centred in the height of the button; the font's ascent is the
+baseline), in the colour of the text (black while it is pressed). A button whose name has no such letter, or is not left aligned, has none.
+
+The picture of a heading is big and blurred (736 x 128 units, in CMenuFramework::CMenuBannerBitmap); the text of it was written at the size of a button, with the same two blurred fonts.
+The fonts are not scaled to the size asked for (SCALE_FONTS is not defined: a font is made for a size, and made again when the window's scale moves by more than a tenth), so the heading has
+two fonts of its own, uiStatic.hBannerLight and hBannerHeavy, of 92 units (72% of the height of its box) and blurred by 10 and by 18 (the blur of a font is a gaussian of half its number
+in pixels: the buttons' heavy blur is 15% of their size, and at the heading's size it would be a haze round it, where the picture's blur is about 5 pixels). The heading is written with them
+when it is in its place, the glow orange and the core the colour of the buttons, as the picture's is; in the animation that takes it from the button that opened the screen, in a box that
+is smaller, it is written with the fonts of the buttons as before.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-title-switch.patch with `git apply -p1`.
+diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
+index eee5c67..81560a5 100644
+--- a/3rdparty/mainui/BaseMenu.h
++++ b/3rdparty/mainui/BaseMenu.h
+@@ -96,6 +96,8 @@ typedef struct
+ 	HFont hBoldFont;
+ 	HFont hLightBlur;
+ 	HFont hHeavyBlur;
++	HFont hBannerLight; // the heading of a screen written as text: as big as its picture, blurred lightly
++	HFont hBannerHeavy; // and heavily
+ 
+ 	bool	m_fDemosPlayed;
+ 	bool	m_fNoOldBackground;
+diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
+index b96c22a..83856a6 100644
+--- a/3rdparty/mainui/controls/Framework.cpp
++++ b/3rdparty/mainui/controls/Framework.cpp
+@@ -237,16 +237,24 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
+ 	}
+ 	else
+ 	{
+-		UI_DrawString( uiStatic.hHeavyBlur, pt,
++		// In its place the heading is as big as the picture would be (the fonts of the banner are made for it); in the animation that takes it from the button that opened the screen to
++		// its place, when the box it is drawn in is smaller, the fonts of the buttons are used, as before (a font is not scaled to a size)
++		const bool inPlace = uiStatic.hBannerHeavy && uiStatic.hBannerLight && sz.h >= m_scSize.h;
++		const HFont heavy = inPlace ? uiStatic.hBannerHeavy : uiStatic.hHeavyBlur;
++		const HFont light = inPlace ? uiStatic.hBannerLight : uiStatic.hLightBlur;
++		const int charH = inPlace ? g_FontMgr->GetFontTall( heavy ) : m_scChSize;
++
++		// (the picture's glow is orange round a yellow core: the heavy blur is orange, 255 140 0, and the light one is the colour of the buttons)
++		UI_DrawString( heavy, pt,
+ 			sz,
+ 			szName,
+-			uiPromptTextColor, m_scChSize,
++			inPlace ? 0xFFFF8C00 : uiPromptTextColor, charH,
+ 			QM_LEFT, ETF_ADDITIVE | ETF_NOSIZELIMIT | ETF_FORCECOL );
+ 
+-		UI_DrawString( uiStatic.hLightBlur, pt,
++		UI_DrawString( light, pt,
+ 			sz,
+ 			szName,
+-			uiPromptTextColor, m_scChSize,
++			uiPromptTextColor, charH,
+ 			QM_LEFT, ETF_ADDITIVE | ETF_NOSIZELIMIT | ETF_FORCECOL );
+ 	}
+ }
+diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
+index dc93831..fdfc6d6 100644
+--- a/3rdparty/mainui/controls/PicButton.cpp
++++ b/3rdparty/mainui/controls/PicButton.cpp
+@@ -359,6 +359,9 @@ void CMenuPicButton::Draw( )
+ 				InterpColor( uiColorBlack, heavy_blur_color, pulsar ), m_scChSize, eTextAlignment, heavy_blur_flags );
+ 			UI_DrawString( uiStatic.hLightBlur, pos, m_scSize, szName, light_blur_color, m_scChSize, eTextAlignment, light_blur_flags );
+ 		}
++
++		// the letter of the hotkey is underlined, as it is in the pictures of the buttons (the text is drawn without them)
++		DrawHotkeyUnderline( pos, m_bPressed && this == m_pParent->ItemAtCursor() ? 0xFF000000 : (unsigned int)light_blur_color );
+ 	}
+ 	else
+ 	{
+@@ -390,6 +393,48 @@ void CMenuPicButton::Draw( )
+ 	iOldState = state;
+ }
+ 
++/*
++=================
++CMenuPicButton::DrawHotkeyUnderline
++
++A line under the first letter of the name that is the button's hotkey, where the name is written by UI_DrawString at pos with the button's alignment
++and size (a name that is not left aligned, or that has no such letter, has none).
++=================
++*/
++void CMenuPicButton::DrawHotkeyUnderline( Point pos, unsigned int color )
++{
++	if( !hotkey || !szName || !FBitSet( eTextAlignment, QM_LEFT ) || FBitSet( eTextAlignment, QM_TOP | QM_BOTTOM ))
++		return;
++
++	const char *letter = nullptr;
++	for( const char *c = szName; *c; c++ )
++	{
++		if( tolower( (unsigned char)*c ) == hotkey )
++		{
++			letter = c;
++			break;
++		}
++	}
++
++	if( !letter )
++		return;
++
++	HFont font = uiStatic.hDefaultFont;
++	char before[128];
++	int count = Q_min( (int)( letter - szName ), (int)sizeof( before ) - 1 );
++	memcpy( before, szName, count );
++	before[count] = 0;
++
++	// UI_DrawString centres a line in the height of the button, and the font's ascent says where its baseline is
++	const int tall = Q_max( 1, g_FontMgr->GetFontTall( font ));
++	const int x = pos.x + ( count ? g_FontMgr->GetTextWideScaled( font, before, m_scChSize ) : 0 );
++	const int w = g_FontMgr->GetCharacterWidthScaled( font, (unsigned char)*letter, m_scChSize );
++	const int top = pos.y + ( m_scSize.h - m_scChSize ) / 2;
++	const int baseline = top + g_FontMgr->GetFontAscent( font ) * m_scChSize / tall;
++
++	UI_FillRect( x, baseline + Q_max( 1, m_scChSize / 12 ), w, Q_max( 1, m_scChSize / 16 ), color );
++}
++
+ void CMenuPicButton::SetPicture( EDefaultBtns ID )
+ {
+ 	if( ID < 0 || ID > PC_BUTTONCOUNT )
+diff --git a/3rdparty/mainui/controls/PicButton.h b/3rdparty/mainui/controls/PicButton.h
+index b90e3ed..237cc91 100644
+--- a/3rdparty/mainui/controls/PicButton.h
++++ b/3rdparty/mainui/controls/PicButton.h
+@@ -41,6 +41,7 @@ public:
+ 
+ 	void SetPicture( EDefaultBtns ID );
+ 	void SetPicture( const char *filename, int hotkey = 0 );
++	void DrawHotkeyUnderline( Point pos, unsigned int color );
+ 
+ 	bool bEnableTransitions;
+ 	bool bPulse;
+diff --git a/3rdparty/mainui/font/FontManager.cpp b/3rdparty/mainui/font/FontManager.cpp
+index 16e10e4..cc6eafd 100644
+--- a/3rdparty/mainui/font/FontManager.cpp
++++ b/3rdparty/mainui/font/FontManager.cpp
+@@ -97,6 +97,17 @@ void CFontManager::VidInit( void )
+ 			uiStatic.hHeavyBlur = CFontBuilder( DEFAULT_MENUFONT, UI_MED_CHAR_HEIGHT * scale, DEFAULT_WEIGHT )
+ 				.SetBlurParams( 8 * scale, 2.0f )
+ 				.Create();
++
++			// the headings of the screens (CMenuBannerBitmap), as big as their pictures: characters of 72% of the 128 units of the box they are in. The blur of a font is a gaussian of half
++			// its number in pixels: the buttons' 8 is 4 pixels at 26 units, 15% of the size, and at this size it would be a haze round the heading; the picture's blur is about 5 pixels
++			// at this size, so the light blur here is 10 and the heavy one, which is the glow, 18
++			uiStatic.hBannerLight = CFontBuilder( DEFAULT_MENUFONT, 92 * scale, DEFAULT_WEIGHT )
++				.SetBlurParams( 10 * scale, 1.25f )
++				.Create();
++
++			uiStatic.hBannerHeavy = CFontBuilder( DEFAULT_MENUFONT, 92 * scale, DEFAULT_WEIGHT )
++				.SetBlurParams( 18 * scale, 2.0f )
++				.Create();
+ 		}
+ 
+ 		uiStatic.hConsoleFont = CFontBuilder( DEFAULT_CONFONT, UI_CONSOLE_CHAR_HEIGHT * scale, 500 )
