@@ -117,6 +117,13 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
 - `mainui-video-options-live.patch` makes the sliders of the in-game Video options screen (Gamma and Brightness) follow their cvars while the screen is open (`CMenuVidOptions::Draw`: each frame it compares them
   with `gamma` and `brightness`, and reads them again, with the preview picture, when they are apart): the game bar's sliders set the cvars with console commands, and the screen heard of that only when it was opened again.
   The other way needs nothing here: the screen's sliders write the cvars as they are dragged (`UpdateConfig`), and the page reads them with `Wasm_CvarValue`.
+- `mainui-banner-travel.patch` stops a screen from drawing a second heading while the first travels. A button opens a screen with a transition of 200 ms: the screen is drawn fading in
+  (`CMenuBaseWindow::DrawAnimation`, an alpha factor that grows) and the name of the button is drawn as a heading at a rectangle between the button's and the heading's (`CMenuFramework::DrawAnimation`),
+  so that the name seems to travel up and become the heading. The screen that was drawn fading in had its heading in it, at its place, from the first frame: a faint second heading that grew while the first
+  was still on its way, and again backwards when the screen closes. `CMenuFramework::Draw` flags the banner hidden for the draw of its items while a banner animation is under way and the window is in
+  transition (and puts the flag back as it was: a banner that a screen hides itself stays hidden); the heading that travels is drawn by `DrawAnimation`, which does not look at the flag. On the real
+  engine the box of the heading had 1.7 to 1.8 times as much orange in the frames of the transition as it has settled, in the pictures and in the text, opening and closing, and has 1.0 now:
+  `node wasm/heading-travel-check.mjs` reads the frames (the screencast of Chrome).
 - `mainui-software-cursor.patch` adds the cvar `ui_draw_cursor` (registered with 0 when the menu first draws, not saved): `UI_UpdateMenu` ends with `UI_DrawSoftwareCursor()`, which, when it is not 0 and
   the engine has not hidden the cursor (`UI_ShowCursor`), draws a black-edged white arrow of 12 x 18 pixels (as many times as large as the screen has 800 pixels in its height, from 1) with its tip at the cursor
   of the menu (`uiStatic.cursorX`, `cursorY`), with `FillRGBA`, over what the menu has drawn. A browser hides the pointer while a page holds it locked, and the menu, which still follows the relative movement (SDL adds
