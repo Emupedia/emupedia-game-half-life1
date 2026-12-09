@@ -1,5 +1,5 @@
 // Export data and Import data of the game bar (the shell's bar.data, see wasm/shell/web/bar.js): the saved games and the stored settings of every menu entry, in one ZIP.
-// The folders in it are named as the game's own (<entry>/valve/save/NAME.sav and .bmp, <entry>/valve/config.cfg and opengl.cfg), so that one can be unpacked into a native
+// The folders in it are named as the game's own (<entry>/valve/save/NAME.sav and .bmp, <entry>/valve/config.cfg, opengl.cfg and touch.cfg), so that one can be unpacked into a native
 // Half-Life folder. The page's own choices (the shell's) are added to the file by the shell.
 //
 // The saved games and the stored settings are read and written through two small objects, so that this file is plain logic (idb-store.js is the real store of the saved
@@ -14,10 +14,10 @@ import { GAMES } from './games.js';
 import { ENGINE_WROTE } from './settings.js';
 
 const IDS = GAMES.map((game) => game.id);
-const CONFIGS = ['valve/config.cfg', 'valve/opengl.cfg'];
+const CONFIGS = ['valve/config.cfg', 'valve/opengl.cfg', 'valve/touch.cfg'];
 
-// <entry>/valve/save/<name>.sav|.bmp, <entry>/valve/config.cfg, <entry>/valve/opengl.cfg: nothing else, nothing deeper, no dots but the extension's
-const PATH = new RegExp(`^(${IDS.join('|')})/valve/(?:save/([A-Za-z0-9_-]{1,60})\\.(sav|bmp)|(config|opengl)\\.cfg)$`, 'i');
+// <entry>/valve/save/<name>.sav|.bmp, <entry>/valve/config.cfg, opengl.cfg and touch.cfg: nothing else, nothing deeper, no dots but the extension's
+const PATH = new RegExp(`^(${IDS.join('|')})/valve/(?:save/([A-Za-z0-9_-]{1,60})\\.(sav|bmp)|(config|opengl|touch)\\.cfg)$`, 'i');
 const SAVE_FILE = /^[A-Za-z0-9_-]{1,60}\.(?:sav|bmp)$/;
 
 const MAX_SAV = 8 * 1048576, MAX_BMP = 4 * 1048576, MAX_CONFIG = 65536;

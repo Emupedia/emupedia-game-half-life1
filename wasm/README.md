@@ -42,6 +42,7 @@ node wasm/main-menu-check.mjs        # one-time, when the menu library (recipe/p
 node wasm/hover-check.mjs            # one-time, when the menu library (recipe/patches/mainui-font-cell-bottom.patch) or its fonts change: a lit button of the main menu and of Save/load game draws nothing under its lettering, on the real engine (--data=<folder>, --keep=<folder>, --size=<width,height>)
 node wasm/mouse-check.mjs            # one-time, when web/mouse-rows.js or the game bar's Mouse controls change: Mouse controls on the real engine, each row against the cvar it sets (--data=<folder>, --keep=<folder>)
 node wasm/controls-check.mjs         # one-time, when web/gamepad-rows.js, web/game-rows.js, the engine patch recipe/patches/engine-cvar-export.patch or the game bar's Controls change: the four lists, Gamepad controls and the Game section's Crosshair and Auto-aim on the real engine (--data=<folder>, --keep=<folder>)
+node wasm/touch-check.mjs             # one-time, when web/touch-rows.js, web/settings.js, web/app.js or the engine build change: the game bar's touch settings on the real engine, kept across a reload, and a picture of the game's own Touch options screen (--data=<folder>, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -115,12 +116,12 @@ The hotkey of each entry is the first letter of its name that no entry before it
 Saved games are kept in the visitor's browser (IndexedDB), one database per menu entry, named `/emupedia-half-life-saves/<entry>`; see `web/saves.js`.
 
 Key bindings and settings are kept per entry too, in localStorage under `emupedia-half-life-settings/<entry>`; see `web/settings.js`. They are copies of the engine's
-`config.cfg` and `opengl.cfg`, taken when a settings screen is confirmed, when the game quits, and when the tab is hidden or closed. Screen size and window mode are not kept.
+`config.cfg`, `opengl.cfg` and `touch.cfg` (the touch settings and the places of the touch buttons, below), taken when the engine writes one of them, when the game quits, and when the tab is hidden or closed. Screen size and window mode are not kept.
 
 Clearing the site's data, which on emupedia.net covers every page there, removes both. With two tabs on the same entry, the one that writes last decides what is stored.
 
 **Export data and Import data** (the game bar's Game section, in Saved Data, which says how many games the engine has saved and lists them; `engine.js` reads them from `valve/save`; `web/data-files.js`) take the saved games and the stored settings of every menu entry, the one that runs and the others, in one ZIP:
-`<entry>/valve/save/NAME.sav` and `NAME.bmp` for each saved game, `<entry>/valve/config.cfg` and `opengl.cfg` for the stored settings (the engine's own text), and the shell's
+`<entry>/valve/save/NAME.sav` and `NAME.bmp` for each saved game, `<entry>/valve/config.cfg`, `opengl.cfg` and `touch.cfg` for the stored settings (the engine's own text), and the shell's
 `half-life-web-settings.json` for the choices of the game bar. The folders are named as the game's own, so one can be unpacked into a native Half-Life folder. The saved games of the entries that
 do not run are read straight from their IndexedDB databases (`web/idb-store.js`, which writes IDBFS's own record shape: version 21, the object store `FILE_DATA` with no key path and an index on
 `timestamp`, a record for each file at its full path with `{ timestamp, mode: 33206, contents }`). An export first asks the running engine to write its settings, so that a key bound a moment ago is in
@@ -158,7 +159,7 @@ the client's `in_mlook` button, `lookspring` or `lookstrafe`; on the real engine
 engine.
 
 **Controls and the Game section** (the game bar, `web/shell-config.js`). Controls is four lists in this order, each a row that opens a list of its own: Mouse controls (above), Keyboard controls (the built-in on-screen keyboard, `osk_enable`, `web/keyboard-rows.js`; after a separator Redefine keyboard keys), Touch controls
-(Show controls) and Gamepad controls. Gamepad controls (`web/gamepad-rows.js`) are the settings of the game's own Gamepad screen that are about the gamepad (its on-screen keyboard is the keyboard's), on the same cvars, so that the two screens agree (the check opens the game's screen after the bar has
+(Show controls and the touch settings, below) and Gamepad controls. Gamepad controls (`web/gamepad-rows.js`) are the settings of the game's own Gamepad screen that are about the gamepad (its on-screen keyboard is the keyboard's), on the same cvars, so that the two screens agree (the check opens the game's screen after the bar has
 changed them): the axis binding map, six axes (`joy_axis_binding`, a string with a letter for each axis, `sfpyrl` at the start: Side, Forward, Yaw, Pitch, Right Trigger, Left Trigger, or Not bound; the game's screen writes `p` for
 its Yaw and `y` for its Pitch, as the engine names its horizontal look pitch), and the sensitivity of Side and Forward (0 to 1), Look X and Look Y (0 to 200; `joy_side`, `joy_forward`,
 `joy_pitch`, `joy_yaw`) with an Invert for each (the cvar is negative). The binding is text, which `Wasm_CvarValue` cannot give: `Wasm_CvarString` of `engine-cvar-export.patch` reads it. The Game section starts with Crosshair (the
@@ -225,6 +226,12 @@ groups, the keys that no cluster drew; Esc and the touch screen; and the page's 
 **Touch controls** (Controls, Touch controls, Show controls: Automatic, On or Off; `web/touch.js`) switch the engine's own touch layer, its `touch_enable`: its buttons over the picture, the left half of the screen to move and the
 right half to look. The engine starts with it off on the web, as on a desktop; Automatic turns it on for a device whose main pointer is a finger (`(pointer: coarse)`), On always, Off never. It is typed into the engine when it
 is up and at every change (a game on a network keeps the input devices it connected with; the menu and a single-player game take a change at once), kept in the shell's prefs (`half-life.touch`) and in Export data.
+
+After Show controls and a separator come the settings of the game's own Touch options screen (Configuration, Touch; `web/touch-rows.js`), on the same cvars: Look X and Look Y (`touch_yaw`, `touch_pitch`), Side and Forward (`touch_sidezone`, `touch_forwardzone`: how far the finger goes to move at full speed),
+Ignore mouse (`m_ignore`), Enable acceleration (`touch_nonlinear_look`) with Power factor, Power multiplier and Exponent (`touch_pow_factor`, `touch_pow_mult`, `touch_exp_mult`), Grid and Grid size (`touch_grid_enable`, `touch_grid_count`), and Reset sensitivity, which asks for a second click. The screen's profiles (Activate, Delete, New
+Profile, Save) are not in the bar: they need a name to be typed. Its Enable touch is Show controls. The engine keeps all of these but `m_ignore` in `touch.cfg`, with the buttons, and not in `config.cfg`; it writes that file by itself only when the buttons have been moved, and loads it only when it first draws the touch
+controls. So a change in the bar is followed by `touch_exportconfig "touch.cfg"`, the page keeps the file as it keeps `config.cfg`, and the engine is told to load it (`touch_list`) when the game starts with one kept, and before the bar reads or changes a setting. A value set only in the game's own screen is not written by the engine,
+and is gone after a reload unless the bar or the button editor writes the file afterwards. `node wasm/touch-check.mjs` checks this on the real engine.
 
 **Video, Sound and About** are laid out as Raptor's are. Video: Renderer (WebGL 2, as the engine is started with `-ref webgl2`: shown, not chosen), Frame rate (30, 45, 60, 90 or 120 fps, which is `gl_vsync 0` with `fps_max`, and, last, as in Raptor's list, Display rate, which is `gl_vsync 1`: the engine draws when
 the browser asks for a picture, with the rate of the screen in its name, "Display rate (144 fps)"; kept as `half-life.framerate` and typed into the engine when it is up and at every change), Aspect ratio (the

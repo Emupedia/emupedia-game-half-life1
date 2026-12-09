@@ -802,13 +802,15 @@ function describeAbout(d) {
   d.push({ kind: 'go', label: 'About Emupedia', help: 'The nonprofit project this page is part of: a hub and community for video game preservation and computer history.', act: () => { view = { label: 'About Emupedia', bind: 'aboutblock', block: 'emupedia', parent: view }; render(true); } });
   return d;
 }
-// the Touch controls list, inside Controls
+// the Touch controls list, inside Controls: when the controls show, and what the shell has for them, then, after a separator, the rows of the game itself (menu.touch.rows)
+const hasTouchControls = () => !!(sel('touchmode') || menu.touch?.rows);
 function describeTouch(d) {
   const show = sel('touchmode');
   if (show) d.push(selectRow(show));
   const stick = sel('sticksens');                       // (input.js keeps it and touch.js uses it)
   if (stick) d.push(sliderRow(stick, 'Joystick sensitivity', 100));
   if (sel('osk')) d.push(selectRow(sel('osk')));
+  if (menu.touch?.rows) { if (d.length > 1) d.push({ kind: 'sep' }); menu.touch.rows(d, ui); }
   return d;
 }
 function describeControls(d) {
@@ -820,7 +822,7 @@ function describeControls(d) {
   if (hasMouseControls()) d.push(goRow('Mouse controls', 'mousecontrols', '', T.mouse));
   if (hasKeyboardControls()) d.push(goRow('Keyboard controls', 'keyboardcontrols', '', T.keyboard));
   const show = sel('touchmode');
-  if (show) d.push({ kind: 'go', label: 'Touch controls', value: chosen(show), help: 'The joystick and buttons for phones and tablets: when they show, how sensitive the joystick is, and which on-screen keyboard comes up.', act: () => { view = { label: 'Touch controls', bind: 'touch', parent: view }; render(true); } });
+  if (hasTouchControls()) d.push({ kind: 'go', label: 'Touch controls', value: show ? chosen(show) : '', help: menu.touch?.help || 'The joystick and buttons for phones and tablets: when they show, how sensitive the joystick is, and which on-screen keyboard comes up.', act: () => { view = { label: 'Touch controls', bind: 'touch', parent: view }; render(true); } });
   if (menu.gamepad?.rows) d.push(goRow('Gamepad controls', 'gamepadcontrols', '', menu.gamepad.help || T.gamepad));
   return d;
 }
@@ -1169,7 +1171,7 @@ function describe() {
   if (document.body.dataset.storage === 'problem') d.push({ kind: 'note', label: $('#help-storage').textContent });
   // (a section is listed when the game has something in it: a game with its own canvas has no scaler, no steering and no keys of an INI file to show)
   const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness', 'picturesize'].some((name) => sel(name));
-  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn() || hasMouseControls() || hasKeyboardControls() || !!menu.gamepad?.rows;
+  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn() || hasMouseControls() || hasKeyboardControls() || hasTouchControls() || !!menu.gamepad?.rows;
   for (const section of SECTIONS) {
     if (section === 'video') {
       if (!hasVideo) continue;
