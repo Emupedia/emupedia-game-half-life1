@@ -7,6 +7,7 @@ import { saveStore } from './saves.js';
 import { settingsKey } from './settings.js';
 import { MENU_ART_MODEL } from './menu-art.js';
 import { MENU_LOOK_MODEL } from './menu-look.js';
+import { mouseRows } from './mouse-rows.js';
 import { TOUCH_MODEL } from './touch.js';
 
 const SHELL_ID = 'half-life';
@@ -165,8 +166,11 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
 				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
-				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda' },
+				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda', 'Mouse sensitivity': 'gauge', 'Reverse mouse': 'vmove', 'Mouse filter': 'effects' },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
+				// Mouse Controls (in Controls) ends with the game's own mouse settings, those of its Advanced controls screen that change what the mouse does here (mouse-rows.js): the cvars as the engine
+				// has them now, or as the saved config.cfg has them until it is up
+				mouse: { rows: mouseRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
 				// the Game section: In-game menu (a list of the menu's Renderer, menu-look.js, and the switches of its HD backgrounds and its animated game title, menu-art.js), then, with data, Saved Data (Export data, Import data and Forget)
 				game: {
 					value: () => '',
@@ -218,9 +222,15 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		// whole window again when the window changes, so the shell says it again after every change of the window (the engine does not keep it in config.cfg: the shell does)
 		// the Aspect ratio of the game bar (the shell's aspect.js): the picture at a shape in the middle of the window, which the game is asked to draw at with the size below
 		aspect: true,
-		// the engine locks the pointer itself (SDL does, when the game wants the mouse for looking): the shell keeps the Capture mouse button of the game bar and Controls, Capture mouse on click, as
-		// it does for Raptor, and asks for every lock with raw movement (capture.js)
-		capture: true,
+		// the engine locks the pointer itself (SDL does, when the game wants the mouse for looking): the shell keeps the Capture mouse button of the game bar and, in Controls, Mouse Controls with Capture mouse
+		// on click and Raw input, as it does for Raptor, and asks for every lock with raw movement unless Raw input is off (capture.js). Raw input is the engine's own m_rawinput too (on Windows it chooses
+		// the engine's raw mouse code, and the game's Advanced controls screen has it as a checkbox): the game bar says it with the cvar once the engine is up, and the page's own setting counts before
+		capture: {
+			raw: {
+				get: () => { const value = liveCvar('m_rawinput'); return value === null ? null : value !== 0; },
+				set: (on) => engine.command(`m_rawinput ${on ? 1 : 0}`)
+			}
+		},
 		picture: {
 			// the engine draws at device resolution: its canvas is the size it is asked for times the device pixel ratio, which is what the Scale labels say, "0.5x (960x540)"
 			density: () => globalThis.devicePixelRatio || 1,
