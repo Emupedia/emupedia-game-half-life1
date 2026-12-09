@@ -9,8 +9,11 @@
  * report through pointerlockerror).  A refusal other than NotSupportedError (no click or key press first, a lock that was just left) is passed on as it is.
  * `request` is what asks the browser, the element's own requestPointerLock unless it is given: a caller that has put a function of its own on the element (capture.js, to hold back
  * the game's requests while Capture mouse on click is off) asks through the browser's, so that the lock it lets through is raw as well.
+ * raw false (Controls, Mouse Controls, Raw input is off): the ordinary lock is asked for, once, with unadjustedMovement said to be false (the SDL kit has made the browser's function add raw movement to a call that
+ * does not say), and a refusal is passed on as it is.
  */
-export async function requestRawPointerLock(element, request = (...args) => element.requestPointerLock(...args)) {
+export async function requestRawPointerLock(element, request = (...args) => element.requestPointerLock(...args), raw = true) {
+  if (!raw) return request({ unadjustedMovement: false });
   try {
     return await request({ unadjustedMovement: true });
   } catch (e) {
