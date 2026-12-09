@@ -1,0 +1,37 @@
+While the name of a button turns into the heading of the screen it opens, the screen does not draw a heading of its own.
+
+A button of the menu opens a screen with a transition of 200 ms (TTT_PERIOD): the screen is drawn fading in (CMenuBaseWindow::DrawAnimation, with an alpha factor that grows), and the name of the button is
+drawn as a heading at a rectangle between the button's and the heading's (CMenuFramework::DrawAnimation, banner.Draw( r.pt, r.sz )), so that the name seems to travel up and become the heading. The screen that
+was drawn faded in has its heading in it (the banner is one of its items), at its place, from the first frame: a second heading, a faint one that grows brighter while the one from the button is still on its
+way. Closing a screen is the same backwards. On the real engine the heading of the box where it is drawn has 1.7 to 1.8 times as much orange in the frames of the transition as it has when it is settled, in
+the pictures and in the text, opening and closing (wasm/heading-travel-check.mjs).
+
+CMenuFramework::Draw does not draw the banner while its heading travels: when it has a banner animation under way and is in transition, the banner is flagged hidden for the draw of its items, which skip
+it, and the flag is put back as it was after. The heading that travels is drawn by DrawAnimation, which does not look at the flag.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
+index 425ba72..ac90441 100644
+--- a/3rdparty/mainui/controls/Framework.cpp
++++ b/3rdparty/mainui/controls/Framework.cpp
+@@ -49,8 +49,20 @@ void CMenuFramework::Draw()
+ 	static CMenuBaseItem *lastItem;
+ 	CMenuBaseItem *item;
+ 
++	// While the name of the button that opened this screen travels to the place of the heading (DrawAnimation draws it between the button and the place), or back into the button, the screen does
++	// not draw a heading of its own: it was drawn at its place from the first frame, fading in or out with the rest of the screen, so that there were two headings, the one that travels and the one
++	// that was there already. (A heading that the screen hides itself stays hidden.)
++	const bool bannerHidden = FBitSet( banner.iFlags, QMF_HIDDEN );
++	const bool bannerTravels = bannerAnimDirection != ANIM_NO && eTransitionType != ANIM_NO;
++
++	if( bannerTravels )
++		banner.iFlags |= QMF_HIDDEN;
++
+ 	BaseClass::Draw();
+ 
++	if( bannerTravels && !bannerHidden )
++		banner.iFlags &= ~QMF_HIDDEN;
++
+ 	item = ItemAtCursor();
+ 	// a1ba: maybe this should be somewhere else?
+ 	if( item != lastItem )
