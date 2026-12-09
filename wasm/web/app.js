@@ -16,6 +16,7 @@ import { bindMenuArt } from './menu-art.js';
 import { bindMenuCursor } from './menu-cursor.js';
 import { hotkeysOf, menuItem, pressedEntry } from './landing-menu.js';
 import { createMenuSound } from './menu-sound.js';
+import { bindPageTitle } from './page-title.js';
 import { bindMenuLook } from './menu-look.js';
 import { bindTouch } from './touch.js';
 import { loadTitleImages, startTitle } from './title-banner.js';
@@ -34,6 +35,7 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 let settings = null; // of the entry that starts
 let saves = null;    // the same: its saved games (an import stops both from writing, see data below)
 let running = null;  // { command, binding, cvar, savedGames, saveSettings } of the engine, once it is up
+let pageTitle = null; // keeps the title of the page as page-title.js says, while a game runs
 // what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
 const engine = {
 	command: (text) => running?.command(text),
@@ -208,6 +210,8 @@ const launcher = createLauncher({
 	forget: forgetFile,
 	start: ({ game, files }) => {
 		stopFilms();
+		pageTitle?.stop();
+		pageTitle = bindPageTitle(document, game.series);               // (the engine names the page after the game's own title: Half-Life: in front of a mod of Half-Life)
 		title?.stop();
 		title = null;
 		container.hidden = true;
