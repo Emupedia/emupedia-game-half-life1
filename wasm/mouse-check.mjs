@@ -7,7 +7,7 @@
 //
 // The panel is used as a player uses it (the gear, Controls, Mouse Controls, rows by their labels). Every value that the panel shows after a click is read from the engine when the panel is drawn (the cvar),
 // so a row that shows the change is a row whose command reached the engine. For each entry, started with nothing kept:
-//   - the list: Redefine mouse buttons, Capture mouse on click, Raw input, Mouse sensitivity, Reverse mouse, Mouse filter;
+//   - the list: Mouse sensitivity, Reverse mouse, Mouse filter, Raw input, Capture mouse on click, then (after a separator) Redefine mouse buttons;
 //   - the start, as the engine makes it: sensitivity 3, Reverse mouse off, Mouse filter off, Raw input on;
 //   - Reverse mouse (m_pitch) and Mouse filter (look_filter) switch on and off;
 //   - Mouse sensitivity: the slider sets the cvar (7.5 is shown again when the panel is drawn again) and a double-click goes back to 3;
@@ -100,8 +100,8 @@ try {
 		let list = await rows();
 		await shot(`mouse-${entry}-1-start`);
 		check(`${entry}: Controls has Mouse Controls`, inControls.includes('Mouse Controls') && !inControls.includes('Redefine mouse buttons') && !inControls.includes('Capture mouse on click'), JSON.stringify(inControls));
-		check(`${entry}: Mouse Controls lists Redefine mouse buttons, Capture mouse on click, Raw input and the game's mouse settings`,
-			same(list.map((r) => r.label), ['Redefine mouse buttons', 'Capture mouse on click', 'Raw input', 'Mouse sensitivity', 'Reverse mouse', 'Mouse filter']), JSON.stringify(list.map((r) => r.label)));
+		check(`${entry}: Mouse Controls lists the game's mouse settings, Raw input, Capture mouse on click and, last, Redefine mouse buttons`,
+			same(list.map((r) => r.label), ['Mouse sensitivity', 'Reverse mouse', 'Mouse filter', 'Raw input', 'Capture mouse on click', 'Redefine mouse buttons']), JSON.stringify(list.map((r) => r.label)));
 		check(`${entry}: it starts as the engine does: sensitivity 3, Reverse mouse off, Mouse filter off, Raw input on`,
 			row(list, 'Mouse sensitivity').value === '3' && !row(list, 'Reverse mouse').on && !row(list, 'Mouse filter').on && row(list, 'Raw input').on && row(list, 'Capture mouse on click').on, JSON.stringify(list));
 
