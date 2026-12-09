@@ -141,6 +141,11 @@ stay, that what is stale is removed, that a write fails all or nothing, that the
 Copies kept before the sound smoothing came back (version 2 of the stored copy, below) hold `s_lerping "0"`: the engine wrote its default into every config.cfg while the setting did
 nothing. The first visit after the change drops that line from the copy once, so the engine's default applies; what a player sets from then on is kept like any other setting.
 
+Copies kept before version 3 hold the movement keys as the data of the game has them: the arrows turn, and the comma and the period step to the sides (the page arranges a new game's keys the other way: the arrows step and the comma and the
+period turn, `arrangeMovementKeys`). The first visit after the change gives such a copy the page's keys once (`arrangeStoredMovementKeys`, the version 3 step of `settings.js`) when all four are still the data's: a player who set any
+of them keeps all four as they are, and so does one who changes them back later (the copy is of version 3 then). `node wasm/keys-check.mjs` starts each entry with a new profile, with the engine's own keys kept, and with such a copy, and
+asks the engine what every key does.
+
 **Mouse controls** (the game bar's Controls, `web/mouse-rows.js`, `web/shell-config.js`). Redefine mouse buttons, Capture mouse on click and Raw input are the shell's (`wasm/shell/web/capture.js`, `bar.js`); the page adds the
 mouse settings of the game's own Advanced controls screen that change what the mouse does in this build, on the same cvars, so that the two screens agree: Mouse sensitivity (`sensitivity`, 0 to 20), Reverse mouse (a negative
 `m_pitch`) and Mouse filter (`look_filter`, and `m_filter` with it). The panel reads them from the engine when it is drawn (from the saved config.cfg until the engine is up), and a change is a console command; the game's
