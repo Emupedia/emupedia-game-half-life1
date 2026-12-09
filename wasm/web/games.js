@@ -1,4 +1,4 @@
-// The five menu entries of the old Emupedia page, and the data files each one needs.
+// The five menu entries of the old Emupedia page, and the data files each one needs. name is what the menu says (the game's own menu has short names too), about the few words beside it.
 // A file's url is its name under DATA_BASE; into is the folder a zip unpacks into, or the path a plain file is written to.
 
 export const DATA_BASE = '/emupedia-data-halflife1/';
@@ -20,12 +20,15 @@ export const ANIMATED_TITLE = TITLE;
 
 export const GAMES = [
 	// hc.zip has no gfx.wad, which this engine will not start without: hc-gfx.wad is the one from uplink.zip
-	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 23391374), plain('hc-gfx.wad', 86608, 'valve/gfx.wad')] },
-	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171)] },
-	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629)] },
-	{ id: 'hl1', title: 'Half-Life: Retail', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457), zip('hl1maps.zip', 72994264, 'valve/maps/')] },
-	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', map: 'crossfire', files: [TITLE, BACKGROUND, zip('hldm.zip', 64654514)], disabled: 'Multiplayer is coming later' }
+	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 23391374), plain('hc-gfx.wad', 86608, 'valve/gfx.wad')] },
+	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', name: 'Uplink', about: 'The demo', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171)] },
+	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', name: 'Day One', about: 'The extended demo', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629)] },
+	{ id: 'hl1', title: 'Half-Life: Retail', name: 'Retail', about: 'The full game', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457), zip('hl1maps.zip', 72994264, 'valve/maps/')] },
+	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', name: 'Deathmatch', about: 'Multiplayer', map: 'crossfire', files: [TITLE, BACKGROUND, zip('hldm.zip', 64654514)], disabled: 'Multiplayer is coming later' }
 ];
+
+// the sound that the game's menu makes when a button is pressed (mainui: launch_select2.wav, valve/sound/common of Retail), for the page's menu, which plays it before any game is there (menu-sound.js)
+export const MENU_SOUND = { url: `${DATA_BASE}launch_select2.wav`, bytes: 18086 };
 
 export const totalBytes = (game) => game.files.reduce((sum, file) => sum + file.bytes, 0);
 

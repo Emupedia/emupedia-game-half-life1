@@ -16,6 +16,12 @@
 	<script src="xash3d/raw.js"></script>
 </head>
 <body>
+	<!-- the gain of the game menu's blurred names (1.25 for the light blur and 3 for the heavy one: the game's weights are the brightening factor squared, 1.56 and 4, and these are what made the
+	     picture nearest to the game's, on the real engine): style.css lays them over a blurred name -->
+	<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+		<filter id="menu-gain-light" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.25"/></feComponentTransfer></filter>
+		<filter id="menu-gain-heavy" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="3"/></feComponentTransfer></filter>
+	</svg>
 	<div class="container">
 		<!-- the HD background of the game's menu, painted by backdrop.js -->
 		<canvas class="backdrop"></canvas>

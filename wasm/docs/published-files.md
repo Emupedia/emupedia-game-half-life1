@@ -7,7 +7,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
 | `animated-title.js` | wasm/web/animated-title.js | copied | 77127af6c5ecf4aa9f64fbc875e98c82ecd8a04318855fe2a41f4dd860db3682 |
-| `app.js` | wasm/web/app.js | copied | fb927c61e3b8989299a83596bf8be3ad446f4d2be09a74bc68a35581cc974523 |
+| `app.js` | wasm/web/app.js | copied | bad10e08731f517419d28c2e1b5d1285e8ed2df462372930023615d39ae5333a |
 | `backdrop.js` | wasm/web/backdrop.js | copied | 05ff1fba4bc33f329a2ce4dc69e6575c51d2edccd59312e48c89cb05d586cda6 |
 | `data-files.js` | wasm/web/data-files.js | copied | 197a2615443d0a72da5ef747f996f13c1dd82fe253e742cba3cd2207f509680d |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
@@ -16,8 +16,10 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `fonts/.gitattributes` | wasm/web/fonts/.gitattributes | copied | 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da |
 | `fonts/FiraSans-OFL.txt` | wasm/web/fonts/FiraSans-OFL.txt | copied | 35ec788cc2563811b2c6547847233f64cf48a8af86f05de6316f431d74937300 |
 | `fonts/FiraSans-Regular.ttf` | wasm/web/fonts/FiraSans-Regular.ttf | copied | 3dabf3d48bf4599f95cffd92f99ea426a014d5311f52a5eb5ec3af265e97cd97 |
+| `fonts/tahoma-LICENSE.txt` | wasm/web/fonts/tahoma-LICENSE.txt | copied | 51433d87540ee2f30e3cff986e00e1477880002bf993106a13775ed60d4e0af4 |
+| `fonts/tahoma.ttf` | wasm/web/fonts/tahoma.ttf | copied | 90f1abad4da0ce03da5d2277ee75a9600ce812d37c90eab76e0838ffa7937e55 |
 | `gameinfo-key.js` | wasm/web/gameinfo-key.js | copied | 7135bc9ce2993f778267169e090ffbc8ee21e0f6cfe87825a03406412263dba7 |
-| `games.js` | wasm/web/games.js | copied | 7bc70bcd34f131459d2ee99fd4d48f2e895181bfbbec4a3365d750bbec7f7472 |
+| `games.js` | wasm/web/games.js | copied | 50c5eac95bde0649f395f6ddd2aa79c36b2fa82aab66d150edc663cc2695754f |
 | `hd-background.js` | wasm/web/hd-background.js | copied | 081d1cbacc039bc706736018c31656ea82951de1eaa1eb82deab3cbda46f8183 |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
@@ -26,157 +28,159 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `images/favicon.ico` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | a645fe12279264468639039f1503d6dc801e977547d53cd9122e6e3bbfb913a1 |
 | `images/half-life-icon.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | 541b0448035f4cdd679859217249abe821a9eb63601bdba41a05a75e7cfb7116 |
 | `images/half-life-logo-180.png` | the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9) | copied | d9b58773a03aad77d118a9c370d886a8521bd93e7758f26951675c96f04f2a49 |
-| `index.html` | wasm/web/index.html | copied | 74f6c6fbb628ec1183094ceab3fc14b709befc0404e8dd029021d8fe888806fd |
+| `index.html` | wasm/web/index.html | copied | d55cc8b41effb9f4d26bb49d3b2cb2ead1f670e8409ff008b417eaf2c8df9ee9 |
 | `key-lists.js` | wasm/web/key-lists.js | copied | 9b5c8f74650fa1e7baa61bf63e956c23c63bd470c9ceb0891a79c921fb63586f |
 | `key-names.js` | wasm/web/key-names.js | copied | 53902f906843db41ecbce2ff69d2c96a24eeceda012268ee28131c51f99e9b5d |
 | `keys.js` | wasm/web/keys.js | copied | 4f755a4d738d7782e81476e614d71f5e2e5546ac5a85c4fde8c82ee25002eb48 |
+| `landing-menu.js` | wasm/web/landing-menu.js | copied | ebea03e878259c5074cb5522dff6ba1871c0ed81b4b50f315bd88c6ded53e193 |
 | `launcher.js` | wasm/web/launcher.js | copied | 1dbf9536b1819cbf8ea717a06deb1e30411be1342b101a0704b46ff5711160ac |
 | `menu-art.js` | wasm/web/menu-art.js | copied | f73426466746d13d6aea917f54641004e3a43a73b04a4f0222f5b1f841c62938 |
 | `menu-cursor.js` | wasm/web/menu-cursor.js | copied | 62763a71718f336ebc8e366be21ef2a8212329658948a88df9787c5224690e75 |
 | `menu-look.js` | wasm/web/menu-look.js | copied | dc7ce8e8f2130cc7e98a75812b83e70dea5653519e3780978b0f17fbaaa7582a |
+| `menu-sound.js` | wasm/web/menu-sound.js | copied | 57a426f667bd309b73a695c206cd9231eb91b152e5e8eed5bff4cac9ee6c088c |
 | `menu-text.js` | wasm/web/menu-text.js | copied | 67b8183e94d7100b299c2dce9c79327f787da0f5431e46edc03c333cd0d541ae |
 | `resize-guard.js` | wasm/web/resize-guard.js | copied | e98cd95b0ff7e102a72f9afca2bc4dffa5596fda3c1dd3a22c914bdbc89f6d65 |
 | `saves.js` | wasm/web/saves.js | copied | a072679c5eda8e0f724d3a264f8955b2bd6d955833d4fd5fc1c863ded3a614e9 |
 | `select-pref.js` | wasm/web/select-pref.js | copied | 88f5b6bfed63426810cdad774beb5a9ad0094759183cc45f9cdcaba06f65c990 |
 | `settings.js` | wasm/web/settings.js | copied | 7d8ee32d6397d46d86e531b04509b744d030693161aa9fc91d10d38b8c0b51c7 |
 | `shell-config.js` | wasm/web/shell-config.js | copied | c8442c5354760a1a76b996d1571476f8c176d666cbb60f074a8606d60f7f1d05 |
-| `shell/aspect.js` | wasm/shell at 7cfaf4f | copied | 478f1d5d5b67f5e8225e26d830858709630f1344c036808f8898e377993e765a |
-| `shell/bar.js` | wasm/shell at 7cfaf4f | copied | 889da75bc5e1b60f7b16876e1060e6a740094dfbc33bc60c3e1aa17da2b9a810 |
-| `shell/canvas-shell.js` | wasm/shell at 7cfaf4f | copied | d6cde5e8654f9b4decc2a8d3dfb52c4a3967220bc343648e08cc61857b7e2ec2 |
-| `shell/canvas-video.js` | wasm/shell at 7cfaf4f | copied | 935a43820b9c8bfe39a45bf2758e2ee872262efcaca461a763f028e93621a97d |
-| `shell/cap-files.js` | wasm/shell at 7cfaf4f | copied | 01f02f781b4fa3b624ce296dafa4252858459dcdf5caef7ffd98f94f92ab537e |
-| `shell/capture.js` | wasm/shell at 7cfaf4f | copied | fa2456dfc9a59ee9f94ab1d9ac2a101d127317cb23c774c3faccb523b1885d3a |
-| `shell/core.js` | wasm/shell at 7cfaf4f | copied | 26fb37a2f0a02e0fec1bab02be4be3a242bb93f5bcf99abb1528762e5f1a35dd |
-| `shell/display-rate.js` | wasm/shell at 7cfaf4f | copied | 9a4db0a633022ae131380e9b5a5c23b11c3aeb3f6fc09ba778dfc99195b4ec56 |
-| `shell/display.js` | wasm/shell at 7cfaf4f | copied | ba0f07d548ffb1a416592be9d28917da147d08cd92ff1cd9d899e82b62dd5a53 |
-| `shell/dom.js` | wasm/shell at 7cfaf4f | copied | 3d0f06cace7b2fcc749d5e07459792f6b9b637d22056d0019fe59ad82b2f73d3 |
-| `shell/effect-shaders.js` | wasm/shell at 7cfaf4f | copied | efe473b834d401fc9488f580a03a9209784b65ddb5768d0fd40d327f78842e02 |
-| `shell/emupedia-logo.png` | wasm/shell at 7cfaf4f | copied | 0b3b5414bc4b24d4248589a796e4e65c6f959336a6377fe4f065473d708d1612 |
-| `shell/gamekeys.js` | wasm/shell at 7cfaf4f | copied | 24955d1fb7c8059fe100ceb0849e7953cb8390a093f607bbfcf3e3f859f35cf1 |
-| `shell/ini.js` | wasm/shell at 7cfaf4f | copied | 8cce7e903fa3423c98124c0f445ca4190a64007c0326b7dc92b195d704fc7ac6 |
-| `shell/keymap.js` | wasm/shell at 7cfaf4f | copied | e89f439a3f08ce806f9ca721b89871fceddc0e6dbf29d71d46c00e459f042aa9 |
-| `shell/keys/0.svg` | wasm/shell at 7cfaf4f | copied | 09bf5e68c20ad11caff9a67b3227754572980d81f8d50ad56933adbf5a62a78a |
-| `shell/keys/1.svg` | wasm/shell at 7cfaf4f | copied | 612da99e69555cac150f94d07b1dc6de79d5792f93e6c3b481a339068060c727 |
-| `shell/keys/2.svg` | wasm/shell at 7cfaf4f | copied | d13482835fe67ad58cbe6bc2f266e93e5703397522e4fcb1d0447299a78bc5a3 |
-| `shell/keys/3.svg` | wasm/shell at 7cfaf4f | copied | 201ad2673564ee00d2a08d4699afecba5570620654b4307596eea05830695619 |
-| `shell/keys/4.svg` | wasm/shell at 7cfaf4f | copied | d9c0b45b124e9eeeb6714f5137534ebdc8ae3d31c614fb6b136b2215545af2db |
-| `shell/keys/5.svg` | wasm/shell at 7cfaf4f | copied | 58285f48b75f381504e71b5a8ba7918d8fe31774f3e55714a9e929de40ca5d98 |
-| `shell/keys/6.svg` | wasm/shell at 7cfaf4f | copied | 7b6e6986099a3614f2f3b570966452242dbb4a30f737f32987c1f0c4963db4a0 |
-| `shell/keys/7.svg` | wasm/shell at 7cfaf4f | copied | cd77546ffe55d35702f8eebe73f6c700b1af44c6e07a84c42f0a6fdecdba6c00 |
-| `shell/keys/8.svg` | wasm/shell at 7cfaf4f | copied | 84b4fcc91e9d87793a18ce74e6c774ef7923ecacf3b184b75bdc541524f3564d |
-| `shell/keys/9.svg` | wasm/shell at 7cfaf4f | copied | c1c580302db04bc84f2ca77de5cc21df9e8b1ee13d7d96fe6c7893e6572bfbc9 |
-| `shell/keys/a.svg` | wasm/shell at 7cfaf4f | copied | 7405ea25747769239ff7e4e63e756c6d80873c5b7fad6f5dca98af34f91157cf |
-| `shell/keys/alt-right.svg` | wasm/shell at 7cfaf4f | copied | e2b4ee2fff886f3dbe572d0f02112d96511ef0bb2b83e3d79a5af4a971abae1f |
-| `shell/keys/alt.svg` | wasm/shell at 7cfaf4f | copied | c17cb56f8157259020167caef9dd3a59b183bb44136a43d3ca5f112306207b5a |
-| `shell/keys/apostroph.svg` | wasm/shell at 7cfaf4f | copied | 71443ac51e7f2f792daefcc3cbce5b1402b4aa5b796878caf5d32cb56bcd58dc |
-| `shell/keys/b.svg` | wasm/shell at 7cfaf4f | copied | 6da7269d04c341307fbfaaaaff1ce3f14a5f6531729374ada01d541c99ce837b |
-| `shell/keys/backslash.svg` | wasm/shell at 7cfaf4f | copied | f64b70eddffca486c7fdf571cdbfb12f7c8d7d14c607c6a7e54716b8f62badbf |
-| `shell/keys/backspace.svg` | wasm/shell at 7cfaf4f | copied | eb907faf0575829eec3bf0c09ef3bb9cbf34bc46d12b35d7c33529ef537f9758 |
-| `shell/keys/bracket-close.svg` | wasm/shell at 7cfaf4f | copied | d093ed0fc409e3f09a3074a5944db79f11dab681b4edf0ab9a72eb79178c832a |
-| `shell/keys/bracket-open.svg` | wasm/shell at 7cfaf4f | copied | 6e915d19028cffc6b3cace18d36dfbeafa3adbbbf8867e55d8cdb288bb665f4b |
-| `shell/keys/c.svg` | wasm/shell at 7cfaf4f | copied | 4512b68b988749bfe99cafb3323565468e2edfded4fd28effbf5fc12cbfdfabf |
-| `shell/keys/capslock.svg` | wasm/shell at 7cfaf4f | copied | f1010c335d3aa9319fbabab6140ea49fe60021d3c208f757e00445f62b87fe36 |
-| `shell/keys/comma-lt.svg` | wasm/shell at 7cfaf4f | copied | 4e9fbcee4825eec99b95cfcc96a189659749fa01024a4e0d1c7c0b7dac9899af |
-| `shell/keys/comma.svg` | wasm/shell at 7cfaf4f | copied | f0cf36a479bfb2019b21962385b56dbf433ea702b4410ce623967c2098975171 |
-| `shell/keys/context-menu.svg` | wasm/shell at 7cfaf4f | copied | f3672575177cb1b650a6bc557c995884b0f6f14d1395eaf00f78e7821c773e7a |
-| `shell/keys/ctrl-2.svg` | wasm/shell at 7cfaf4f | copied | 1cf99e87d2827a989e926547d7a1b0fbc769fb1fc07170e49bce2468025464dd |
-| `shell/keys/ctrl.svg` | wasm/shell at 7cfaf4f | copied | b99c7a2eb1f4fde8714277f83b7d3614d5fda9e472695d3993eace4008b300f1 |
-| `shell/keys/cursor-down.svg` | wasm/shell at 7cfaf4f | copied | cb006ed88be9ab560213e08e2ac39d8679cf7bfb64235753c2acf36b974e6a69 |
-| `shell/keys/cursor-left.svg` | wasm/shell at 7cfaf4f | copied | a50c14c45b10c9488ce513950bca6a9fe53499eda48addb0a435a62bd7a8e1bf |
-| `shell/keys/cursor-right.svg` | wasm/shell at 7cfaf4f | copied | 011397c143475d25af2ee5db0bc6050f2cecf3d8fdbd6705cfd7b41473b49aed |
-| `shell/keys/cursor-up.svg` | wasm/shell at 7cfaf4f | copied | 494ad9355a1f9ea40a964bb8da956ab483cf5c8b708a79ed395cc20192994710 |
-| `shell/keys/d.svg` | wasm/shell at 7cfaf4f | copied | 52121d6c82c6ec56e56b6368589a2155a1679258189a81fbc664a8f837c58b8c |
-| `shell/keys/delete.svg` | wasm/shell at 7cfaf4f | copied | 89edf0d29894024d2c4d034cd40ee5a57e6822f840468ce1df7f21f03fa691b6 |
-| `shell/keys/e.svg` | wasm/shell at 7cfaf4f | copied | fc21e77fbca6ac332afdd7fdec775e4db5bf6717865e7dbb1ef2aef9ebbc8da5 |
-| `shell/keys/end.svg` | wasm/shell at 7cfaf4f | copied | 6bbab3230d5f88d6613d824a7540cbe97056cf3b7fe2bbd891d41c89bb5f0854 |
-| `shell/keys/enter.svg` | wasm/shell at 7cfaf4f | copied | e05ddb06714ff744443fb94a56afdd474c08a0a7612290025c56979601c3604d |
-| `shell/keys/equals-plus.svg` | wasm/shell at 7cfaf4f | copied | ab0e924c05eb4d02aa4130afc228c878b83f15fd08fc5ad918a662459e17463c |
-| `shell/keys/esc.svg` | wasm/shell at 7cfaf4f | copied | edc878e5e12e45821db66c5b1194d51fc37707c87b48916d99d3c96e5ccc7521 |
-| `shell/keys/f.svg` | wasm/shell at 7cfaf4f | copied | 21397013fbe89f50da30bcbe3c43a5b1226f918e31378090538ada6991afb0e9 |
-| `shell/keys/f1.svg` | wasm/shell at 7cfaf4f | copied | d3852611e7b97eae8eb7e2336ae45987bc845749f414b473f27929a39cdd4c8d |
-| `shell/keys/f10.svg` | wasm/shell at 7cfaf4f | copied | eff0d8fba1e77fa7d0f8bfb47266cfa3e795a1810e54eea1f3b3f724f686a91a |
-| `shell/keys/f11.svg` | wasm/shell at 7cfaf4f | copied | 3bcebc4d09571e5699ffead2c7a79dcdeec1b64d485236bfd00c9494cd3592b6 |
-| `shell/keys/f12.svg` | wasm/shell at 7cfaf4f | copied | f63ab25cfda70457f03411811edd6b350db3235fad0d8162810acb180416e756 |
-| `shell/keys/f2.svg` | wasm/shell at 7cfaf4f | copied | 5f3443e38e133f74c42c4db8da1f8af1cc3603eb0f7367f8a8be9158c6487503 |
-| `shell/keys/f3.svg` | wasm/shell at 7cfaf4f | copied | 12b50f636fa23b3532df10ccfba725cc889c007231186c9d6432091922ad1122 |
-| `shell/keys/f4.svg` | wasm/shell at 7cfaf4f | copied | ebca95ff04fd6b5d358444b67d55ff541a79e75078d350f229a0820e32fe0f2e |
-| `shell/keys/f5.svg` | wasm/shell at 7cfaf4f | copied | 4e66602bb80b5eeddbfa7b43e4fe362b236ebe2db15031bcc500f3a7279bfd67 |
-| `shell/keys/f6.svg` | wasm/shell at 7cfaf4f | copied | aed95d4922521c19d62f04a5835d2e7fdac881462641cbb014d6dc3ecaeff085 |
-| `shell/keys/f7.svg` | wasm/shell at 7cfaf4f | copied | d7782fb892e5a9bc973f4d2f0ec192cc0c7d2cc58b089c25f358d3ce7b01d3e6 |
-| `shell/keys/f8.svg` | wasm/shell at 7cfaf4f | copied | 12de2ed0e4659223d87db522d0efe4010e1528aaa33dc1fb8f239a640c811ea7 |
-| `shell/keys/f9.svg` | wasm/shell at 7cfaf4f | copied | 7683975aa73ebbd9d1a4349bb3680363679f053772106c0ed6da5dda773d0800 |
-| `shell/keys/g.svg` | wasm/shell at 7cfaf4f | copied | 2b74500f889626de039a86a8e3e534beec3d16a9119a1a5897218d8815740a60 |
-| `shell/keys/h.svg` | wasm/shell at 7cfaf4f | copied | e93b45d021d191ee17ec77ebd56093bbb072d89421cc69c9b86ff1e09837ff23 |
-| `shell/keys/home.svg` | wasm/shell at 7cfaf4f | copied | 427ebcc68a9e2cbc8db8ab86d0b14d28e30cb30ec2d2a188f254d6d894482ad9 |
-| `shell/keys/i.svg` | wasm/shell at 7cfaf4f | copied | a10fee339322b0ea4ee53860a0a577e5aaeaa57eeeee3e0c003bfc41ed71f760 |
-| `shell/keys/insert.svg` | wasm/shell at 7cfaf4f | copied | 6706a117b2cc34d6c53be153419cbb89f09b6d60f797bc8f6dc7079c35bdbad9 |
-| `shell/keys/j.svg` | wasm/shell at 7cfaf4f | copied | 0cecd9838950c0475d98e64a1a31fe62d5ff9d49044379611187f930098574e8 |
-| `shell/keys/k.svg` | wasm/shell at 7cfaf4f | copied | 663f17393897b64be67466f36ae98f9b56101486da587481d6775c2c64806112 |
-| `shell/keys/keypad-0.svg` | wasm/shell at 7cfaf4f | copied | 2b536ead6454b2af3b1ed21aaa7ecf1bbadb7edc7e9667d04f51f215e588dd17 |
-| `shell/keys/keypad-1.svg` | wasm/shell at 7cfaf4f | copied | e6841bc3d16688b486146961d89efcd34e257a72ed969f6b1408f6c9a2438531 |
-| `shell/keys/keypad-2.svg` | wasm/shell at 7cfaf4f | copied | 6907014dbf84b9142cc0bf8ffda2bd54e569891fbdfd7f3d70550ba83661b7e1 |
-| `shell/keys/keypad-3.svg` | wasm/shell at 7cfaf4f | copied | bbfd7d344de93e912c42ea58cc2cedb8316f94d0792c480f6bc34fd6a95ccf69 |
-| `shell/keys/keypad-4.svg` | wasm/shell at 7cfaf4f | copied | eca45dd42e42097e4f341fb12edc6a7bab90ef92f155b3fdc6473c5847255ff1 |
-| `shell/keys/keypad-5.svg` | wasm/shell at 7cfaf4f | copied | 1cff7a7c2641be78c05fb2ff78afc154a7e58b9f85653d23a898833c5b2a1b78 |
-| `shell/keys/keypad-6.svg` | wasm/shell at 7cfaf4f | copied | 90dd0190fdb2ee9842f7a6e5a2afed0aa2256d3ce43568f3f721b9d09094b194 |
-| `shell/keys/keypad-7.svg` | wasm/shell at 7cfaf4f | copied | c716ea841c6024ea5de61cd6479a292cb55fc44208a7f81a947a1ab97ea75ebd |
-| `shell/keys/keypad-8.svg` | wasm/shell at 7cfaf4f | copied | 8f572d6f8c607ebd6245e3373cf8e947852e43e70da8a4249643190dd22421a7 |
-| `shell/keys/keypad-9.svg` | wasm/shell at 7cfaf4f | copied | 88e3c98b3aa9861fed9723552513311d91e62c6156a38baa06fb1a232fe279f5 |
-| `shell/keys/keypad-asterix.svg` | wasm/shell at 7cfaf4f | copied | 920c52c666b994a063114bcf475bd67c602c837cf27dbaf427e46dad2e7c4f4e |
-| `shell/keys/keypad-enter.svg` | wasm/shell at 7cfaf4f | copied | 28cbdda4535bcf6dadcfe07470234f7e8609761d32298a5c7d46647cb0af7024 |
-| `shell/keys/keypad-minus.svg` | wasm/shell at 7cfaf4f | copied | 7f996e6a877da14770198fccd6e9244a74b179a282c9d75da5b5ed3137353143 |
-| `shell/keys/keypad-period.svg` | wasm/shell at 7cfaf4f | copied | f7bbfbe0507e4b2a45d76735e5d4cea0dbd5f9583fda6cc7ea231985be032a7f |
-| `shell/keys/keypad-plus.svg` | wasm/shell at 7cfaf4f | copied | 7c81ee784c38c1528f9c26263d23bd4ff0c83349cf854f98cfd0eca53afd29c1 |
-| `shell/keys/keypad-slash.svg` | wasm/shell at 7cfaf4f | copied | ef170f5d9b66da569d5f457c4a43797030a6806ac0c2f385303a4201b5373c78 |
-| `shell/keys/l.svg` | wasm/shell at 7cfaf4f | copied | 1f80badac27868a1dd5ecfba99a6692e5802cee63e17b88cea97c15c85d325a6 |
-| `shell/keys/locks.svg` | wasm/shell at 7cfaf4f | copied | 211f26d38f71e4021574bbe2ffc52b093752092e27c79bb664db56d1d505f97c |
-| `shell/keys/m.svg` | wasm/shell at 7cfaf4f | copied | 54f1ae34c821c59ae4acf1e3c0cf468af1b1c47b9574eeeb8dc41c8b9486e5d3 |
-| `shell/keys/minus.svg` | wasm/shell at 7cfaf4f | copied | e42d4095f8feff7a63be66eb00172bd23b07ca9e10c8923ca69fb6d599264966 |
-| `shell/keys/n.svg` | wasm/shell at 7cfaf4f | copied | 5680e1a6082c2308756df05e4b4f5446f4b9ad7869efc58dc0578ded5ee8c9a5 |
-| `shell/keys/num-lock.svg` | wasm/shell at 7cfaf4f | copied | 59d9ee8151591bb8c8f3c67b50c25a0a6c9aa7246663070e2310c61aa3756d1a |
-| `shell/keys/o.svg` | wasm/shell at 7cfaf4f | copied | 833e2bb12a6fa545c8b40d431a9f2ceec45cbfd1b8e60c07d0054c8450c7aa51 |
-| `shell/keys/p.svg` | wasm/shell at 7cfaf4f | copied | c10edb8c3a06ee6073c65c27cae0b824e927411b6c175df0352157cdd50e77a2 |
-| `shell/keys/page-down.svg` | wasm/shell at 7cfaf4f | copied | 8b49fcab97922382d4bbb004965f95e6eef517c168dcbfade1798f6c258695da |
-| `shell/keys/page-up.svg` | wasm/shell at 7cfaf4f | copied | e2e0b38daefdebf5c4f9bc8818730ed1810fb91cc1a8ad7551689fe64c4ed57f |
-| `shell/keys/pause.svg` | wasm/shell at 7cfaf4f | copied | 3161a138f57e91a0f7314e3ee429ab230704692968c7edc7bb9530bb3952399e |
-| `shell/keys/period-gt.svg` | wasm/shell at 7cfaf4f | copied | fecac013ca07bf815d505c580bd95577f1b0b5fb4a9f5fb799f27331d649ab18 |
-| `shell/keys/power.svg` | wasm/shell at 7cfaf4f | copied | 4bfe9104a199e5ae3433225ec8a0e3e353ef6bbd441317e24471f3603f201094 |
-| `shell/keys/print.svg` | wasm/shell at 7cfaf4f | copied | 2d5d4ffff104ae8e3f4ed5c10573b2f8e026526acaab6dc18e399f64ccf74c8e |
-| `shell/keys/q.svg` | wasm/shell at 7cfaf4f | copied | fd4c42f7c34cdb3a94c58541fba2d0207d7ef16669c10c382cad32e6bcfc2a7c |
-| `shell/keys/r.svg` | wasm/shell at 7cfaf4f | copied | 6aa4a16661f0d35e47d6656dc3702bb798922d4f816245ff2e5eded0315b5d87 |
-| `shell/keys/s.svg` | wasm/shell at 7cfaf4f | copied | 2cbef8ae474335257e848d1ad0fc57747c76f37d0afeaf7e0b78b023787ddfb2 |
-| `shell/keys/scroll-lock.svg` | wasm/shell at 7cfaf4f | copied | 7ec01df1bb6399208700b43c33259a3709053051c9657d6cb667e9bf4fb8c06b |
-| `shell/keys/semicolon-dble.svg` | wasm/shell at 7cfaf4f | copied | 8cbc697a9b7352fcda64a65e9f4e2af3505c7521940b4eb5debe5a1ae56d4939 |
-| `shell/keys/shift-right.svg` | wasm/shell at 7cfaf4f | copied | d938ad19eb41763bc27d11b31a822c3247635685437097fc99ea7c80dcf39e00 |
-| `shell/keys/shift.svg` | wasm/shell at 7cfaf4f | copied | 1f2274fdaa61fbe3d9b1af629ecabe194d29ee5a9a6fe4cecc939e8a3bf8c411 |
-| `shell/keys/slash-questionmark.svg` | wasm/shell at 7cfaf4f | copied | b0683954c2af6daadd03e5f41776508326579ca79bd76c3d405ae4bdde591689 |
-| `shell/keys/sleep.svg` | wasm/shell at 7cfaf4f | copied | 0bd5ca7dc43c54ef59bf0905f3111f23d7434c3b37991baefe46c6b085bb1d60 |
-| `shell/keys/spacebar.svg` | wasm/shell at 7cfaf4f | copied | c07036ea207ae506cf0c4a9eeabbcabb65bd5141ab96baee77ebf9356829a1fd |
-| `shell/keys/specialkey-2.svg` | wasm/shell at 7cfaf4f | copied | 80363939c733d51f49343fcb21d68264489a3c1a8d5153520173985e0368e937 |
-| `shell/keys/t.svg` | wasm/shell at 7cfaf4f | copied | 3617603f6d690fa27b5f50d284b43b5c2bb32de60aef214f5fa3dedfa78bcef9 |
-| `shell/keys/tab.svg` | wasm/shell at 7cfaf4f | copied | 9ff2cb4b46b5c1f73437e3decff826964505d0806a9de381d2294855a1101b77 |
-| `shell/keys/u.svg` | wasm/shell at 7cfaf4f | copied | 8a945c15e5d142ab379d02a0c4cdb2c7bbb0ab6f63f86cc3931cf087e2556342 |
-| `shell/keys/v.svg` | wasm/shell at 7cfaf4f | copied | 8aaf446c02878c75227fd5342e25a9bcf9a70dad92fbfc148424a5cae1db00c7 |
-| `shell/keys/w.svg` | wasm/shell at 7cfaf4f | copied | 5eec3386d5bcc58edae1f68d25dbf65ba94c2e7920a0565ea2e35bfc97505234 |
-| `shell/keys/wake-up.svg` | wasm/shell at 7cfaf4f | copied | a2d8d073d7edc96a8c8dd2d82bcda446ba5d85496e362dd93480ef166e6b0fc4 |
-| `shell/keys/win.svg` | wasm/shell at 7cfaf4f | copied | 834e2249065861b0a55adc89e5458b36df2520443d5749f8785a6cfb8aaafd7a |
-| `shell/keys/x.svg` | wasm/shell at 7cfaf4f | copied | 1f632978aa83654d45dac8bd62283a8c5aaece929923428d67e0ec169a9725da |
-| `shell/keys/y.svg` | wasm/shell at 7cfaf4f | copied | 9f6447deba185b2ae021cf7f44f1dcd5cd8a881f388a359cf60f3e9204293c0e |
-| `shell/keys/z.svg` | wasm/shell at 7cfaf4f | copied | ee60e74760e727c61edb72d82d522458c21c6d6727e7164280e70659c7880477 |
-| `shell/native.js` | wasm/shell at 7cfaf4f | copied | 11353295570b0490a811aa8cd3a9d8f4a7f5f078e18a6bc835a607ec75cc0021 |
-| `shell/page.js` | wasm/shell at 7cfaf4f | copied | fcc1d28bdae52ec2c9b0fa97b1abd8df2e7cd53b785f8811fa908e88dd83c44e |
-| `shell/picture-size.js` | wasm/shell at 7cfaf4f | copied | 37c3b8673997cc64a18914bf23de4ce1145463ebdb848907fca9697f1b3019d2 |
-| `shell/pointer.js` | wasm/shell at 7cfaf4f | copied | af488c063a9ad7b8e1feb3229a12d0689324d0ff5e02362f43076937de8188d7 |
-| `shell/prefs.js` | wasm/shell at 7cfaf4f | copied | 65dace39609a3fbd8d15a069eefbc5c4d37d9ee8d3ee07fdddf64b94902cb5c8 |
-| `shell/sdl/audio.js` | wasm/shell at 7cfaf4f | copied | c2ae5b4f69ecd1c0a9a81c48d3f5423b7c741bb378bfc2b37c15c84a40641af0 |
-| `shell/sdl/fullscreen.js` | wasm/shell at 7cfaf4f | copied | 3a0b00e9e90ee42e4214520cdf85f37e4729acee59de4ded6a39bef4169d4a8e |
-| `shell/sdl/index.js` | wasm/shell at 7cfaf4f | copied | feed30862c3ea44c6099fd6f5eba9852ccea49c32e497c6152153ead96c3d165 |
-| `shell/sdl/pointer.js` | wasm/shell at 7cfaf4f | copied | 833ecb955b8b5202215f229eab4e988af33c62a67ed5d8438b9af375550a377d |
-| `shell/store.js` | wasm/shell at 7cfaf4f | copied | 560be0ef6545c1e9c5805afed45be4bb85e272531cf1ba99ee30d4141eaa35b8 |
-| `shell/style.css` | wasm/shell at 7cfaf4f | copied | c1173470708fa98bbac60ffa5725bfd3dd7bd0476b85f6a7eb2fbd425c699aad |
-| `shell/volumes.js` | wasm/shell at 7cfaf4f | copied | bdc670c45173fcb6ef96f3e61200f9dd20cd8af6752e8ae070f4efb3a3ef31de |
-| `shell/zip.js` | wasm/shell at 7cfaf4f | copied | de4400467b9b098cef90807ff9e0a4bd8c6935a802d1f31e7a71d2b22dba27bc |
-| `style.css` | wasm/web/style.css | copied | e79631cf579a249ce3b83e83425b3df9cca43f0c7b34c86c0d44a94aee2750a0 |
+| `shell/aspect.js` | wasm/shell at 8bb1f8c | copied | 478f1d5d5b67f5e8225e26d830858709630f1344c036808f8898e377993e765a |
+| `shell/bar.js` | wasm/shell at 8bb1f8c | copied | 889da75bc5e1b60f7b16876e1060e6a740094dfbc33bc60c3e1aa17da2b9a810 |
+| `shell/canvas-shell.js` | wasm/shell at 8bb1f8c | copied | d6cde5e8654f9b4decc2a8d3dfb52c4a3967220bc343648e08cc61857b7e2ec2 |
+| `shell/canvas-video.js` | wasm/shell at 8bb1f8c | copied | 935a43820b9c8bfe39a45bf2758e2ee872262efcaca461a763f028e93621a97d |
+| `shell/cap-files.js` | wasm/shell at 8bb1f8c | copied | 01f02f781b4fa3b624ce296dafa4252858459dcdf5caef7ffd98f94f92ab537e |
+| `shell/capture.js` | wasm/shell at 8bb1f8c | copied | fa2456dfc9a59ee9f94ab1d9ac2a101d127317cb23c774c3faccb523b1885d3a |
+| `shell/core.js` | wasm/shell at 8bb1f8c | copied | 26fb37a2f0a02e0fec1bab02be4be3a242bb93f5bcf99abb1528762e5f1a35dd |
+| `shell/display-rate.js` | wasm/shell at 8bb1f8c | copied | 9a4db0a633022ae131380e9b5a5c23b11c3aeb3f6fc09ba778dfc99195b4ec56 |
+| `shell/display.js` | wasm/shell at 8bb1f8c | copied | ba0f07d548ffb1a416592be9d28917da147d08cd92ff1cd9d899e82b62dd5a53 |
+| `shell/dom.js` | wasm/shell at 8bb1f8c | copied | 3d0f06cace7b2fcc749d5e07459792f6b9b637d22056d0019fe59ad82b2f73d3 |
+| `shell/effect-shaders.js` | wasm/shell at 8bb1f8c | copied | efe473b834d401fc9488f580a03a9209784b65ddb5768d0fd40d327f78842e02 |
+| `shell/emupedia-logo.png` | wasm/shell at 8bb1f8c | copied | 0b3b5414bc4b24d4248589a796e4e65c6f959336a6377fe4f065473d708d1612 |
+| `shell/gamekeys.js` | wasm/shell at 8bb1f8c | copied | 24955d1fb7c8059fe100ceb0849e7953cb8390a093f607bbfcf3e3f859f35cf1 |
+| `shell/ini.js` | wasm/shell at 8bb1f8c | copied | 8cce7e903fa3423c98124c0f445ca4190a64007c0326b7dc92b195d704fc7ac6 |
+| `shell/keymap.js` | wasm/shell at 8bb1f8c | copied | e89f439a3f08ce806f9ca721b89871fceddc0e6dbf29d71d46c00e459f042aa9 |
+| `shell/keys/0.svg` | wasm/shell at 8bb1f8c | copied | 09bf5e68c20ad11caff9a67b3227754572980d81f8d50ad56933adbf5a62a78a |
+| `shell/keys/1.svg` | wasm/shell at 8bb1f8c | copied | 612da99e69555cac150f94d07b1dc6de79d5792f93e6c3b481a339068060c727 |
+| `shell/keys/2.svg` | wasm/shell at 8bb1f8c | copied | d13482835fe67ad58cbe6bc2f266e93e5703397522e4fcb1d0447299a78bc5a3 |
+| `shell/keys/3.svg` | wasm/shell at 8bb1f8c | copied | 201ad2673564ee00d2a08d4699afecba5570620654b4307596eea05830695619 |
+| `shell/keys/4.svg` | wasm/shell at 8bb1f8c | copied | d9c0b45b124e9eeeb6714f5137534ebdc8ae3d31c614fb6b136b2215545af2db |
+| `shell/keys/5.svg` | wasm/shell at 8bb1f8c | copied | 58285f48b75f381504e71b5a8ba7918d8fe31774f3e55714a9e929de40ca5d98 |
+| `shell/keys/6.svg` | wasm/shell at 8bb1f8c | copied | 7b6e6986099a3614f2f3b570966452242dbb4a30f737f32987c1f0c4963db4a0 |
+| `shell/keys/7.svg` | wasm/shell at 8bb1f8c | copied | cd77546ffe55d35702f8eebe73f6c700b1af44c6e07a84c42f0a6fdecdba6c00 |
+| `shell/keys/8.svg` | wasm/shell at 8bb1f8c | copied | 84b4fcc91e9d87793a18ce74e6c774ef7923ecacf3b184b75bdc541524f3564d |
+| `shell/keys/9.svg` | wasm/shell at 8bb1f8c | copied | c1c580302db04bc84f2ca77de5cc21df9e8b1ee13d7d96fe6c7893e6572bfbc9 |
+| `shell/keys/a.svg` | wasm/shell at 8bb1f8c | copied | 7405ea25747769239ff7e4e63e756c6d80873c5b7fad6f5dca98af34f91157cf |
+| `shell/keys/alt-right.svg` | wasm/shell at 8bb1f8c | copied | e2b4ee2fff886f3dbe572d0f02112d96511ef0bb2b83e3d79a5af4a971abae1f |
+| `shell/keys/alt.svg` | wasm/shell at 8bb1f8c | copied | c17cb56f8157259020167caef9dd3a59b183bb44136a43d3ca5f112306207b5a |
+| `shell/keys/apostroph.svg` | wasm/shell at 8bb1f8c | copied | 71443ac51e7f2f792daefcc3cbce5b1402b4aa5b796878caf5d32cb56bcd58dc |
+| `shell/keys/b.svg` | wasm/shell at 8bb1f8c | copied | 6da7269d04c341307fbfaaaaff1ce3f14a5f6531729374ada01d541c99ce837b |
+| `shell/keys/backslash.svg` | wasm/shell at 8bb1f8c | copied | f64b70eddffca486c7fdf571cdbfb12f7c8d7d14c607c6a7e54716b8f62badbf |
+| `shell/keys/backspace.svg` | wasm/shell at 8bb1f8c | copied | eb907faf0575829eec3bf0c09ef3bb9cbf34bc46d12b35d7c33529ef537f9758 |
+| `shell/keys/bracket-close.svg` | wasm/shell at 8bb1f8c | copied | d093ed0fc409e3f09a3074a5944db79f11dab681b4edf0ab9a72eb79178c832a |
+| `shell/keys/bracket-open.svg` | wasm/shell at 8bb1f8c | copied | 6e915d19028cffc6b3cace18d36dfbeafa3adbbbf8867e55d8cdb288bb665f4b |
+| `shell/keys/c.svg` | wasm/shell at 8bb1f8c | copied | 4512b68b988749bfe99cafb3323565468e2edfded4fd28effbf5fc12cbfdfabf |
+| `shell/keys/capslock.svg` | wasm/shell at 8bb1f8c | copied | f1010c335d3aa9319fbabab6140ea49fe60021d3c208f757e00445f62b87fe36 |
+| `shell/keys/comma-lt.svg` | wasm/shell at 8bb1f8c | copied | 4e9fbcee4825eec99b95cfcc96a189659749fa01024a4e0d1c7c0b7dac9899af |
+| `shell/keys/comma.svg` | wasm/shell at 8bb1f8c | copied | f0cf36a479bfb2019b21962385b56dbf433ea702b4410ce623967c2098975171 |
+| `shell/keys/context-menu.svg` | wasm/shell at 8bb1f8c | copied | f3672575177cb1b650a6bc557c995884b0f6f14d1395eaf00f78e7821c773e7a |
+| `shell/keys/ctrl-2.svg` | wasm/shell at 8bb1f8c | copied | 1cf99e87d2827a989e926547d7a1b0fbc769fb1fc07170e49bce2468025464dd |
+| `shell/keys/ctrl.svg` | wasm/shell at 8bb1f8c | copied | b99c7a2eb1f4fde8714277f83b7d3614d5fda9e472695d3993eace4008b300f1 |
+| `shell/keys/cursor-down.svg` | wasm/shell at 8bb1f8c | copied | cb006ed88be9ab560213e08e2ac39d8679cf7bfb64235753c2acf36b974e6a69 |
+| `shell/keys/cursor-left.svg` | wasm/shell at 8bb1f8c | copied | a50c14c45b10c9488ce513950bca6a9fe53499eda48addb0a435a62bd7a8e1bf |
+| `shell/keys/cursor-right.svg` | wasm/shell at 8bb1f8c | copied | 011397c143475d25af2ee5db0bc6050f2cecf3d8fdbd6705cfd7b41473b49aed |
+| `shell/keys/cursor-up.svg` | wasm/shell at 8bb1f8c | copied | 494ad9355a1f9ea40a964bb8da956ab483cf5c8b708a79ed395cc20192994710 |
+| `shell/keys/d.svg` | wasm/shell at 8bb1f8c | copied | 52121d6c82c6ec56e56b6368589a2155a1679258189a81fbc664a8f837c58b8c |
+| `shell/keys/delete.svg` | wasm/shell at 8bb1f8c | copied | 89edf0d29894024d2c4d034cd40ee5a57e6822f840468ce1df7f21f03fa691b6 |
+| `shell/keys/e.svg` | wasm/shell at 8bb1f8c | copied | fc21e77fbca6ac332afdd7fdec775e4db5bf6717865e7dbb1ef2aef9ebbc8da5 |
+| `shell/keys/end.svg` | wasm/shell at 8bb1f8c | copied | 6bbab3230d5f88d6613d824a7540cbe97056cf3b7fe2bbd891d41c89bb5f0854 |
+| `shell/keys/enter.svg` | wasm/shell at 8bb1f8c | copied | e05ddb06714ff744443fb94a56afdd474c08a0a7612290025c56979601c3604d |
+| `shell/keys/equals-plus.svg` | wasm/shell at 8bb1f8c | copied | ab0e924c05eb4d02aa4130afc228c878b83f15fd08fc5ad918a662459e17463c |
+| `shell/keys/esc.svg` | wasm/shell at 8bb1f8c | copied | edc878e5e12e45821db66c5b1194d51fc37707c87b48916d99d3c96e5ccc7521 |
+| `shell/keys/f.svg` | wasm/shell at 8bb1f8c | copied | 21397013fbe89f50da30bcbe3c43a5b1226f918e31378090538ada6991afb0e9 |
+| `shell/keys/f1.svg` | wasm/shell at 8bb1f8c | copied | d3852611e7b97eae8eb7e2336ae45987bc845749f414b473f27929a39cdd4c8d |
+| `shell/keys/f10.svg` | wasm/shell at 8bb1f8c | copied | eff0d8fba1e77fa7d0f8bfb47266cfa3e795a1810e54eea1f3b3f724f686a91a |
+| `shell/keys/f11.svg` | wasm/shell at 8bb1f8c | copied | 3bcebc4d09571e5699ffead2c7a79dcdeec1b64d485236bfd00c9494cd3592b6 |
+| `shell/keys/f12.svg` | wasm/shell at 8bb1f8c | copied | f63ab25cfda70457f03411811edd6b350db3235fad0d8162810acb180416e756 |
+| `shell/keys/f2.svg` | wasm/shell at 8bb1f8c | copied | 5f3443e38e133f74c42c4db8da1f8af1cc3603eb0f7367f8a8be9158c6487503 |
+| `shell/keys/f3.svg` | wasm/shell at 8bb1f8c | copied | 12b50f636fa23b3532df10ccfba725cc889c007231186c9d6432091922ad1122 |
+| `shell/keys/f4.svg` | wasm/shell at 8bb1f8c | copied | ebca95ff04fd6b5d358444b67d55ff541a79e75078d350f229a0820e32fe0f2e |
+| `shell/keys/f5.svg` | wasm/shell at 8bb1f8c | copied | 4e66602bb80b5eeddbfa7b43e4fe362b236ebe2db15031bcc500f3a7279bfd67 |
+| `shell/keys/f6.svg` | wasm/shell at 8bb1f8c | copied | aed95d4922521c19d62f04a5835d2e7fdac881462641cbb014d6dc3ecaeff085 |
+| `shell/keys/f7.svg` | wasm/shell at 8bb1f8c | copied | d7782fb892e5a9bc973f4d2f0ec192cc0c7d2cc58b089c25f358d3ce7b01d3e6 |
+| `shell/keys/f8.svg` | wasm/shell at 8bb1f8c | copied | 12de2ed0e4659223d87db522d0efe4010e1528aaa33dc1fb8f239a640c811ea7 |
+| `shell/keys/f9.svg` | wasm/shell at 8bb1f8c | copied | 7683975aa73ebbd9d1a4349bb3680363679f053772106c0ed6da5dda773d0800 |
+| `shell/keys/g.svg` | wasm/shell at 8bb1f8c | copied | 2b74500f889626de039a86a8e3e534beec3d16a9119a1a5897218d8815740a60 |
+| `shell/keys/h.svg` | wasm/shell at 8bb1f8c | copied | e93b45d021d191ee17ec77ebd56093bbb072d89421cc69c9b86ff1e09837ff23 |
+| `shell/keys/home.svg` | wasm/shell at 8bb1f8c | copied | 427ebcc68a9e2cbc8db8ab86d0b14d28e30cb30ec2d2a188f254d6d894482ad9 |
+| `shell/keys/i.svg` | wasm/shell at 8bb1f8c | copied | a10fee339322b0ea4ee53860a0a577e5aaeaa57eeeee3e0c003bfc41ed71f760 |
+| `shell/keys/insert.svg` | wasm/shell at 8bb1f8c | copied | 6706a117b2cc34d6c53be153419cbb89f09b6d60f797bc8f6dc7079c35bdbad9 |
+| `shell/keys/j.svg` | wasm/shell at 8bb1f8c | copied | 0cecd9838950c0475d98e64a1a31fe62d5ff9d49044379611187f930098574e8 |
+| `shell/keys/k.svg` | wasm/shell at 8bb1f8c | copied | 663f17393897b64be67466f36ae98f9b56101486da587481d6775c2c64806112 |
+| `shell/keys/keypad-0.svg` | wasm/shell at 8bb1f8c | copied | 2b536ead6454b2af3b1ed21aaa7ecf1bbadb7edc7e9667d04f51f215e588dd17 |
+| `shell/keys/keypad-1.svg` | wasm/shell at 8bb1f8c | copied | e6841bc3d16688b486146961d89efcd34e257a72ed969f6b1408f6c9a2438531 |
+| `shell/keys/keypad-2.svg` | wasm/shell at 8bb1f8c | copied | 6907014dbf84b9142cc0bf8ffda2bd54e569891fbdfd7f3d70550ba83661b7e1 |
+| `shell/keys/keypad-3.svg` | wasm/shell at 8bb1f8c | copied | bbfd7d344de93e912c42ea58cc2cedb8316f94d0792c480f6bc34fd6a95ccf69 |
+| `shell/keys/keypad-4.svg` | wasm/shell at 8bb1f8c | copied | eca45dd42e42097e4f341fb12edc6a7bab90ef92f155b3fdc6473c5847255ff1 |
+| `shell/keys/keypad-5.svg` | wasm/shell at 8bb1f8c | copied | 1cff7a7c2641be78c05fb2ff78afc154a7e58b9f85653d23a898833c5b2a1b78 |
+| `shell/keys/keypad-6.svg` | wasm/shell at 8bb1f8c | copied | 90dd0190fdb2ee9842f7a6e5a2afed0aa2256d3ce43568f3f721b9d09094b194 |
+| `shell/keys/keypad-7.svg` | wasm/shell at 8bb1f8c | copied | c716ea841c6024ea5de61cd6479a292cb55fc44208a7f81a947a1ab97ea75ebd |
+| `shell/keys/keypad-8.svg` | wasm/shell at 8bb1f8c | copied | 8f572d6f8c607ebd6245e3373cf8e947852e43e70da8a4249643190dd22421a7 |
+| `shell/keys/keypad-9.svg` | wasm/shell at 8bb1f8c | copied | 88e3c98b3aa9861fed9723552513311d91e62c6156a38baa06fb1a232fe279f5 |
+| `shell/keys/keypad-asterix.svg` | wasm/shell at 8bb1f8c | copied | 920c52c666b994a063114bcf475bd67c602c837cf27dbaf427e46dad2e7c4f4e |
+| `shell/keys/keypad-enter.svg` | wasm/shell at 8bb1f8c | copied | 28cbdda4535bcf6dadcfe07470234f7e8609761d32298a5c7d46647cb0af7024 |
+| `shell/keys/keypad-minus.svg` | wasm/shell at 8bb1f8c | copied | 7f996e6a877da14770198fccd6e9244a74b179a282c9d75da5b5ed3137353143 |
+| `shell/keys/keypad-period.svg` | wasm/shell at 8bb1f8c | copied | f7bbfbe0507e4b2a45d76735e5d4cea0dbd5f9583fda6cc7ea231985be032a7f |
+| `shell/keys/keypad-plus.svg` | wasm/shell at 8bb1f8c | copied | 7c81ee784c38c1528f9c26263d23bd4ff0c83349cf854f98cfd0eca53afd29c1 |
+| `shell/keys/keypad-slash.svg` | wasm/shell at 8bb1f8c | copied | ef170f5d9b66da569d5f457c4a43797030a6806ac0c2f385303a4201b5373c78 |
+| `shell/keys/l.svg` | wasm/shell at 8bb1f8c | copied | 1f80badac27868a1dd5ecfba99a6692e5802cee63e17b88cea97c15c85d325a6 |
+| `shell/keys/locks.svg` | wasm/shell at 8bb1f8c | copied | 211f26d38f71e4021574bbe2ffc52b093752092e27c79bb664db56d1d505f97c |
+| `shell/keys/m.svg` | wasm/shell at 8bb1f8c | copied | 54f1ae34c821c59ae4acf1e3c0cf468af1b1c47b9574eeeb8dc41c8b9486e5d3 |
+| `shell/keys/minus.svg` | wasm/shell at 8bb1f8c | copied | e42d4095f8feff7a63be66eb00172bd23b07ca9e10c8923ca69fb6d599264966 |
+| `shell/keys/n.svg` | wasm/shell at 8bb1f8c | copied | 5680e1a6082c2308756df05e4b4f5446f4b9ad7869efc58dc0578ded5ee8c9a5 |
+| `shell/keys/num-lock.svg` | wasm/shell at 8bb1f8c | copied | 59d9ee8151591bb8c8f3c67b50c25a0a6c9aa7246663070e2310c61aa3756d1a |
+| `shell/keys/o.svg` | wasm/shell at 8bb1f8c | copied | 833e2bb12a6fa545c8b40d431a9f2ceec45cbfd1b8e60c07d0054c8450c7aa51 |
+| `shell/keys/p.svg` | wasm/shell at 8bb1f8c | copied | c10edb8c3a06ee6073c65c27cae0b824e927411b6c175df0352157cdd50e77a2 |
+| `shell/keys/page-down.svg` | wasm/shell at 8bb1f8c | copied | 8b49fcab97922382d4bbb004965f95e6eef517c168dcbfade1798f6c258695da |
+| `shell/keys/page-up.svg` | wasm/shell at 8bb1f8c | copied | e2e0b38daefdebf5c4f9bc8818730ed1810fb91cc1a8ad7551689fe64c4ed57f |
+| `shell/keys/pause.svg` | wasm/shell at 8bb1f8c | copied | 3161a138f57e91a0f7314e3ee429ab230704692968c7edc7bb9530bb3952399e |
+| `shell/keys/period-gt.svg` | wasm/shell at 8bb1f8c | copied | fecac013ca07bf815d505c580bd95577f1b0b5fb4a9f5fb799f27331d649ab18 |
+| `shell/keys/power.svg` | wasm/shell at 8bb1f8c | copied | 4bfe9104a199e5ae3433225ec8a0e3e353ef6bbd441317e24471f3603f201094 |
+| `shell/keys/print.svg` | wasm/shell at 8bb1f8c | copied | 2d5d4ffff104ae8e3f4ed5c10573b2f8e026526acaab6dc18e399f64ccf74c8e |
+| `shell/keys/q.svg` | wasm/shell at 8bb1f8c | copied | fd4c42f7c34cdb3a94c58541fba2d0207d7ef16669c10c382cad32e6bcfc2a7c |
+| `shell/keys/r.svg` | wasm/shell at 8bb1f8c | copied | 6aa4a16661f0d35e47d6656dc3702bb798922d4f816245ff2e5eded0315b5d87 |
+| `shell/keys/s.svg` | wasm/shell at 8bb1f8c | copied | 2cbef8ae474335257e848d1ad0fc57747c76f37d0afeaf7e0b78b023787ddfb2 |
+| `shell/keys/scroll-lock.svg` | wasm/shell at 8bb1f8c | copied | 7ec01df1bb6399208700b43c33259a3709053051c9657d6cb667e9bf4fb8c06b |
+| `shell/keys/semicolon-dble.svg` | wasm/shell at 8bb1f8c | copied | 8cbc697a9b7352fcda64a65e9f4e2af3505c7521940b4eb5debe5a1ae56d4939 |
+| `shell/keys/shift-right.svg` | wasm/shell at 8bb1f8c | copied | d938ad19eb41763bc27d11b31a822c3247635685437097fc99ea7c80dcf39e00 |
+| `shell/keys/shift.svg` | wasm/shell at 8bb1f8c | copied | 1f2274fdaa61fbe3d9b1af629ecabe194d29ee5a9a6fe4cecc939e8a3bf8c411 |
+| `shell/keys/slash-questionmark.svg` | wasm/shell at 8bb1f8c | copied | b0683954c2af6daadd03e5f41776508326579ca79bd76c3d405ae4bdde591689 |
+| `shell/keys/sleep.svg` | wasm/shell at 8bb1f8c | copied | 0bd5ca7dc43c54ef59bf0905f3111f23d7434c3b37991baefe46c6b085bb1d60 |
+| `shell/keys/spacebar.svg` | wasm/shell at 8bb1f8c | copied | c07036ea207ae506cf0c4a9eeabbcabb65bd5141ab96baee77ebf9356829a1fd |
+| `shell/keys/specialkey-2.svg` | wasm/shell at 8bb1f8c | copied | 80363939c733d51f49343fcb21d68264489a3c1a8d5153520173985e0368e937 |
+| `shell/keys/t.svg` | wasm/shell at 8bb1f8c | copied | 3617603f6d690fa27b5f50d284b43b5c2bb32de60aef214f5fa3dedfa78bcef9 |
+| `shell/keys/tab.svg` | wasm/shell at 8bb1f8c | copied | 9ff2cb4b46b5c1f73437e3decff826964505d0806a9de381d2294855a1101b77 |
+| `shell/keys/u.svg` | wasm/shell at 8bb1f8c | copied | 8a945c15e5d142ab379d02a0c4cdb2c7bbb0ab6f63f86cc3931cf087e2556342 |
+| `shell/keys/v.svg` | wasm/shell at 8bb1f8c | copied | 8aaf446c02878c75227fd5342e25a9bcf9a70dad92fbfc148424a5cae1db00c7 |
+| `shell/keys/w.svg` | wasm/shell at 8bb1f8c | copied | 5eec3386d5bcc58edae1f68d25dbf65ba94c2e7920a0565ea2e35bfc97505234 |
+| `shell/keys/wake-up.svg` | wasm/shell at 8bb1f8c | copied | a2d8d073d7edc96a8c8dd2d82bcda446ba5d85496e362dd93480ef166e6b0fc4 |
+| `shell/keys/win.svg` | wasm/shell at 8bb1f8c | copied | 834e2249065861b0a55adc89e5458b36df2520443d5749f8785a6cfb8aaafd7a |
+| `shell/keys/x.svg` | wasm/shell at 8bb1f8c | copied | 1f632978aa83654d45dac8bd62283a8c5aaece929923428d67e0ec169a9725da |
+| `shell/keys/y.svg` | wasm/shell at 8bb1f8c | copied | 9f6447deba185b2ae021cf7f44f1dcd5cd8a881f388a359cf60f3e9204293c0e |
+| `shell/keys/z.svg` | wasm/shell at 8bb1f8c | copied | ee60e74760e727c61edb72d82d522458c21c6d6727e7164280e70659c7880477 |
+| `shell/native.js` | wasm/shell at 8bb1f8c | copied | 11353295570b0490a811aa8cd3a9d8f4a7f5f078e18a6bc835a607ec75cc0021 |
+| `shell/page.js` | wasm/shell at 8bb1f8c | copied | fcc1d28bdae52ec2c9b0fa97b1abd8df2e7cd53b785f8811fa908e88dd83c44e |
+| `shell/picture-size.js` | wasm/shell at 8bb1f8c | copied | 37c3b8673997cc64a18914bf23de4ce1145463ebdb848907fca9697f1b3019d2 |
+| `shell/pointer.js` | wasm/shell at 8bb1f8c | copied | af488c063a9ad7b8e1feb3229a12d0689324d0ff5e02362f43076937de8188d7 |
+| `shell/prefs.js` | wasm/shell at 8bb1f8c | copied | 65dace39609a3fbd8d15a069eefbc5c4d37d9ee8d3ee07fdddf64b94902cb5c8 |
+| `shell/sdl/audio.js` | wasm/shell at 8bb1f8c | copied | c2ae5b4f69ecd1c0a9a81c48d3f5423b7c741bb378bfc2b37c15c84a40641af0 |
+| `shell/sdl/fullscreen.js` | wasm/shell at 8bb1f8c | copied | 3a0b00e9e90ee42e4214520cdf85f37e4729acee59de4ded6a39bef4169d4a8e |
+| `shell/sdl/index.js` | wasm/shell at 8bb1f8c | copied | feed30862c3ea44c6099fd6f5eba9852ccea49c32e497c6152153ead96c3d165 |
+| `shell/sdl/pointer.js` | wasm/shell at 8bb1f8c | copied | 833ecb955b8b5202215f229eab4e988af33c62a67ed5d8438b9af375550a377d |
+| `shell/store.js` | wasm/shell at 8bb1f8c | copied | 560be0ef6545c1e9c5805afed45be4bb85e272531cf1ba99ee30d4141eaa35b8 |
+| `shell/style.css` | wasm/shell at 8bb1f8c | copied | c1173470708fa98bbac60ffa5725bfd3dd7bd0476b85f6a7eb2fbd425c699aad |
+| `shell/volumes.js` | wasm/shell at 8bb1f8c | copied | bdc670c45173fcb6ef96f3e61200f9dd20cd8af6752e8ae070f4efb3a3ef31de |
+| `shell/zip.js` | wasm/shell at 8bb1f8c | copied | de4400467b9b098cef90807ff9e0a4bd8c6935a802d1f31e7a71d2b22dba27bc |
+| `style.css` | wasm/web/style.css | copied | cc6bde8c3984fcbceb217fc3873d83ae0fdc00d10b28dcfe1458b9dd52a6238f |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `tga.js` | wasm/web/tga.js | copied | 55f14ba4f0fc0be5b1150d7e5efad521c5dfbc2e0ca9e7443db66901a4f38974 |
 | `title-banner.js` | wasm/web/title-banner.js | copied | 1b2ed13f4e62cc0fec3b838d5f641befe7363575bcb3c528a501a6927c7916b0 |
