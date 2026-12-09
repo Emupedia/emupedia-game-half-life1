@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// A ONE-TIME check, not a routine test: the capture of the mouse of the game bar on the real engine, Capture mouse (the button) and Capture mouse on click (Controls). It needs the game data (the
+// A ONE-TIME check, not a routine test: the capture of the mouse of the game bar on the real engine, Capture mouse (the button) and Capture mouse on click (Controls, Mouse Controls). It needs the game data (the
 // emupedia-data-halflife1 folder, an argument) and a Chrome, so it is not part of `node --test`; run it again when web/shell-config.js, the shell (wasm/shell) or the engine change.
 //
 //   node wasm/capture-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1]
 //
 // The calls of requestPointerLock are recorded (with the element and the options they had) wherever they come from, and so is the lock the browser gives (document.pointerLockElement).
 // For each entry, started with nothing kept, with the engine's menu closed (a click on Resume game):
-//   - Controls has Capture mouse on click, switched on, and the bar has the Capture mouse button;
+//   - Mouse Controls (in Controls) has Capture mouse on click, switched on, and the bar has the Capture mouse button;
 //   - on: a click on the game makes the engine ask for the lock, with raw movement (unadjustedMovement), and the browser gives it (where this Chrome can lock a pointer at all: a Chrome on a desktop of its own, with no one at the mouse, gives no lock even to a plain page, and then only the requests are checked);
 //   - off (the row clicked in the settings): a click on the game makes the engine ask and nothing reaches the browser, and no lock is made;
 //   - the Capture mouse button locks the pointer with raw movement though the setting is off, and the button shows it (aria-pressed) until the lock is let go.
@@ -95,9 +95,9 @@ try {
 		await letGo();                                                                                 // (the click that resumed the game may have been the one that locked the pointer)
 
 		// ---- Controls has the row, and the bar the button
-		const controls = await chrome.evaluate(`(async () => { ${PANEL} document.querySelector('#b-settings').click(); await wait(600); await open('Controls'); const rows = rowsOf(); return { rows, button: !!document.getElementById('b-capture'), pressed: document.getElementById('b-capture')?.getAttribute('aria-pressed') }; })()`);
+		const controls = await chrome.evaluate(`(async () => { ${PANEL} document.querySelector('#b-settings').click(); await wait(600); await open('Controls'); await open('Mouse Controls'); const rows = rowsOf(); return { rows, button: !!document.getElementById('b-capture'), pressed: document.getElementById('b-capture')?.getAttribute('aria-pressed') }; })()`);
 		const row = controls.rows.find((r) => r.label === 'Capture mouse on click');
-		check(`${entry}: Controls has Capture mouse on click, switched on, and the bar has the Capture mouse button`, !!row && row.on && controls.button && controls.pressed === 'false', JSON.stringify({ row, button: controls.button, pressed: controls.pressed }));
+		check(`${entry}: Mouse Controls has Capture mouse on click, switched on, and the bar has the Capture mouse button`, !!row && row.on && controls.button && controls.pressed === 'false', JSON.stringify({ row, button: controls.button, pressed: controls.pressed }));
 		await chrome.evaluate(`document.querySelector('#b-settings').click()`);                         // (the panel is closed)
 		await sleep(600);
 
@@ -122,7 +122,7 @@ try {
 		await letGo();
 
 		// ---- off, from the row in the settings
-		await chrome.evaluate(`(async () => { ${PANEL} document.querySelector('#b-settings').click(); await wait(600); await open('Controls'); [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === 'Capture mouse on click').click(); await wait(300); document.querySelector('#b-settings').click(); await wait(500); })()`);
+		await chrome.evaluate(`(async () => { ${PANEL} document.querySelector('#b-settings').click(); await wait(600); await open('Controls'); await open('Mouse Controls'); [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === 'Capture mouse on click').click(); await wait(300); document.querySelector('#b-settings').click(); await wait(500); })()`);
 		const kept = await chrome.evaluate(`localStorage.getItem('half-life.autocapture')`);
 		await state();
 		await clickAt(game.x, game.y);
@@ -140,7 +140,7 @@ try {
 		await letGo();
 		const released = await state();
 		check(`${entry}: the button is not pressed any more when the lock is let go`, released.locked === null && released.pressed === 'false', JSON.stringify(released));
-		await chrome.evaluate(`(async () => { ${PANEL} document.querySelector('#b-settings').click(); await wait(600); await open('Controls'); [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === 'Capture mouse on click').click(); await wait(300); localStorage.removeItem('half-life.autocapture'); })()`);
+		await chrome.evaluate(`(async () => { ${PANEL} document.querySelector('#b-settings').click(); await wait(600); await open('Controls'); await open('Mouse Controls'); [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === 'Capture mouse on click').click(); await wait(300); localStorage.removeItem('half-life.autocapture'); })()`);
 	}
 } catch (error) {
 	console.error(`check failed: ${error.stack || error.message}`);

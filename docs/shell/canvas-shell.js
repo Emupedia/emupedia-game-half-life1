@@ -37,8 +37,9 @@ import { createNativeCapture } from './capture.js';
  *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
  *                         (watch: ms between two reads of get() while the game runs, for a game that moves them itself: the sliders follow it)
  * options.aspect          true: the game has an Aspect ratio (aspect.js): the Aspect ratio row and bar button, and Widescreen filler, for the bars it makes (needs options.picture.size)
- * options.capture         true: the game locks the pointer itself (SDL does), and the shell keeps the Capture mouse button of the bar and Controls, Capture mouse on click (capture.js): every lock
- *                         is raw (requestRawPointerLock), and with the setting off only the button captures the mouse
+ * options.capture         true: the game locks the pointer itself (SDL does), and the shell keeps the Capture mouse button of the bar and, in Controls, Mouse Controls, Capture mouse on click and
+ *                         Raw input (capture.js): every lock is raw (requestRawPointerLock) unless Raw input is off, and with Capture mouse on click off only the button captures the mouse.
+ *                         An object, { raw: { get(), set(on) } }, for a game that keeps Raw input itself (get answers a boolean, or null while it cannot)
  * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
  * options.forget          see createPage (page.js): confirm, clear
  * options.fullscreenKeys  see createPage (page.js): the keys Keyboard Lock is asked for in fullscreen (default: Escape)
@@ -77,7 +78,7 @@ export function createCanvasShell(options) {
   // lockOnFullscreen: the game may start fullscreen itself (its own Video menu), and the keys are to be the game's then too
   const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys, lockOnFullscreen: true });
   const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });
-  if (options.capture) createNativeCapture(core);                // (before the game starts: its requests for the pointer lock come through it)
+  if (options.capture) createNativeCapture(core, typeof options.capture === 'object' ? options.capture : {});                // (before the game starts: its requests for the pointer lock come through it)
   const bound = volumes ? bindVolumes(options.volumes, globalThis.document, { watch: options.volumesWatch }) : null;
   const kit = options.sdl ? installSdlKit({ frame: core.el.frame }) : null;
   if (kit) {
