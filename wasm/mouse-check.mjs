@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// A ONE-TIME check, not a routine test: Mouse Controls of the game bar (Controls) on the real engine: each row of the game's own mouse settings (web/mouse-rows.js) against what the engine has, Raw input (the
+// A ONE-TIME check, not a routine test: Mouse controls of the game bar (Controls) on the real engine: each row of the game's own mouse settings (web/mouse-rows.js) against what the engine has, Raw input (the
 // shell's setting of how the browser is asked for the lock, and the engine's m_rawinput), and what those settings do to the view. It needs the game data (the emupedia-data-halflife1 folder, an argument) and a
 // Chrome, so it is not part of `node --test`; run it again when web/mouse-rows.js, web/shell-config.js, the shell (wasm/shell) or the engine or its client change.
 //
 //   node wasm/mouse-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hc] [--keep=<folder for the pictures>]
 //
-// The panel is used as a player uses it (the gear, Controls, Mouse Controls, rows by their labels). Every value that the panel shows after a click is read from the engine when the panel is drawn (the cvar),
+// The panel is used as a player uses it (the gear, Controls, Mouse controls, rows by their labels). Every value that the panel shows after a click is read from the engine when the panel is drawn (the cvar),
 // so a row that shows the change is a row whose command reached the engine. For each entry, started with nothing kept:
 //   - the list: Mouse sensitivity, Reverse mouse, Mouse filter, Raw input, Capture mouse on click, then (after a separator) Redefine mouse buttons;
 //   - the start, as the engine makes it: sensitivity 3, Reverse mouse off, Mouse filter off, Raw input on;
@@ -96,11 +96,11 @@ try {
 		await chrome.evaluate(PANEL);
 		await chrome.evaluate(`(async () => { document.querySelector('#b-settings').click(); await window.__wait(600); await window.__open('Controls'); })()`);
 		const inControls = (await rows()).map((r) => r.label);
-		await chrome.evaluate(`window.__open('Mouse Controls')`);
+		await chrome.evaluate(`window.__open('Mouse controls')`);
 		let list = await rows();
 		await shot(`mouse-${entry}-1-start`);
-		check(`${entry}: Controls has Mouse Controls`, inControls.includes('Mouse Controls') && !inControls.includes('Redefine mouse buttons') && !inControls.includes('Capture mouse on click'), JSON.stringify(inControls));
-		check(`${entry}: Mouse Controls lists the game's mouse settings, Raw input, Capture mouse on click and, last, Redefine mouse buttons`,
+		check(`${entry}: Controls has Mouse controls`, inControls.includes('Mouse controls') && !inControls.includes('Redefine mouse buttons') && !inControls.includes('Capture mouse on click'), JSON.stringify(inControls));
+		check(`${entry}: Mouse controls lists the game's mouse settings, Raw input, Capture mouse on click and, last, Redefine mouse buttons`,
 			same(list.map((r) => r.label), ['Mouse sensitivity', 'Reverse mouse', 'Mouse filter', 'Raw input', 'Capture mouse on click', 'Redefine mouse buttons']), JSON.stringify(list.map((r) => r.label)));
 		check(`${entry}: it starts as the engine does: sensitivity 3, Reverse mouse off, Mouse filter off, Raw input on`,
 			row(list, 'Mouse sensitivity').value === '3' && !row(list, 'Reverse mouse').on && !row(list, 'Mouse filter').on && row(list, 'Raw input').on && row(list, 'Capture mouse on click').on, JSON.stringify(list));
@@ -220,5 +220,5 @@ try {
 	await chrome.close();
 	await new Promise((resolve) => site.close(resolve));
 }
-console.log(failed ? '\nMISS: see above' : '\nMouse Controls shows and sets what the engine has, and the settings do what they say');
+console.log(failed ? '\nMISS: see above' : '\nMouse controls shows and sets what the engine has, and the settings do what they say');
 process.exit(failed ? 1 : 0);

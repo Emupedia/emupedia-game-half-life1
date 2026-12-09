@@ -40,7 +40,8 @@ node wasm/heading-travel-check.mjs     # one-time, when the menu library (recipe
 node wasm/cursor-check.mjs            # one-time, when web/menu-cursor.js, the menu library (recipe/patches/mainui-software-cursor.patch) or the shell's capture change: the arrow that the engine's menu draws while the page holds the mouse (the lock is faked), on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/main-menu-check.mjs        # one-time, when the menu library (recipe/patches/mainui-no-previews.patch) or the layout of its main menu change: the buttons of the main menu on the real engine, and Quit in the row that Previews had (--data=<folder>, --keep=<folder>, --expect=<number of buttons>)
 node wasm/hover-check.mjs            # one-time, when the menu library (recipe/patches/mainui-font-cell-bottom.patch) or its fonts change: a lit button of the main menu and of Save/load game draws nothing under its lettering, on the real engine (--data=<folder>, --keep=<folder>, --size=<width,height>)
-node wasm/mouse-check.mjs            # one-time, when web/mouse-rows.js or the game bar's Mouse Controls change: Mouse Controls on the real engine, each row against the cvar it sets (--data=<folder>, --keep=<folder>)
+node wasm/mouse-check.mjs            # one-time, when web/mouse-rows.js or the game bar's Mouse controls change: Mouse controls on the real engine, each row against the cvar it sets (--data=<folder>, --keep=<folder>)
+node wasm/controls-check.mjs         # one-time, when web/gamepad-rows.js, web/game-rows.js, the engine patch recipe/patches/engine-cvar-export.patch or the game bar's Controls change: the four lists, Gamepad controls and the Game section's Crosshair and Auto-aim on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
@@ -136,16 +137,24 @@ stay, that what is stale is removed, that a write fails all or nothing, that the
 Copies kept before the sound smoothing came back (version 2 of the stored copy, below) hold `s_lerping "0"`: the engine wrote its default into every config.cfg while the setting did
 nothing. The first visit after the change drops that line from the copy once, so the engine's default applies; what a player sets from then on is kept like any other setting.
 
-**Mouse Controls** (the game bar's Controls, `web/mouse-rows.js`, `web/shell-config.js`). Redefine mouse buttons, Capture mouse on click and Raw input are the shell's (`wasm/shell/web/capture.js`, `bar.js`); the page adds the
+**Mouse controls** (the game bar's Controls, `web/mouse-rows.js`, `web/shell-config.js`). Redefine mouse buttons, Capture mouse on click and Raw input are the shell's (`wasm/shell/web/capture.js`, `bar.js`); the page adds the
 mouse settings of the game's own Advanced controls screen that change what the mouse does in this build, on the same cvars, so that the two screens agree: Mouse sensitivity (`sensitivity`, 0 to 20), Reverse mouse (a negative
 `m_pitch`) and Mouse filter (`look_filter`, and `m_filter` with it). The panel reads them from the engine when it is drawn (from the saved config.cfg until the engine is up), and a change is a console command; the game's
-screen reads the cvars when it opens and writes them when it closes. Not in the game bar: Crosshair and Auto-aim, which are not about the mouse, and Mouse look, Look spring and Look strafe, which change nothing here: the
+screen reads the cvars when it opens and writes them when it closes. Not in the game bar: Mouse look, Look spring and Look strafe, which change nothing here: the
 client of this page (hlsdk-portable) has the engine collect the mouse itself (`IN_ClientLookEvent`; `IN_CollectInput` in the engine turns the view with `m_pitch`, `m_yaw`, `look_filter` and the sensitivity) and never asks
 the client's `in_mlook` button, `lookspring` or `lookstrafe`; on the real engine the view turned by the same picture with the button up and down and with lookstrafe on, while the sensitivity (0 gives no turn) and the sign of
 `m_pitch` changed it. Raw input is the shell's setting of how the browser is asked for the lock (`unadjustedMovement`, below) and the engine's `m_rawinput` as well: the page says `capture: { raw }`
 (`web/shell-config.js`), the cvar is the value while the engine is up, a choice made before it was up reaches the cvar when it starts (`web/app.js`), and the engine's own checkbox changes what the next lock asks for.
 (The engine reads `m_rawinput` only on Windows builds; in this build the cvar changes nothing in the engine itself, and the browser's lock is where Raw input matters.) `node wasm/mouse-check.mjs` checks the rows on the real
 engine.
+
+**Controls and the Game section** (the game bar, `web/shell-config.js`). Controls is four lists in this order, each a row that opens a list of its own: Mouse controls (above), Keyboard controls (Redefine keyboard keys), Touch controls
+(Show controls) and Gamepad controls. Gamepad controls (`web/gamepad-rows.js`) are the settings of the game's own Gamepad screen, on the same cvars, so that the two screens agree (the check opens the game's screen after the bar has
+changed them): the axis binding map, six axes (`joy_axis_binding`, a string with a letter for each axis, `sfpyrl` at the start: Side, Forward, Yaw, Pitch, Right Trigger, Left Trigger, or Not bound; the game's screen writes `p` for
+its Yaw and `y` for its Pitch, as the engine names its horizontal look pitch), the built-in on-screen keyboard (`osk_enable`), and the sensitivity of Side and Forward (0 to 1), Look X and Look Y (0 to 200; `joy_side`, `joy_forward`,
+`joy_pitch`, `joy_yaw`) with an Invert for each (the cvar is negative). The binding is text, which `Wasm_CvarValue` cannot give: `Wasm_CvarString` of `engine-cvar-export.patch` reads it. The Game section starts with Crosshair (the
+engine's `crosshair`) and Auto-aim (`sv_aim` of the game), the two settings of the Advanced controls screen that are not about the mouse (`web/game-rows.js`), then In-game menu and Saved Data. `node wasm/controls-check.mjs` checks
+all this on the real engine.
 
 The mouse. In Chrome on Windows the browser's pointer lock works out how far the mouse moved from the cursor, which it keeps putting back in the middle of the window, and a quick move
 arrives as single events of hundreds of pixels. A console check on this page (a listener for `mousemove`, with the mouse locked) saw events of 490, 670 and 150 to 290 pixels in

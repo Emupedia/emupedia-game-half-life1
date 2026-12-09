@@ -81,6 +81,7 @@ test('raw.js, xash.wasm and libmenu.wasm come from the rebuilt engine, the other
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libref_webgl2.wasm'), 'utf8'), 'content of xash3d/libref_webgl2.wasm');
 	const rows = fs.readFileSync(report, 'utf8').split('\n');
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /functions to read a cvar and its text/);
 	const menu = rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |'));
 	assert.match(menu, /mainui-font-blur\.patch/);
 	assert.match(menu, /mainui-button-art\.patch/);

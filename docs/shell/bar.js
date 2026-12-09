@@ -28,7 +28,9 @@ const asset = (name) => new URL(name, import.meta.url).href;
 const TEXTS = {
   video: 'How the picture is made and shown: the scaler and its scale, the renderer, scanlines, the frame rate and the sub-pixel scroll.',
   sound: 'The volume.',
-  controls: 'How the game is steered, which keys do what, and the mouse: its buttons, how a click captures it and how the game reads it.',
+  controls: 'How the game is steered: what the mouse, the keyboard, a touch screen and a gamepad do, and how the game reads them.',
+  keyboard: 'Which key does what in the game.',
+  gamepad: 'How a gamepad steers the game: which axis does what, and how sensitive each is.',
   mouse: 'What the buttons of the mouse do, whether a click on the game captures the mouse, and how the game reads it.',
   rawInput: 'On (the default): while the mouse is captured, the browser gives the game what the mouse itself moved, with no cursor and none of the acceleration of the system, so that the view follows the hand the same at any speed. Off: the movement is what the system makes of it, with its pointer acceleration. It takes effect the next time the mouse is captured. Kept in this browser, and in Export data.',
   interface: 'How the page looks around the picture: the FPS counter, the widescreen filler, the UI Scale of the game bar and these menus, whether the game bar stays visible, and whether closing the page asks first.',
@@ -815,16 +817,24 @@ function describeControls(d) {
     const off = steer.disabled || [...steer.options].every((o) => o.disabled);
     d.push({ kind: 'go', label: labelOf(steer), value: off ? '—' : chosen(steer), disabled: off, help: helpOf(steer), act: () => { view = { label: labelOf(steer), select: steer, parent: view }; render(true); } });
   }
+  if (hasMouseControls()) d.push(goRow('Mouse controls', 'mousecontrols', '', T.mouse));
+  if (hasKeyboardControls()) d.push(goRow('Keyboard controls', 'keyboardcontrols', '', T.keyboard));
   const show = sel('touchmode');
   if (show) d.push({ kind: 'go', label: 'Touch controls', value: chosen(show), help: 'The joystick and buttons for phones and tablets: when they show, how sensitive the joystick is, and which on-screen keyboard comes up.', act: () => { view = { label: 'Touch controls', bind: 'touch', parent: view }; render(true); } });
-  if (gameKeysOn()) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: 'Choose the keys of each action: two for most of them. A key does one thing, so a key that another action has is taken from it.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'gamekeys', parent: view }; render(true); } });
-  if (KEY_ACTIONS.length) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: remap.keysHelp || 'Choose the key of each action.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'keys', parent: view }; render(true); } });
-  if (hasMouseControls()) d.push(goRow('Mouse Controls', 'mousecontrols', '', T.mouse));
+  if (menu.gamepad?.rows) d.push(goRow('Gamepad controls', 'gamepadcontrols', '', menu.gamepad.help || T.gamepad));
   return d;
 }
-// whether Mouse Controls has anything in it: the buttons of the mouse that can be remapped, a click that captures it, the raw input of that capture, and what the game adds (menu.mouse.rows)
+// whether Keyboard controls has anything in it: the keys of the game that can be remapped
+const hasKeyboardControls = () => gameKeysOn() || KEY_ACTIONS.length > 0;
+// the Keyboard controls list, inside Controls: Redefine keyboard keys
+function describeKeyboardControls(d) {
+  if (gameKeysOn()) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: 'Choose the keys of each action: two for most of them. A key does one thing, so a key that another action has is taken from it.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'gamekeys', parent: view }; render(true); } });
+  if (KEY_ACTIONS.length) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: remap.keysHelp || 'Choose the key of each action.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'keys', parent: view }; render(true); } });
+  return d;
+}
+// whether Mouse controls has anything in it: the buttons of the mouse that can be remapped, a click that captures it, the raw input of that capture, and what the game adds (menu.mouse.rows)
 const hasMouseControls = () => !!((gameKeysOn() && gameKeys.mouse?.buttons.length) || MOUSE_BUTTONS.length || sel('b-autocapture') || core.rawInput || menu.mouse?.rows);
-// the Mouse Controls list, inside Controls: the rows of the game itself first (its sensitivity, its mouse filter ...), then how the mouse is read and captured (Raw input, Capture mouse on click), and,
+// the Mouse controls list, inside Controls: the rows of the game itself first (its sensitivity, its mouse filter ...), then how the mouse is read and captured (Raw input, Capture mouse on click), and,
 // after a separator, what its buttons do
 function describeMouseControls(d) {
   menu.mouse?.rows?.(d, ui);
@@ -958,6 +968,16 @@ function describeMouse(d) {
   }
   d.push({ kind: 'sep' });
   d.push({ kind: 'action', label: 'Reset the buttons', help: T.resetMouse, act: resetMouse });
+  return d;
+}
+// a row that opens a list of choices that the game keeps itself (a cvar of its engine, which the settings model has no control for): { label, value (what the row shows), help, choices() }, where choices() answers
+// the choices as they are now, each { label, help, checked, set() }. A choice is made at once and the list stays, with the mark moved, as the list of a dropdown does; the way back shows the new value, when the
+// game draws the row again.
+function choiceRow({ label, value, help, choices }) {
+  return { kind: 'go', label, value, help, act: () => { view = { label, parent: view, options: choices }; render(true); } };
+}
+function describeOptions(d) {
+  for (const choice of view.options()) d.push({ kind: 'opt', label: choice.label, checked: choice.checked, help: choice.help || '', act: () => { choice.set(); render(); } });
   return d;
 }
 function describeChoice(d) {
@@ -1100,9 +1120,12 @@ function describe() {
     if (view.bind === 'gamemouse') return describeGameMouse(d);
     if (view.mouseChoice !== undefined) return describeGameMouseChoice(d);
     if (view.bind === 'mousecontrols') return describeMouseControls(d);
+    if (view.bind === 'keyboardcontrols') return describeKeyboardControls(d);
+    if (view.bind === 'gamepadcontrols') return menu.gamepad.rows(d, ui);
     if (view.bind === 'mouse') return describeMouse(d);
     if (view.bind === 'game') return menu.game.rows(d, ui);
     if (view.bind) return menu.views[view.bind](d, ui);
+    if (view.options) return describeOptions(d);
     if (view.choice) return describeChoice(d);
     const select = view.select;
     if (select.id === 'control' && armed.startsWith('control:')) {
@@ -1143,7 +1166,7 @@ function describe() {
   if (document.body.dataset.storage === 'problem') d.push({ kind: 'note', label: $('#help-storage').textContent });
   // (a section is listed when the game has something in it: a game with its own canvas has no scaler, no steering and no keys of an INI file to show)
   const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness', 'picturesize'].some((name) => sel(name));
-  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn() || hasMouseControls();
+  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn() || hasMouseControls() || !!menu.gamepad?.rows;
   for (const section of SECTIONS) {
     if (section === 'video') {
       if (!hasVideo) continue;
@@ -1244,7 +1267,7 @@ const ICON_OF = {
   'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'invader', 'User Interface': 'sliders', 'About': 'info',
   'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'ratio', 'Scale': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
-  'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Mouse Controls': 'mouse', 'Raw input': 'target', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
+  'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Mouse controls': 'mouse', 'Keyboard controls': 'keyboard', 'Gamepad controls': 'gamepad', 'Raw input': 'bolt', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
   'Saved Data': 'save', 'Export data': 'download', 'Import data…': 'upload', 'Forget data': 'trash',
   'FPS counter': 'gauge', 'Widescreen filler': 'wide', 'Capture mouse on click': 'capture', 'UI Scale': 'expand', 'Bar position': 'dock', 'Minimal game bar': 'minibar', 'Minimal bar corner': 'corner', 'Keep game bar visible': 'pin', 'Ask before closing the page': 'shield', 'On-screen keyboard': 'keyboard',
@@ -1608,7 +1631,7 @@ gear.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen())
 
 // ---- what the game's own rows are made with ----------------------------------------------------------------------------------------------------------------
 const ui = {
-  sel, labelOf, helpOf, chosen, textOf, selectRow, toggleRow, sliderRow, goRow, dataRows, restartRow,
+  sel, labelOf, helpOf, chosen, textOf, selectRow, toggleRow, sliderRow, goRow, choiceRow, dataRows, restartRow,
   render: (force) => render(force),
   closePanel: (focusCanvas) => closePanel(focusCanvas),
   /** Opens a view: { label, bind } (one of menu.views) or { label, select } (the choices of a dropdown); the back row returns to where it was opened. */

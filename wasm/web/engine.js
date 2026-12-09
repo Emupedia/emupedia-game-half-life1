@@ -20,8 +20,8 @@ const restoreFirst = (saves) => (Module) => {
 	saves.restore(Module.FS).finally(() => Module.removeRunDependency('saves'));
 };
 
-/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), cvar(name), savedGames(), saveSettings(), FS }: a console command typed into the running engine,
- * what a key does there (by the engine's name for it), the value of a cvar there now, the games it has saved (name and size of each), the engine's settings written and a copy kept at once, and its file system.
+/** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), cvar(name), cvarText(name), savedGames(), saveSettings(), FS }: a console command typed into the running engine,
+ * what a key does there (by the engine's name for it), the value of a cvar there now and its text, the games it has saved (name and size of each), the engine's settings written and a copy kept at once, and its file system.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
@@ -45,6 +45,15 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 				return engine.ccall('Wasm_CvarValue', 'number', ['string'], [name]);
 			} catch {
 				return NaN;
+			}
+		};
+		// the text of a cvar (Wasm_CvarString, of recipe/patches/engine-cvar-export.patch as well: the gamepad's axis binding, joy_axis_binding, is one): null where the engine has none, or has not the function
+		const cvarText = (name) => {
+			try {
+				const text = engine.ccall('Wasm_CvarString', 'string', ['string'], [name]);
+				return typeof text === 'string' && text !== '' ? text : null;
+			} catch {
+				return null;
 			}
 		};
 		// the games the engine has saved (valve/save/NAME.sav, with NAME.bmp beside each), by name, with the size of each file: [] where the folder is not there yet
@@ -103,7 +112,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					this.FS.mkdir('/rwdir');
 					up = true;
 					watch();
-					resolve({ command, binding, cvar, savedGames, saveSettings, FS: this.FS });
+					resolve({ command, binding, cvar, cvarText, savedGames, saveSettings, FS: this.FS });
 				} catch (error) {
 					reject(error);
 				}

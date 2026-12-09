@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forgetEverything, halfLifeShell, readCvar } from '../web/shell-config.js';
+import { forgetEverything, halfLifeShell, readCvar, readCvarText } from '../web/shell-config.js';
 import { GAMES } from '../web/games.js';
 import { saveStore } from '../web/saves.js';
 
@@ -75,7 +75,7 @@ test("the shell keeps the capture of the mouse: the Capture mouse button and Cap
 	assert.equal(options().capture.raw.get(), null);
 });
 
-test("Controls has Mouse Controls with the game's own mouse rows (mouse-rows.js), on the engine's cvars, and their icons are the shell's", () => {
+test("Controls has Mouse controls with the game's own mouse rows (mouse-rows.js), on the engine's cvars, and their icons are the shell's", () => {
 	const live = { sensitivity: 5, m_pitch: -0.022, look_filter: 0 };
 	const typed = [];
 	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => live[name] ?? NaN } });
@@ -222,11 +222,13 @@ test('the data of the page, the Game section that has it, the words of Ask befor
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
 	// (In-game menu, which opens the Renderer and the switches of the menu's background and title, then Saved Data, which opens the saved games and Export, Import and Forget, as Raptor's Game section has it)
-	assert.deepEqual([rows[0].go, rows[0].bind, rows[0].value], ['In-game menu', 'ingame', '']);
-	assert.match(rows[0].help, /menu/);
-	assert.deepEqual(rows[1], { kind: 'sep' });
-	assert.deepEqual([rows[2].go, rows[2].bind, rows[2].value], ['Saved Data', 'saved', 'no saved games']);
-	assert.equal(rows.length, 3);
+	assert.deepEqual(rows.slice(0, 2).map((r) => [r.kind, r.label]), [['toggle', 'Crosshair'], ['toggle', 'Auto-aim']]);          // (the game's own settings that are not about the mouse come first, game-rows.js)
+	assert.deepEqual(rows[2], { kind: 'sep' });
+	assert.deepEqual([rows[3].go, rows[3].bind, rows[3].value], ['In-game menu', 'ingame', '']);
+	assert.match(rows[3].help, /menu/);
+	assert.deepEqual(rows[4], { kind: 'sep' });
+	assert.deepEqual([rows[5].go, rows[5].bind, rows[5].value], ['Saved Data', 'saved', 'no saved games']);
+	assert.equal(rows.length, 6);
 	// the list that In-game menu opens: the Renderer (Fonts or Bitmaps), then the switches of the HD backgrounds and the animated game title
 	assert.deepEqual(o.bar.menu.views.ingame([], { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}` }), ['row of menulook', 'switch of hdbackground', 'switch of animatedtitle']);
 	assert.match(o.bar.menu.game.help, /[Ss]aved games/);
@@ -275,12 +277,62 @@ test('Saved Data says how many games the engine has saved, and opens a view of t
 	assert.equal(rows.at(-1).value, 'no saved games');
 });
 
+test("Crosshair and Auto-aim head the Game section: the engine's crosshair and the game's sv_aim, read from the engine, from the saved config.cfg until it is up, and set by command", () => {
+	const live = { crosshair: 0, sv_aim: 1 };
+	const typed = [];
+	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => live[name] ?? NaN }, settingsText: () => null });
+	const rows = [];
+	o.bar.menu.game.rows(rows, { sel: () => null, goRow: GO_ROW, render() {} });
+	assert.deepEqual(rows.slice(0, 2).map((r) => [r.label, r.value]), [['Crosshair', 'Off'], ['Auto-aim', 'On']]);
+	rows[0].act();
+	rows[1].act();
+	assert.deepEqual(typed, ['crosshair 1', 'sv_aim 0']);
+	const saved = halfLifeShell({ canvas: {}, engine: { command() {}, cvar: () => NaN }, settingsText: () => written('crosshair "0"\r\nsv_aim "0"') });
+	const savedRows = [];
+	saved.bar.menu.game.rows(savedRows, { sel: () => null, goRow: GO_ROW, render() {} });
+	assert.deepEqual(savedRows.slice(0, 2).map((r) => [r.label, r.value]), [['Crosshair', 'Off'], ['Auto-aim', 'Off']]);
+	assert.deepEqual(['Crosshair', 'Auto-aim'].map((label) => o.bar.menu.icons[label]), ['target', 'steer']);
+});
+
+test("Controls has Gamepad controls: the rows of the game's own Gamepad screen (gamepad-rows.js), with the axis binding read as the engine's text, or the saved config.cfg's until it is up", () => {
+	const typed = [];
+	const ui = { choiceRow: (spec) => ({ kind: 'go', ...spec }), render() {} };
+	const live = { joy_side: -1, joy_forward: 0.5, joy_pitch: 100, joy_yaw: 120, osk_enable: 1 };
+	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => live[name] ?? NaN, cvarText: (name) => (name === 'joy_axis_binding' ? 's0yp0l' : null) }, settingsText: () => null });
+	assert.match(o.bar.menu.gamepad.help, /gamepad/i);
+	const d = o.bar.menu.gamepad.rows([], ui);
+	assert.deepEqual(['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4', 'Axis 5', 'Axis 6'].map((label) => d.find((r) => r.label === label).value), ['Side', 'Not bound', 'Pitch', 'Yaw', 'Not bound', 'Left Trigger']);
+	assert.equal(d.find((r) => r.label === 'Invert side').value, 'On');
+	assert.equal(d.find((r) => r.label === 'Builtin on-screen keyboard').value, 'On');
+	d.find((r) => r.label === 'Axis 2').choices().find((c) => c.label === 'Forward').set();
+	assert.deepEqual(typed, ['joy_axis_binding sf' + 'yp0l']);
+	// the saved config until the engine is up
+	const saved = halfLifeShell({ canvas: {}, engine: { command() {}, cvar: () => NaN }, settingsText: () => written('joy_axis_binding "fsyp0l"\r\njoy_pitch "-30"') });
+	const rows = saved.bar.menu.gamepad.rows([], ui);
+	assert.equal(rows.find((r) => r.label === 'Axis 1').value, 'Forward');
+	assert.equal(rows.find((r) => r.label === 'Look X').get(), 30);
+	assert.equal(rows.find((r) => r.label === 'Invert Look X').value, 'On');
+	// the icons are the shell's: a gamepad has the joystick, a sensitivity the gauge, an Invert the vertical arrows
+	const icons = o.bar.menu.icons;
+	assert.deepEqual(['Axis 1', 'Axis 6', 'Side', 'Look Y', 'Invert side', 'Invert Look Y', 'Builtin on-screen keyboard'].map((label) => icons[label]), ['joystick', 'joystick', 'gauge', 'gauge', 'vmove', 'vmove', 'keyboard']);
+});
+
+test('the text of a setting of a config the engine wrote (the axis binding of the gamepad), and null where there is none', () => {
+	const text = written('joy_axis_binding "sfpyrl"\r\njoy_side "1"\r\nempty ""');
+	assert.equal(readCvarText(text, 'joy_axis_binding'), 'sfpyrl');
+	assert.equal(readCvarText(text, 'JOY_SIDE'), '1');
+	assert.equal(readCvarText(text, 'empty'), null);
+	assert.equal(readCvarText(text, 'missing'), null);
+	assert.equal(readCvarText(null, 'joy_side'), null);
+});
+
 test('without data there is no data and the Game section has only In-game menu', () => {
 	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
 	assert.equal(o.bar.data, undefined);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: (name) => ({ id: name }), selectRow: (select) => `row of ${select.id}`, toggleRow: (button) => `switch of ${button.id}`, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows.map((r) => [r.go, r.bind]), [['In-game menu', 'ingame']]);
+	assert.deepEqual(rows.filter((r) => r.go).map((r) => [r.go, r.bind]), [['In-game menu', 'ingame']]);
+	assert.deepEqual(rows.map((r) => r.label ?? r.go ?? r.kind), ['Crosshair', 'Auto-aim', 'sep', 'In-game menu']);
 	assert.match(o.bar.menu.game.help, /menu/);
 });
 
@@ -292,7 +344,7 @@ test('the Renderer, the HD backgrounds and the animated game title are controls 
 	assert.deepEqual(o.bar.menu.views.ingame([], ui('menulook')), ['row of menulook']);
 	const rows = [];
 	o.bar.menu.game.rows(rows, { sel: () => null, selectRow: () => { throw new Error('there is no select'); }, goRow: GO_ROW, dataRows: (d) => d.push('data rows') });
-	assert.deepEqual(rows, []);                                                     // (no control, and no data: no In-game menu either, and no Saved Data)
+	assert.deepEqual(rows.map((r) => r.label), ['Crosshair', 'Auto-aim']);            // (no control, and no data: no In-game menu either, no Saved Data and no separator under the game's own settings)
 	assert.deepEqual(o.bar.menu.views.ingame([], { sel: () => null }), []);
 });
 
