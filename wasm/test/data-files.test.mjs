@@ -343,3 +343,13 @@ test('a halt that does not come back makes apply fail before anything is written
 	assert.deepEqual(events, ['halt', 'resume']);
 	assert.deepEqual(await store.readFolder('hc'), []);
 });
+
+test('the touch file is exported and imported with the other settings', async () => {
+	const TOUCH = CONFIG.replace('unbindall', 'touch_yaw "200"');
+	const { data } = make({ settings: { hc: { 'valve/config.cfg': CONFIG, 'valve/touch.cfg': TOUCH } } });
+	assert.deepEqual(names(await data.files()), ['hc/valve/config.cfg', 'hc/valve/touch.cfg']);
+	assert.equal(data.importable('touch.cfg', 'hc/valve/touch.cfg'), true);
+	const read = await data.read([{ path: 'hc/valve/touch.cfg', bytes: encode(TOUCH) }]);
+	assert.deepEqual(read.unusable, []);
+	assert.deepEqual(read.parts.entries[0].configs, { 'valve/touch.cfg': TOUCH });
+});

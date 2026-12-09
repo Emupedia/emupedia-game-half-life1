@@ -520,3 +520,22 @@ test('the bubble of the frame counter says it counts the pictures the game draws
 	assert.match(title, /Frame rate/);
 	assert.doesNotMatch(title, /scaler|renderer|320x200/i);
 });
+
+test("Controls has Touch controls with the game's own touch rows (touch-rows.js), on the engine's cvars, each with an icon of the shell", () => {
+	const live = { touch_yaw: 200, touch_grid_enable: 0, m_ignore: 1 };
+	const typed = [];
+	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => live[name] ?? NaN } });
+	const ui = { render() {}, arm() {}, armed: () => '', disarm() {} };
+	const d = o.bar.menu.touch.rows([], ui);
+	assert.deepEqual(typed, ['touch_list']);
+	assert.deepEqual([d[0].label, d[0].get()], ['Look X', 200]);
+	assert.equal(d.find((row) => row.label === 'Grid').value, 'Off');
+	assert.equal(d.find((row) => row.label === 'Ignore mouse').value, 'On');
+	for (const row of d) if (row.kind !== 'sep' && !row.icon) assert.ok(o.bar.menu.icons[row.label], `no icon for ${row.label}`);
+	assert.match(o.bar.menu.touch.help, /sensitive/);
+	// before the engine is up nothing is typed, and the rows show the game's starts
+	const early = [];
+	const idle = halfLifeShell({ canvas: {}, engine: { command: (text) => early.push(text), cvar: () => NaN } }).bar.menu.touch.rows([], ui);
+	assert.deepEqual(early, []);
+	assert.equal(idle[0].get(), 120);
+});
