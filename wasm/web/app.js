@@ -247,6 +247,7 @@ const launcher = createLauncher({
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
 			menuCursor.apply();                         // and whether the page holds the mouse (its menu then draws an arrow of its own)
 			touch.apply();                              // and whether its touch controls are used (it starts without)
+			if (settings?.text('valve/touch.cfg')) engine.command('touch_list');   // and to load the touch file the page kept: by itself it does that only when it draws the touch controls
 			const rawInput = shell.prefs.get('rawinput', null);   // Raw input (Mouse controls) as it was last said: what the player chose before this engine was up reaches its m_rawinput now
 			if (rawInput !== null) engine.command(`m_rawinput ${rawInput}`);
 		}, (error) => {
