@@ -1,0 +1,42 @@
+The Configuration screen of the game has no Update button.
+
+Configuration (menus/Configuration.cpp) lists Controls, Audio, Video, Touch and Gamepad, then Update ("Check for updates") and Done. Update asks "Check the Internet for updates?" and, if the player says yes,
+opens the address of the engine's own update page (UI_OpenUpdatePage) in the browser: on a page that runs the game in a tab the engine has nothing to update, and the page that serves it is the update. The
+button and its question are not made, and Done is the row where Update was.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
+index 6e0a981..525b27b 100644
+--- a/3rdparty/mainui/menus/Configuration.cpp
++++ b/3rdparty/mainui/menus/Configuration.cpp
+@@ -35,9 +35,6 @@ private:
+ public:
+ 	typedef CMenuFramework BaseClass;
+ 	CMenuOptions() : CMenuFramework("CMenuOptions") { }
+-
+-	// update dialog
+-	CMenuYesNoMessageBox msgBox;
+ };
+ 
+ /*
+@@ -49,11 +46,6 @@ void CMenuOptions::_Init( void )
+ {
+ 	banner.SetPicture( ART_BANNER );
+ 
+-	msgBox.SetMessage( L( "Check the Internet for updates?" ) );
+-	SET_EVENT( msgBox.onPositive, UI_OpenUpdatePage( false, true ) );
+-
+-	msgBox.Link( this );
+-
+ 	AddItem( banner );
+ 	AddButton( L( "Controls" ), L( "Change keyboard and mouse settings" ),
+ 		PC_CONTROLS, UI_Controls_Menu, QMF_NOTIFY );
+@@ -65,8 +57,6 @@ void CMenuOptions::_Init( void )
+ 		PC_TOUCH, UI_Touch_Menu, QMF_NOTIFY, 't' );
+ 	AddButton( L( "GameUI_Joystick" ), L( "Change gamepad axis and button settings" ),
+ 		PC_GAMEPAD, UI_GamePad_Menu, QMF_NOTIFY, 'g' );
+-	AddButton( L( "Update" ), L( "Check for updates" ),
+-		PC_UPDATE, msgBox.MakeOpenEvent(), QMF_NOTIFY );
+ 	AddButton( L( "Done" ), L( "Go back to the Main menu" ),
+ 		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
+ }

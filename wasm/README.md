@@ -75,6 +75,8 @@ as the Half-Life 25th anniversary update does; without the key it looks for `med
 entry of `web/games.js` lists it first, so that a game whose data brings its own pictures replaces them, and the launcher adds the key to `valve/gameinfo.txt` once the pictures are
 there (`web/animated-title.js`; a game that says `animated_title` itself, with either value, keeps its word).
 
+What the anniversary update changed, condensed from Valve's page and with a link to it: `wasm/docs/half-life-25th-anniversary-update.md`.
+
 **The HD background.** With `hd_background 1` the menu reads `resource/HD_BackgroundLayout.txt`, the wide picture of the anniversary update (3840 x 1600) cut in 256 x 256 tiles, and
 draws it instead of the older background of the game (`gfx/shell/splash.bmp`), scaled to the height of the window and centred. `hd-background.zip` of the game data brings the layout and its
 105 tiles (`valve/resource/background/21_9_*.tga`, 17.6 MB, 3.8 MB zipped; Valve's own, unchanged, packed with `tar -a -c --options zip:compression-level=9 -f hd-background.zip valve`);
