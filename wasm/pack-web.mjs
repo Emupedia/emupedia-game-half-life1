@@ -21,7 +21,7 @@ const web = path.join(wasm, 'web');
 
 const engineBuild = { source: 'this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits)', tools: 'emsdk 4.0.23' };
 const rebuiltEngine = {
-	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch) and a function to read a cvar (wasm/recipe/patches/engine-cvar-export.patch)',
+	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch) and functions to read a cvar and its text (wasm/recipe/patches/engine-cvar-export.patch)',
 	tools: 'emsdk 4.0.23, wasm/recipe/build-engine.sh'
 };
 const rebuiltMenu = {

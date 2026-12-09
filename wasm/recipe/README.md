@@ -75,7 +75,9 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
 
 - `engine-cvar-export.patch` adds `Wasm_CvarValue(name)` to `engine/common/cvar.c`, exported like `Cmd_ExecuteString`: the value of a cvar (`Cvar_VariableValue`, which answers 0 for one that does not exist). The page reads
-  the engine's `brightness` and `gamma` with it, a few times a second, to move the sliders of its game bar with those of the game's own Video options: `ccall('Wasm_CvarValue', 'number', ['string'], [name])`.
+  the engine's `brightness` and `gamma` with it, a few times a second, to move the sliders of its game bar with those of the game's own Video options: `ccall('Wasm_CvarValue', 'number', ['string'], [name])`. It also adds
+  `Wasm_CvarString(name)`, the text of a cvar (`Cvar_VariableString`; "" for one that does not exist), read with `ccall('Wasm_CvarString', 'string', ['string'], [name])`: the axis binding of the gamepad,
+  `joy_axis_binding` ("sfpyrl", a letter for each axis), is text, and the game bar's Gamepad controls show it.
 - `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
   by (`Key_StringToKeynum` is static). The page reads the player's bindings with it for the game bar's Redefine keys, with `ccall('Wasm_KeyBinding', 'string', ['string'], [name])`.
 - `engine-sound-smoothing.patch` puts back the linear and cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.

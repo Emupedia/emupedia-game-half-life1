@@ -1,4 +1,4 @@
-Adds one function to the engine, for the game bar's Brightness, Gamma and volumes: the value of a cvar.
+Adds two functions to the engine, for the game bar: the value of a cvar, and its text.
 
 The game bar of the Half-Life page has a slider for each of the engine's brightness, gamma, sound effects volume, music volume and suit voice volume, which it moves with the console
 command (Cmd_ExecuteString). The game's own Video options and Audio screens have sliders for the same cvars and write them as they are dragged, so the page reads them back, a few times
@@ -6,13 +6,16 @@ a second, to move its own sliders with the game's.
 Wasm_CvarValue(name) is Cvar_VariableValue, exported the way Cmd_ExecuteString and Wasm_KeyBinding are (EMSCRIPTEN_KEEPALIVE under XASH_EMSCRIPTEN) and read with
 ccall('Wasm_CvarValue', 'number', ['string'], [name]). It answers NaN for a cvar that does not exist (Cvar_VariableValue answers 0 for it, which is a value a slider can have).
 
+Wasm_CvarString(name) is Cvar_VariableString, exported the same way and read with ccall('Wasm_CvarString', 'string', ['string'], [name]): the text of a cvar (the gamepad's axis binding, joy_axis_binding, is
+one, "sfpyrl"), "" for one that does not exist.
+
 Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`. build-engine.sh applies every patch of this folder in the
 order of their names; it touches a file that no other patch does.
 diff --git a/engine/common/cvar.c b/engine/common/cvar.c
-index 6dc7cd0..74e6d8d 100644
+index 6dc7cd0..a71ae01 100644
 --- a/engine/common/cvar.c
 +++ b/engine/common/cvar.c
-@@ -875,6 +875,26 @@ float GAME_EXPORT Cvar_VariableValue( const char *var_name )
+@@ -875,6 +875,39 @@ float GAME_EXPORT Cvar_VariableValue( const char *var_name )
  	return Q_atof( var->string );
  }
  
@@ -33,6 +36,19 @@ index 6dc7cd0..74e6d8d 100644
 +	if( !Cvar_FindVar( name )) return NAN;
 +
 +	return Cvar_VariableValue( name );
++}
++
++/*
++============
++Wasm_CvarString
++
++The text of a cvar, for the page around the game: its game bar shows the axis binding of the gamepad (joy_axis_binding, one letter for each axis: "sfpyrl"), which Wasm_CvarValue cannot give, as it is
++not a number. "" for a cvar that does not exist (Cvar_VariableString answers it too).
++============
++*/
++EMSCRIPTEN_KEEPALIVE const char *Wasm_CvarString( const char *name )
++{
++	return Cvar_VariableString( name );
 +}
 +#endif
 +

@@ -34,7 +34,7 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 
 let settings = null; // of the entry that starts
 let saves = null;    // the same: its saved games (an import stops both from writing, see data below)
-let running = null;  // { command, binding, cvar, savedGames, saveSettings } of the engine, once it is up
+let running = null;  // { command, binding, cvar, cvarText, savedGames, saveSettings } of the engine, once it is up
 let pageTitle = null; // keeps the title of the page as page-title.js says, while a game runs
 // what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
 const engine = {
@@ -42,6 +42,8 @@ const engine = {
 	binding: (name) => running?.binding(name) ?? '',
 	// what a cvar has now, in the running engine: NaN while there is none (the game bar then shows what the entry's config.cfg had)
 	cvar: (name) => running?.cvar(name) ?? NaN,
+	// the text of a cvar (the axis binding of the gamepad): null while there is no engine
+	cvarText: (name) => running?.cvarText(name) ?? null,
 	// the games it has saved ({ name, size } each): none while there is no engine (the Saved Data of the game bar lists them)
 	savedGames: () => running?.savedGames() ?? [],
 	saveSettings: () => running?.saveSettings()
@@ -245,7 +247,7 @@ const launcher = createLauncher({
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
 			menuCursor.apply();                         // and whether the page holds the mouse (its menu then draws an arrow of its own)
 			touch.apply();                              // and whether its touch controls are used (it starts without)
-			const rawInput = shell.prefs.get('rawinput', null);   // Raw input (Mouse Controls) as it was last said: what the player chose before this engine was up reaches its m_rawinput now
+			const rawInput = shell.prefs.get('rawinput', null);   // Raw input (Mouse controls) as it was last said: what the player chose before this engine was up reaches its m_rawinput now
 			if (rawInput !== null) engine.command(`m_rawinput ${rawInput}`);
 		}, (error) => {
 			shell.stop();

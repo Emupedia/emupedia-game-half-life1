@@ -7,14 +7,16 @@ import { saveStore } from './saves.js';
 import { settingsKey } from './settings.js';
 import { MENU_ART_MODEL } from './menu-art.js';
 import { MENU_LOOK_MODEL } from './menu-look.js';
+import { gamepadRows } from './gamepad-rows.js';
+import { gameRows } from './game-rows.js';
 import { mouseRows } from './mouse-rows.js';
 import { TOUCH_MODEL } from './touch.js';
 
 const SHELL_ID = 'half-life';
 
-/** The number a config the engine wrote (valve/config.cfg: one `name "value"` line for each setting) has for a setting, or null when it has none or not a number.
+/** The text a config the engine wrote (valve/config.cfg: one `name "value"` line for each setting) has for a setting, or null when it has none or an empty one (the axis binding of the gamepad is text).
  * The engine does not tell cases apart in a name; where a setting is written twice, the last line counts. */
-export function readCvar(text, name) {
+export function readCvarText(text, name) {
 	if (typeof text !== 'string') return null;
 	const wanted = name.toLowerCase();
 	let value = null;
@@ -22,7 +24,13 @@ export function readCvar(text, name) {
 		const match = /^\s*(\S+)\s+"?([^"]*)"?\s*$/.exec(line);
 		if (match && match[1].toLowerCase() === wanted) value = match[2].trim();
 	}
-	if (value === null || value === '') return null;
+	return value === null || value === '' ? null : value;
+}
+
+/** The number such a config has for a setting, or null when it has none or not a number. */
+export function readCvar(text, name) {
+	const value = readCvarText(text, name);
+	if (value === null) return null;
 	const number = Number(value);
 	return Number.isFinite(number) ? number : null;
 }
@@ -91,6 +99,7 @@ const ASK_LEAVE = 'On (the default): while the game runs, closing or reloading t
 const SAVED_HELP = 'The games saved in this browser, exporting and importing them together with all your settings, and deleting everything the browser keeps: the saved games, the key bindings and the settings. The game files you downloaded stay.';
 const GAME_HELP ="The in-game menu (how it renders its buttons and headings, its HD backgrounds and its animated game title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
 const INGAME_IDS = ['menulook', 'hdbackground', 'animatedtitle'];     // (the controls of the In-game menu list: menu-look.js and menu-art.js)
+const GAMEPAD_HELP = 'How a gamepad steers the game, as the game\'s own Gamepad screen has it: which movement each axis makes, the keyboard on the screen, and how sensitive each movement is and whether it is inverted.';
 const MENU_LOOK_HELP = "The in-game menu: how it renders its buttons and headings (fonts or bitmaps), its HD backgrounds and its animated game title.";
 
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
@@ -145,10 +154,17 @@ const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class=
 export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys, data }) {
 	// the games the running engine has saved ({ name, size } each): none while the page's engine object has no engine up (or no such function)
 	const savedGames = () => engine.savedGames?.() ?? [];
+	// (Crosshair and Auto-aim, at the top of the Game section: the cvar as the engine has it now, or as the saved config.cfg has it until it is up)
+	const gameplay = gameRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) });
 	// what a cvar has in the running engine now: null when it is not up (the page's engine object answers NaN), has not the function or has not made the cvar yet
 	const liveCvar = (name) => {
 		const value = engine.cvar?.(name);
 		return typeof value === 'number' && Number.isFinite(value) ? value : null;
+	};
+	// the text of a cvar in the running engine now (the axis binding of the gamepad): null when it is not up, has not the function or has not made the cvar yet
+	const liveText = (name) => {
+		const value = engine.cvarText?.(name);
+		return typeof value === 'string' && value !== '' ? value : null;
 	};
 	// a volume (0 to 1 in the engine) as the game bar shows it, 0 to 100: what the running engine has (its own Audio screen moves them too), or what the entry's saved config.cfg has until then
 	const cvar = (name) => {
@@ -166,22 +182,28 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
 				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
-				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda', 'Mouse sensitivity': 'gauge', 'Reverse mouse': 'vmove', 'Mouse filter': 'effects' },
+				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda', 'Mouse sensitivity': 'gauge', 'Reverse mouse': 'vmove', 'Mouse filter': 'effects', Crosshair: 'target', 'Auto-aim': 'steer', 'Builtin on-screen keyboard': 'keyboard', ...Object.fromEntries(['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4', 'Axis 5', 'Axis 6'].map((label) => [label, 'joystick'])), Side: 'gauge', Forward: 'gauge', 'Look X': 'gauge', 'Look Y': 'gauge', ...Object.fromEntries(['Invert side', 'Invert forward', 'Invert Look X', 'Invert Look Y'].map((label) => [label, 'vmove'])) },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
-				// Mouse Controls (in Controls) ends with the game's own mouse settings, those of its Advanced controls screen that change what the mouse does here (mouse-rows.js): the cvars as the engine
+				// Mouse controls (in Controls) ends with the game's own mouse settings, those of its Advanced controls screen that change what the mouse does here (mouse-rows.js): the cvars as the engine
 				// has them now, or as the saved config.cfg has them until it is up
 				mouse: { rows: mouseRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
-				// the Game section: In-game menu (a list of the menu's Renderer, menu-look.js, and the switches of its HD backgrounds and its animated game title, menu-art.js), then, with data, Saved Data (Export data, Import data and Forget)
+				// Gamepad controls (in Controls) are the settings of the game's own Gamepad screen (gamepad-rows.js): the cvars, and the text of the axis binding, as the engine has them now or as the saved config.cfg has them
+				gamepad: { help: GAMEPAD_HELP, rows: gamepadRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), text: (name) => liveText(name) ?? readCvarText(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
+				// the Game section: Crosshair and Auto-aim (game-rows.js), then In-game menu (a list of the menu's Renderer, menu-look.js, and the switches of its HD backgrounds and its animated game title, menu-art.js), then, with data, Saved Data (Export data, Import data and Forget)
 				game: {
 					value: () => '',
 					help: data ? GAME_HELP : MENU_LOOK_HELP,
 					rows: (d, ui) => {
+						// the game's own settings that are not about the mouse come first, those of its Advanced controls screen that are left (game-rows.js): Crosshair and Auto-aim
+						gameplay(d, ui);
+						const menuRow = INGAME_IDS.some((id) => ui.sel(id));
+						if (menuRow || data) d.push({ kind: 'sep' });
 						// In-game menu opens the three options of the game's own menu: its Renderer (fonts or bitmaps), its HD backgrounds and its animated game title
-						if (INGAME_IDS.some((id) => ui.sel(id))) d.push(ui.goRow('In-game menu', 'ingame', '', MENU_LOOK_HELP));
+						if (menuRow) d.push(ui.goRow('In-game menu', 'ingame', '', MENU_LOOK_HELP));
 						if (!data) return d;
 						// Saved Data, as Raptor's Game section has it: a row that says how many games the engine has saved, and opens them with Export data, Import data and Forget data
 						const saved = savedGames().length;
-						if (d.length) d.push({ kind: 'sep' });
+						if (menuRow) d.push({ kind: 'sep' });
 						d.push(ui.goRow('Saved Data', 'saved', saved ? `${saved} saved ${saved === 1 ? 'game' : 'games'}` : 'no saved games', SAVED_HELP));
 						return d;
 					}
@@ -222,7 +244,7 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 		// whole window again when the window changes, so the shell says it again after every change of the window (the engine does not keep it in config.cfg: the shell does)
 		// the Aspect ratio of the game bar (the shell's aspect.js): the picture at a shape in the middle of the window, which the game is asked to draw at with the size below
 		aspect: true,
-		// the engine locks the pointer itself (SDL does, when the game wants the mouse for looking): the shell keeps the Capture mouse button of the game bar and, in Controls, Mouse Controls with Capture mouse
+		// the engine locks the pointer itself (SDL does, when the game wants the mouse for looking): the shell keeps the Capture mouse button of the game bar and, in Controls, Mouse controls with Capture mouse
 		// on click and Raw input, as it does for Raptor, and asks for every lock with raw movement unless Raw input is off (capture.js). Raw input is the engine's own m_rawinput too (on Windows it chooses
 		// the engine's raw mouse code, and the game's Advanced controls screen has it as a checkbox): the game bar says it with the cvar once the engine is up, and the page's own setting counts before
 		capture: {

@@ -37,7 +37,7 @@ import { createNativeCapture } from './capture.js';
  *                         row; light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, the game's own Brightness and Gamma (0 to 100), which replace the brightness filter
  *                         (watch: ms between two reads of get() while the game runs, for a game that moves them itself: the sliders follow it)
  * options.aspect          true: the game has an Aspect ratio (aspect.js): the Aspect ratio row and bar button, and Widescreen filler, for the bars it makes (needs options.picture.size)
- * options.capture         true: the game locks the pointer itself (SDL does), and the shell keeps the Capture mouse button of the bar and, in Controls, Mouse Controls, Capture mouse on click and
+ * options.capture         true: the game locks the pointer itself (SDL does), and the shell keeps the Capture mouse button of the bar and, in Controls, Mouse controls, Capture mouse on click and
  *                         Raw input (capture.js): every lock is raw (requestRawPointerLock) unless Raw input is off, and with Capture mouse on click off only the button captures the mouse.
  *                         An object, { raw: { get(), set(on) } }, for a game that keeps Raw input itself (get answers a boolean, or null while it cannot)
  * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
