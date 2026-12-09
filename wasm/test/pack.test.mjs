@@ -87,6 +87,7 @@ test('raw.js, xash.wasm and libmenu.wasm come from the rebuilt engine, the other
 	assert.match(menu, /mainui-menu-text\.patch/);
 	assert.match(menu, /mainui-title-switch\.patch/);
 	assert.match(menu, /mainui-underline-heading\.patch/);
+	assert.match(menu, /mainui-no-previews\.patch/);
 	assert.doesNotMatch(menu, /sound smoothing/);
 });
 

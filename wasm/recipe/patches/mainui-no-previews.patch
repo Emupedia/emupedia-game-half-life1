@@ -1,0 +1,77 @@
+The main menu of the game has no Previews button.
+
+The main menu of the engine (mainui, menus/Main.cpp) ends with Previews and Quit. Previews opens the address that the game's strings give for it (IDS_MEDIA_PREVIEWURL, "Find more about Valve's product
+lineup") in the browser: on a page that runs the game in a tab it takes the player away from the game to a shop page, and a player who wants it has the page itself. The button is not made, not
+added and not drawn; Quit takes the place it had (the row under the last button of the list, as it was under Previews), and every other button stays where it was.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
+index 7194e29..ec6328b 100644
+--- a/3rdparty/mainui/menus/Main.cpp
++++ b/3rdparty/mainui/menus/Main.cpp
+@@ -70,7 +70,6 @@ private:
+ 	CMenuPicButton	saveRestore;
+ 	CMenuPicButton	multiPlayer;
+ 	CMenuPicButton	customGame;
+-	CMenuPicButton	previews;
+ 	CMenuPicButton	quit;
+ 
+ 	// buttons on top right. Maybe should be drawn if fullscreen == 1?
+@@ -222,11 +221,6 @@ void CMenuMain::_Init( void )
+ 	customGame.iFlags |= QMF_NOTIFY;
+ 	customGame.onReleased = UI_CustomGame_Menu;
+ 
+-	previews.SetNameAndStatus( L( "Previews" ), L( "StringsList_400" ) );
+-	previews.SetPicture( PC_PREVIEWS );
+-	previews.iFlags |= QMF_NOTIFY;
+-	SET_EVENT( previews.onReleased, EngFuncs::ShellExecute( MenuStrings[ IDS_MEDIA_PREVIEWURL ], NULL, false ) );
+-
+ 	quit.SetNameAndStatus( L( "GameUI_GameMenu_Quit" ), L( "GameUI_QuitConfirmationText" ) );
+ 	quit.SetPicture( PC_QUIT );
+ 	quit.iFlags |= QMF_NOTIFY;
+@@ -254,12 +248,6 @@ void CMenuMain::_Init( void )
+ 		hazardCourse.SetGrayed( true );
+ 	}
+ 
+-	// too short execute string - not a real command
+-	if( strlen( MenuStrings[IDS_MEDIA_PREVIEWURL] ) <= 3 )
+-	{
+-		previews.SetGrayed( true );
+-	}
+-
+ 	// server.dll needs for reading savefiles or startup newgame
+ 	if( !EngFuncs::CheckGameDll( ))
+ 	{
+@@ -296,7 +284,6 @@ void CMenuMain::_Init( void )
+ 	if ( bCustomGame )
+ 		AddItem( customGame );
+ 
+-	AddItem( previews );
+ 	AddItem( quit );
+ 	AddItem( minimizeBtn );
+ 	AddItem( quitButton );
+@@ -311,8 +298,8 @@ void CMenuMain::VidInit( bool connected )
+ {
+ 	int hoffset = ( 70 / 640.0 ) * 1024.0;
+ 
+-	// in original menu Previews is located at specific point
+-	int previews_voffset = ( 404 / 480.0 ) * 768.0;
++	// in original menu Quit is under Previews, at a specific point; without Previews it takes its place
++	int quit_voffset = ( 404 / 480.0 ) * 768.0;
+ 
+ 	// no visible console button gap
+ 	int ygap = (( 404 - 373 ) / 480.0 ) * 768.0;
+@@ -321,11 +308,10 @@ void CMenuMain::VidInit( bool connected )
+ 	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
+ 	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
+ 
+-	previews.SetCoord( hoffset, previews_voffset );
+-	quit.SetCoord( hoffset, previews_voffset + ygap );
++	quit.SetCoord( hoffset, quit_voffset );
+ 
+ 	// let's start calculating positions
+-	int yoffset = previews_voffset - ygap;
++	int yoffset = quit_voffset - ygap;
+ 
+ 	if( bCustomGame )
+ 	{
