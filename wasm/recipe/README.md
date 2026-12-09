@@ -131,6 +131,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   under 9 of the 11 buttons of the main menu and of Save/load game. The cell is drawn two rows shorter at the bottom (the rectangle of the atlas and the size on the screen, so the scale is the same and the
   glyph stays where it was); `DrawCharacterScaled`, which draws the headings, crops the same two rows (`mainui-underline-heading.patch`). `node wasm/hover-check.mjs` hovers each button of the main
   menu and of Save/load game and compares the picture with the cursor parked: the rows under the lettering must be the same (a line of 1400 to 5000 in the sum of the differences of its row before, 0 now).
+- `mainui-no-update.patch` takes the Update button out of the Configuration screen (`menus/Configuration.cpp`), with the question it asks ("Check the Internet for updates?"). It opened the engine's own update page
+  (`UI_OpenUpdatePage`) in the browser, and a page that runs the game in a tab has nothing of the engine to update: the page that serves it is the update. The button and its dialog are not made, and Done is
+  the row that Update had. `node wasm/main-menu-check.mjs` counts the buttons of Configuration as well (6 now, 7 before).
 - `mainui-no-previews.patch` takes the Previews button out of the main menu (`menus/Main.cpp`). The button opened the address that the game's strings give for it (`IDS_MEDIA_PREVIEWURL`, "Find more about
   Valve's product lineup") in the browser, and on a page that runs the game in a tab that takes the player away from it to a shop page. The button is not made, not added to the menu and not drawn, and Quit takes the
   row that Previews had (the main menu is laid out from the bottom up: Quit, then the buttons above it, each `ygap` higher), so that every other button stays where it was.
