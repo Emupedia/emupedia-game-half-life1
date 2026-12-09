@@ -9,6 +9,13 @@
 	font-display: swap;
 }
 
+/* the notes beside the entries are in the font that the game's menu says what a button does in (the engine's Tahoma, gfx/fonts/tahoma.ttf of its extras.pk3, which is Wine's) */
+@font-face {
+	font-family: 'Half-Life Console';
+	src: url(fonts/tahoma.ttf) format('truetype');
+	font-display: swap;
+}
+
 /* the shell's style sheet comes first and sets a colour, a font size and a line height on the page: the menu is as it was without them */
 html {
 	height: 100%;
@@ -32,6 +39,10 @@ body {
    picture be, so that the menu grows with its window. (The container makes no stacking context of its own: the title is blended with the HD background through it.) */
 .container {
 	--u: calc(min(100vw, 100vh * 4 / 3) / 640);
+	/* one unit of the game menu's own picture, 1024 x 768, which is as big as the window lets a 4:3 picture be, over 768: the game's menu is laid out in them (mainui, BaseMenu.cpp) */
+	--s: calc(var(--u) / 1.6);
+	/* a window narrower than 4:3 has the game's menu in the middle of its height (BaseMenu.cpp, yOffset: half of what the window has over a 4:3 picture as wide as it); the title is not moved */
+	--yoff: max(0px, calc((100vh - 100vw * 3 / 4) / 2));
 	position: relative;
 	width: 100%;
 	height: 100%;
@@ -97,52 +108,140 @@ body {
 	filter: contrast(1.32);
 }
 
+/* The entries are laid out as the buttons of the game's menu are (menus/Main.cpp, controls/PicButton.cpp): 112 units from the left of the window, a button every 49 units, a button 42 units
+   tall and 250 wide, the name 7 units into it, and the words beside it 290 units from its left. The first is where the old page had it. */
 .container .menu {
 	position: absolute;
-	top: calc(var(--u) * 230);
-	left: calc(var(--u) * 70);
+	top: calc(var(--s) * 368 + var(--yoff));
+	left: calc(var(--s) * 112);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 .container .menu li {
-	margin-bottom: calc(var(--u) * 10);
+	position: relative;
+	height: calc(var(--s) * 49);
 }
 
-/* A button of the game's menu is its name twice (CMenuPicButton::Draw): lightly blurred, in the colour of the button, added to the text, and heavily blurred behind it while the cursor is on
-   it, which fades out over half a second after the cursor leaves. Pressed, the name is black on the heavy blur. Here: the light blur is the glow of every button, the heavy one the
-   glow of the button that has the cursor or the keyboard, and the fade is the transition (that of a button that gets the cursor is none: it is lit at once). */
+/* The name of a button of the game's menu is written twice (CMenuPicButton::Draw), in Fira Sans of the height of 26 units + 4 pixels over 1.2 (the font is made for that height: stb_truetype's
+   ScaleForPixelHeight over the ascent and the descent of the face, 1.2 of its em): lightly blurred, in the colour of the button, added to the picture, and heavily blurred behind it while the cursor is on it,
+   which fades out over half a second after the cursor leaves. A blurred font is the glyph with a gaussian of half its radius (the radius is 2 units, or 8 for the heavy one, whole pixels), brightened:
+   the glyph itself is the soft one here (a layer of its own, blurred, with a gain of alpha) and the sharp one carries only the underline of the hotkey, which the game draws as a line of its own,
+   crisp. The numbers that are not the game's own (the name 1 pixel in 7 units, up from where the game's font puts it; the gains, 1.25 and 3 where the game's weights come to 1.56 and 4; the width of the
+   notes) were found on the real engine, against the picture of the same menu in the same window, one at a time, to make the two differ least. */
 .container .menu button {
+	position: relative;
+	display: block;
+	width: calc(var(--s) * 250);
+	height: calc(var(--s) * 42);
 	padding: 0;
 	border: 0;
 	background: none;
 	color: #f0b418;
 	font: inherit;
 	text-align: left;
-	text-shadow: 0 0 calc(var(--u) * 2) rgba(240, 180, 24, 0.6);
-	transition: text-shadow 0.5s linear;
 	cursor: pointer;
-	/* the menu adds the name to the picture (ETF_ADDITIVE): over the HD background the gold of the text comes out brighter than the colour itself, as it does there */
+}
+
+.container .menu button > span, .container .menu button::before {
+	position: absolute;
+	left: calc(var(--s) * 6.1);
+	top: calc(var(--s) * 7);
+	margin: 0;
+	font-family: 'Half-Life Menu', 'Trebuchet MS', 'Segoe UI', sans-serif;
+	font-size: calc((26 * var(--s) + 3px) / 1.2);
+	font-size: calc((round(down, 26 * var(--s), 1px) + 4px) / 1.2);
+	line-height: 1;
+	white-space: nowrap;
+}
+
+/* the light blur: always, and added to the picture (the menu adds the name, ETF_ADDITIVE: over the HD background the gold comes out brighter than the colour itself, as it does there) */
+.container .menu .soft {
+	color: #f0b418;
+	filter: blur(calc(var(--s) * 1)) url(#menu-gain-light);
+	filter: blur(calc(round(down, 2 * var(--s), 1px) / 2)) url(#menu-gain-light);
 	mix-blend-mode: plus-lighter;
 }
 
-.container .menu button:hover, .container .menu button:focus-visible {
-	text-shadow: 0 0 calc(var(--u) * 2) #f0b418, 0 0 calc(var(--u) * 8) #f0b418, 0 0 calc(var(--u) * 8) rgba(240, 180, 24, 0.7);
+/* the sharp name, which has no colour of its own: its hotkey is underlined (DrawHotkeyUnderline: a line as wide as the letter, a twelfth of the height of the font below the baseline and
+   a sixteenth thick, in the colour of the text) */
+.container .menu .name {
+	color: transparent;
+}
+
+.container .menu .hot {
+	position: relative;
+}
+
+.container .menu .hot::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: calc(0.265em - max(1px, calc(26 * var(--s) / 12)) - max(1px, calc(26 * var(--s) / 16)));
+	bottom: calc(0.265em - max(1px, round(down, calc(26 * var(--s) / 12), 1px)) - max(1px, round(down, calc(26 * var(--s) / 16), 1px)));
+	height: max(1px, calc(26 * var(--s) / 16));
+	height: max(1px, round(down, calc(26 * var(--s) / 16), 1px));
+	background: #f0b418;
+}
+
+/* the heavy blur: behind the name, while the cursor or the keyboard is on the button, and fading out when it leaves */
+.container .menu button::before {
+	content: attr(data-text);
+	color: #f0b418;
+	filter: blur(calc(var(--s) * 4)) url(#menu-gain-heavy);
+	filter: blur(calc(round(down, 8 * var(--s), 1px) / 2)) url(#menu-gain-heavy);
+	opacity: 0;
+	transition: opacity 0.5s linear;
+	pointer-events: none;
+}
+
+.container .menu button:hover::before, .container .menu button:focus-visible::before {
+	opacity: 1;
 	transition: none;
 }
 
-.container .menu button:active {
-	color: #000;
-	text-shadow: 0 0 calc(var(--u) * 8) #f0b418, 0 0 calc(var(--u) * 8) #f0b418;
+/* pressed: the name is black on the heavy blur */
+.container .menu button:active::before {
+	opacity: 1;
 	transition: none;
+}
+
+.container .menu button:active .soft {
+	color: #000;
+	mix-blend-mode: normal;
+}
+
+.container .menu button:active .hot::after {
+	background: #000;
 }
 
 .container .menu button:disabled {
-	color: #7f7f7f;
-	text-shadow: none;
 	cursor: default;
+}
+
+.container .menu button:disabled .soft {
+	color: #7f7f7f;
 	mix-blend-mode: normal;
+}
+
+.container .menu button:disabled .hot::after {
+	background: #7f7f7f;
+}
+
+/* what the game's menu says each button does: in the console font, grey (uiColorHelp, 160 160 160), 290 units from the button's left, in the middle of its height */
+.container .menu .note {
+	position: absolute;
+	top: calc(var(--s) * 0.8);
+	left: calc(var(--s) * 290);
+	height: calc(var(--s) * 42);
+	color: #a0a0a0;
+	font-family: 'Half-Life Console', Tahoma, 'Segoe UI', sans-serif;
+	font-size: calc(var(--s) * 18 * 0.95);
+	letter-spacing: calc(var(--s) * 1.4);
+	line-height: calc(var(--s) * 42);
+	white-space: nowrap;
 }
 
 .container progress, .container .status, .container .error {
