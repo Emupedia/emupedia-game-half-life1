@@ -378,6 +378,22 @@ test('startEngine answers with the binding of a key, asked by its engine name', 
 	assert.deepEqual(asked, [['Wasm_KeyBinding', 'string', ['string'], ['w']], ['Wasm_KeyBinding', 'string', ['string'], ['x']]]);
 });
 
+test('startEngine answers with the text of a cvar (the axis binding of the gamepad), and null where the engine has none, answers nothing, or has not the function', async () => {
+	const asked = [];
+	const texts = { joy_axis_binding: 'sfpyrl', joy_none: '' };
+	const factory = (options) => {
+		const module = { FS: { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {} }, ccall: (...args) => { asked.push(args); if (args[3][0] === 'joy_broken') throw new Error('not a function'); return texts[args[3][0]]; } };
+		queueMicrotask(() => options.onRuntimeInitialized.call(module));
+		return Promise.resolve();
+	};
+	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, onStop: () => {}, target: new EventTarget() });
+	assert.equal(running.cvarText('joy_axis_binding'), 'sfpyrl');
+	assert.equal(running.cvarText('joy_none'), null);
+	assert.equal(running.cvarText('joy_missing'), null);
+	assert.equal(running.cvarText('joy_broken'), null);
+	assert.deepEqual(asked[0], ['Wasm_CvarString', 'string', ['string'], ['joy_axis_binding']]);
+});
+
 test('saveSettings has the engine write its config and keeps the copy at once, not only when the page is left', async () => {
 	const { log, running } = await runningWithSettings();
 	log.length = 0;
