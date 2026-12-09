@@ -47,8 +47,7 @@ export function createNativeCapture(core, { raw } = {}) {
   const browser = canvas.requestPointerLock;
   canvas.requestPointerLock = function requestPointerLock() {
     if (!autoCapture && !byButton) return Promise.resolve();                 // (the game is not refused: it asks, and nothing happens; an error would be the game's to handle)
-    if (!isRaw()) return browser.call(this, { unadjustedMovement: false });  // (Raw input is off: the ordinary lock; the options say it, as the SDL kit's function would add raw movement to none)
-    return requestRawPointerLock(this, (...args) => browser.apply(this, args));
+    return requestRawPointerLock(this, (...args) => browser.apply(this, args), isRaw());     // (Raw input off: the ordinary lock, said so, as the SDL kit's function would add raw movement to none)
   };
 
   function failed(why) {
