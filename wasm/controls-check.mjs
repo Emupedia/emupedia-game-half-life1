@@ -7,11 +7,12 @@
 //
 // The panel is used as a player uses it. Every value that the panel shows after a click is read from the engine when the panel is drawn (the cvars, and the text of joy_axis_binding through Wasm_CvarString), so a
 // row that shows the change is a row whose command reached the engine. For each entry, started with nothing kept:
-//   - Controls lists Mouse controls, Keyboard controls, Touch controls and Gamepad controls, in that order; Keyboard controls has Redefine keyboard keys;
+//   - Controls lists Mouse controls, Keyboard controls, Touch controls and Gamepad controls, in that order; Keyboard controls has the built-in on-screen keyboard (off at the start, it switches on and off)
+//     and, last, Redefine keyboard keys;
 //   - Gamepad controls has the rows of the game's screen, and starts as the engine does: the axes bound as sfpyrl (Side, Forward, Yaw, Pitch, Right Trigger, Left Trigger), the sensitivities 1, 1, 100 and
-//     100, nothing inverted, no on-screen keyboard;
+//     100, nothing inverted;
 //   - an axis is bound to another movement from its list of choices (the list marks the chosen one, and the row shows it when the panel is drawn again, from the engine's text of joy_axis_binding);
-//   - Invert turns the sign of a sensitivity and a slider keeps it; the on-screen keyboard switches on and off;
+//   - Invert turns the sign of a sensitivity and a slider keeps it;
 //   - the Game section starts with Crosshair and Auto-aim, both on, which switch off and on.
 // Exit code 1 on a MISS.
 
@@ -87,8 +88,15 @@ try {
 		const inControls = (await rows()).map((r) => r.label);
 		check(`${entry}: Controls is Mouse controls, Keyboard controls, Touch controls and Gamepad controls, in that order`, same(inControls, ['Mouse controls', 'Keyboard controls', 'Touch controls', 'Gamepad controls']), JSON.stringify(inControls));
 		await open('Keyboard controls');
-		const keyboard = (await rows()).map((r) => r.label);
-		check(`${entry}: Keyboard controls has Redefine keyboard keys`, same(keyboard, ['Redefine keyboard keys']), JSON.stringify(keyboard));
+		let keyboardList = await rows();
+		const keyboard = keyboardList.map((r) => r.label);
+		const oskOff = !row(keyboardList, 'Builtin on-screen keyboard').on;
+		keyboardList = await click('Builtin on-screen keyboard');
+		const oskOn = row(keyboardList, 'Builtin on-screen keyboard').on;
+		keyboardList = await click('Builtin on-screen keyboard');
+		await shot(`controls-${entry}-1-keyboard`);
+		check(`${entry}: Keyboard controls has the built-in on-screen keyboard (off at the start: it switches osk_enable on and off) and, last, Redefine keyboard keys`,
+			same(keyboard, ['Builtin on-screen keyboard', 'Redefine keyboard keys']) && oskOff && oskOn && !row(keyboardList, 'Builtin on-screen keyboard').on, JSON.stringify({ keyboard, oskOff, oskOn }));
 		await back();
 
 		// ---- Gamepad controls
@@ -96,12 +104,12 @@ try {
 		let list = await rows();
 		await shot(`controls-${entry}-1-gamepad`);
 		const AXES = ['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4', 'Axis 5', 'Axis 6'];
-		check(`${entry}: Gamepad controls has the rows of the game's own screen: six axes, the on-screen keyboard, and the four sensitivities with their Invert`,
-			same(list.map((r) => r.label), [...AXES, 'Builtin on-screen keyboard', 'Side', 'Invert side', 'Forward', 'Invert forward', 'Look X', 'Invert Look X', 'Look Y', 'Invert Look Y']), JSON.stringify(list.map((r) => r.label)));
-		check(`${entry}: it starts as the engine does: the axes sfpyrl, the sensitivities 1, 1, 100 and 100, nothing inverted, no on-screen keyboard`,
+		check(`${entry}: Gamepad controls has the rows of the game's own screen: six axes and the four sensitivities with their Invert`,
+			same(list.map((r) => r.label), [...AXES, 'Side', 'Invert side', 'Forward', 'Invert forward', 'Look X', 'Invert Look X', 'Look Y', 'Invert Look Y']), JSON.stringify(list.map((r) => r.label)));
+		check(`${entry}: it starts as the engine does: the axes sfpyrl, the sensitivities 1, 1, 100 and 100, nothing inverted`,
 			same(AXES.map((l) => row(list, l).value), ['Side', 'Forward', 'Yaw', 'Pitch', 'Right Trigger', 'Left Trigger'])
 				&& same(['Side', 'Forward', 'Look X', 'Look Y'].map((l) => Number(row(list, l).value)), [1, 1, 100, 100])
-				&& ['Invert side', 'Invert forward', 'Invert Look X', 'Invert Look Y', 'Builtin on-screen keyboard'].every((l) => !row(list, l).on), JSON.stringify(list));
+				&& ['Invert side', 'Invert forward', 'Invert Look X', 'Invert Look Y'].every((l) => !row(list, l).on), JSON.stringify(list));
 
 		// an axis: its list of choices, the choice, and the row that shows it when the panel is drawn again
 		await open('Axis 2');
@@ -123,11 +131,10 @@ try {
 		list = await click('Invert side');
 		const inverted = row(list, 'Invert side').on;
 		await chrome.evaluate(`window.__slide('Side', 0.5)`);
-		list = await click('Builtin on-screen keyboard');
-		const osk = row(list, 'Builtin on-screen keyboard').on;
-		list = await click('Builtin on-screen keyboard');
-		check(`${entry}: Invert turns the sign of the sensitivity, a slider keeps it (0.5, still inverted), and the on-screen keyboard switches on and off`,
-			inverted && row(list, 'Invert side').on && Number(row(list, 'Side').value) === 0.5 && osk && !row(list, 'Builtin on-screen keyboard').on, JSON.stringify({ inverted, osk, side: row(list, 'Side').value, invertNow: row(list, 'Invert side').on }));
+		list = await click('Invert forward');
+		list = await click('Invert forward');
+		check(`${entry}: Invert turns the sign of the sensitivity, a slider keeps it (0.5, still inverted)`,
+			inverted && row(list, 'Invert side').on && Number(row(list, 'Side').value) === 0.5 && !row(list, 'Invert forward').on, JSON.stringify({ inverted, side: row(list, 'Side').value, invertNow: row(list, 'Invert side').on }));
 		list = await click('Invert side');
 		await chrome.evaluate(`window.__slide('Look X', 150)`);
 		list = await click('Invert Look Y');
