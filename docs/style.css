@@ -251,26 +251,70 @@ body {
 	margin: 0;
 }
 
+/* what is fetched and unpacked, made after the controls of the game's own menu and not left to the browser: a dark track with a grey edge and square corners (as the track of its sliders, and its
+   boxes, are), and a bar in the menu's orange (255 170 0, the lettering's) that glows as the lettering does, in blocks like the old loading bars, and ends in a bright edge where it is. Without a
+   value the browser has no bar to draw: a band of the same orange moves along the track. */
 .container progress {
 	top: calc(var(--u) * 414);
 	height: calc(var(--u) * 14);
-	accent-color: #ff7300;
+	box-sizing: border-box;
+	appearance: none;
+	-webkit-appearance: none;
+	border: max(1px, calc(var(--u) * 2)) solid #6b6b6b;
+	border-radius: 0;
+	background: rgba(0, 0, 0, 0.62);
+	overflow: hidden;
+}
+
+.container progress::-webkit-progress-bar {
+	background: transparent;
+}
+
+.container progress::-webkit-progress-value {
+	background: repeating-linear-gradient(90deg, transparent 0 calc(var(--u) * 9), rgba(0, 0, 0, 0.5) calc(var(--u) * 9) calc(var(--u) * 10)), linear-gradient(#ffd36b, #ffaa00 45%, #e07d00);
+	box-shadow: inset calc(var(--u) * -2) 0 0 #fff3c4, 0 0 calc(var(--u) * 6) rgba(255, 170, 0, 0.75);
+	transition: width 0.15s linear;
+}
+
+.container progress::-moz-progress-bar {
+	background: repeating-linear-gradient(90deg, transparent 0 calc(var(--u) * 9), rgba(0, 0, 0, 0.5) calc(var(--u) * 9) calc(var(--u) * 10)), linear-gradient(#ffd36b, #ffaa00 45%, #e07d00);
+	box-shadow: inset calc(var(--u) * -2) 0 0 #fff3c4, 0 0 calc(var(--u) * 6) rgba(255, 170, 0, 0.75);
+}
+
+.container progress:indeterminate {
+	background: linear-gradient(90deg, transparent 42%, rgba(255, 170, 0, 0.95) 50%, transparent 58%) 100% 0 / 400% 100% no-repeat, rgba(0, 0, 0, 0.62);
+	animation: progress-sweep 1.6s linear infinite;
+}
+
+@keyframes progress-sweep {
+	from { background-position: 100% 0, 0 0; }
+	to { background-position: 0 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.container progress:indeterminate {
+		animation: none;
+		background-position: 50% 0, 0 0;
+	}
 }
 
 .container .status, .container .error {
 	top: calc(var(--u) * 436);
-	font-size: max(12px, calc(var(--u) * 14));
 }
 
-/* the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */
+/* what it says under the bar is in the font and the grey that the game's menu says what a button does in (as .note is); the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */
 .container .status {
 	min-height: 0;
-	color: inherit;
+	color: #a0a0a0;
+	font-family: 'Half-Life Console', Tahoma, 'Segoe UI', sans-serif;
+	font-size: max(12px, calc(var(--u) * 11));
+	letter-spacing: calc(var(--u) * 0.9);
 	text-align: left;
 }
 
 .container .error {
 	color: #ff6a4d;
+	font-size: max(12px, calc(var(--u) * 14));
 }
 
 /* the whole window while a game runs: the shell's stage (the game's canvas and the game bar) is in it */
