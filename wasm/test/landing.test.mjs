@@ -119,3 +119,47 @@ test('the words beside the entries are in the engine\'s own Tahoma, with its lic
 test('the films of the intro are shown over the whole window, whole', () => {
 	assert.match(css(), /\.container \.intro\s*\{[^}]*position:\s*fixed[^}]*object-fit:\s*contain/);
 });
+
+// the page's progress (what is fetched and unpacked) is not the browser's own bar: it is drawn as the controls of the game's menu are, a dark track with a grey edge and square corners, and a bar in the
+// menu's orange that glows like its lettering and ends in a bright edge
+// the declarations of the rule of exactly this selector (a rule that has it with others, in a list, is not it)
+const rule = (selector) => {
+	const text = css();
+	let at = -1;
+	for (let from = text.indexOf(`${selector} {`); from >= 0; from = text.indexOf(`${selector} {`, from + 1)) {
+		const before = text.slice(0, from).trimEnd().slice(-1);
+		if (before === '' || before === '}' || before === '{') { at = from; break; }
+	}
+	assert.ok(at >= 0, `a rule for ${selector}`);
+	return text.slice(text.indexOf('{', at) + 1, text.indexOf('}', at));
+};
+
+test('the progress is a dark track with a grey edge and square corners, not the browser\'s own bar', () => {
+	const track = rule('.container progress');
+	assert.match(track, /appearance:\s*none/);
+	assert.match(track, /border:[^;]*solid\s*#[0-9a-f]{3,6}/i);
+	assert.match(track, /border-radius:\s*0\b/);
+	assert.match(track, /background:\s*rgba\(0,\s*0,\s*0/);
+	assert.doesNotMatch(track, /accent-color/);
+});
+
+test('the bar of the progress is the menu\'s orange with a glow and a bright edge, in the engines that draw it (WebKit and Firefox)', () => {
+	for (const part of ['.container progress::-webkit-progress-value', '.container progress::-moz-progress-bar']) {
+		const bar = rule(part);
+		assert.match(bar, /#ffaa00|#ffa500/i, part);
+		assert.match(bar, /box-shadow:[^;]*rgba\(255,\s*170,\s*0/i, part);
+	}
+	assert.match(rule('.container progress::-webkit-progress-bar'), /background:\s*transparent/);
+});
+
+test('a progress that does not know its end (no value) moves a band along its track, and stands still for a player who asked for less motion', () => {
+	assert.match(rule('.container progress:indeterminate'), /animation:[^;]*progress-sweep/);
+	assert.match(css(), /@keyframes\s+progress-sweep\s*\{/);
+	assert.match(css(), /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*progress:indeterminate[^}]*animation:\s*none/);
+});
+
+test('what it says under the bar is in the console font and grey, as the words beside the entries are', () => {
+	const status = css().match(/\.container \.status\s*\{[^}]*\}/g).join(' ');
+	assert.match(status, /font-family:[^;]*'Half-Life Console'/);
+	assert.match(status, /color:\s*#a0a0a0/i);
+});
