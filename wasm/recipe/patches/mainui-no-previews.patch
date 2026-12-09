@@ -1,8 +1,9 @@
 The main menu of the game has no Previews button.
 
-The main menu of the engine (mainui, menus/Main.cpp) ends with Previews and Quit. Previews opens the address that the game's strings give for it (IDS_MEDIA_PREVIEWURL, "Find more about Valve's product
-lineup") in the browser: on a page that runs the game in a tab it takes the player away from the game to a shop page, and a player who wants it has the page itself. The button is not made, not
-added and not drawn; Quit takes the place it had (the row under the last button of the list, as it was under Previews), and every other button stays where it was.
+The main menu of the engine (mainui, menus/Main.cpp) ends with Previews and Quit. Previews calls ShellExecute with the address that the game's strings give for it (IDS_MEDIA_PREVIEWURL, "Find more about
+Valve's product lineup"). On a desktop that opens a page of Valve's; in this build Platform_ShellExecute is a fork and an execvp of xdg-open, and a WebAssembly build cannot fork, so a click did nothing
+at all: the game ran on and no page opened (tried on the real engine). A button that does nothing is not made, not added and not drawn; Quit takes the place it had (the row under the last button of
+the list, as it was under Previews), and every other button stays where it was.
 
 Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
