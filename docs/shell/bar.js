@@ -824,14 +824,17 @@ function describeControls(d) {
 }
 // whether Mouse Controls has anything in it: the buttons of the mouse that can be remapped, a click that captures it, the raw input of that capture, and what the game adds (menu.mouse.rows)
 const hasMouseControls = () => !!((gameKeysOn() && gameKeys.mouse?.buttons.length) || MOUSE_BUTTONS.length || sel('b-autocapture') || core.rawInput || menu.mouse?.rows);
-// the Mouse Controls list, inside Controls: what the buttons of the mouse do, how it is captured, and the rows of the game itself (its sensitivity, its mouse look ...)
+// the Mouse Controls list, inside Controls: the rows of the game itself first (its sensitivity, its mouse filter ...), then how the mouse is read and captured (Raw input, Capture mouse on click), and,
+// after a separator, what its buttons do
 function describeMouseControls(d) {
-  if (gameKeysOn() && gameKeys.mouse?.buttons.length) d.push({ kind: 'go', label: 'Redefine mouse buttons', help: 'Choose what each button of the mouse, and the wheel, does.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'gamemouse', parent: view }; render(true); } });
-  if (MOUSE_BUTTONS.length) d.push({ kind: 'go', label: 'Redefine mouse buttons', help: remap.mouseHelp || 'Choose what the left, right and middle button of the mouse do.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'mouse', parent: view }; render(true); } });
+  menu.mouse?.rows?.(d, ui);
+  if (core.rawInput) d.push({ kind: 'toggle', label: 'Raw input', value: core.rawInput.get() ? 'On' : 'Off', help: T.rawInput, act: () => { core.rawInput.set(!core.rawInput.get()); render(); } });
   const grab = sel('b-autocapture');                    // (input.js keeps it: a click on the game captures the mouse)
   if (grab) d.push(toggleRow(grab, 'Capture mouse on click'));
-  if (core.rawInput) d.push({ kind: 'toggle', label: 'Raw input', value: core.rawInput.get() ? 'On' : 'Off', help: T.rawInput, act: () => { core.rawInput.set(!core.rawInput.get()); render(); } });
-  menu.mouse?.rows?.(d, ui);
+  const redefine = [];
+  if (gameKeysOn() && gameKeys.mouse?.buttons.length) redefine.push({ kind: 'go', label: 'Redefine mouse buttons', help: 'Choose what each button of the mouse, and the wheel, does.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'gamemouse', parent: view }; render(true); } });
+  if (MOUSE_BUTTONS.length) redefine.push({ kind: 'go', label: 'Redefine mouse buttons', help: remap.mouseHelp || 'Choose what the left, right and middle button of the mouse do.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'mouse', parent: view }; render(true); } });
+  if (redefine.length) { if (d.length > 1) d.push({ kind: 'sep' }); d.push(...redefine); }
   return d;
 }
 
