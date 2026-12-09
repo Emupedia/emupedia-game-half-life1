@@ -40,16 +40,22 @@ test('the HD background has a canvas of its own inside the menu, which is hidden
 	assert.ok(fs.existsSync(path.join(wasm, 'web/images/bg.png')));
 });
 
-test('the glow of a button is the menu\'s: a light blur always, a heavy one while the cursor is on it, which fades out over half a second after it leaves', () => {
+test('the glow of a button is the menu\'s: a light blur always, added to the picture, and a heavy one behind it while the cursor is on it, which fades out over half a second after it leaves', () => {
 	const rules = css();
-	assert.match(rules, /\.container \.menu button\s*\{[^}]*text-shadow:[^;}]+;[^}]*transition:\s*text-shadow 0?\.5s/);
-	assert.match(rules, /\.container \.menu button:hover[^{]*\{[^}]*text-shadow:[^;}]*,[^;}]*,[^;}]+;[^}]*transition:\s*none/);
-	assert.match(rules, /\.container \.menu button:active\s*\{[^}]*color:\s*#000/);
-	assert.match(rules, /\.container \.menu button:disabled\s*\{[^}]*text-shadow:\s*none/);
+	// the light blur is the name itself, blurred and brightened (a layer of its own), the heavy one a copy of it that is there only when the button has the cursor
+	assert.match(rules, /\.container \.menu \.soft\s*\{[^}]*filter:\s*blur\([^;}]+\) url\(#menu-gain-light\)[^}]*mix-blend-mode:\s*plus-lighter/);
+	assert.match(rules, /\.container \.menu button::before\s*\{[^}]*content:\s*attr\(data-text\)[^}]*filter:\s*blur\([^;}]+\) url\(#menu-gain-heavy\)[^}]*opacity:\s*0;[^}]*transition:\s*opacity 0?\.5s linear/);
+	assert.match(rules, /\.container \.menu button:hover::before[^{]*\{[^}]*opacity:\s*1;[^}]*transition:\s*none/);
+	assert.match(rules, /\.container \.menu button:active \.soft\s*\{[^}]*color:\s*#000/);
+	assert.match(rules, /\.container \.menu button:disabled \.soft\s*\{[^}]*color:\s*#7f7f7f/);
+	// the gains of the two blurs are in the page, for the filters to name
+	const html = read('index.html');
+	assert.match(html, /<filter id="menu-gain-light"[^>]*><feComponentTransfer><feFuncA type="linear" slope="1\.25"\/>/);
+	assert.match(html, /<filter id="menu-gain-heavy"[^>]*><feComponentTransfer><feFuncA type="linear" slope="3"\/>/);
 });
 
 test('the menu\'s colour is the game menu\'s own (uiPromptTextColor, 240 180 24), and the title is added to the background and not laid over it as a black box', () => {
-	assert.match(css(), /\.container \.menu button\s*\{[^}]*color:\s*#f0b418/i);
+	assert.match(css(), /\.container \.menu \.soft\s*\{[^}]*color:\s*#f0b418/i);
 	assert.match(css(), /\.container \.logo video\s*\{[^}]*mix-blend-mode:\s*screen/);
 	// the film's black is 10 to 28, not 0: without the contrast the whole film would show as a lighter box on the background
 	assert.match(css(), /\.container \.logo video\s*\{[^}]*filter:\s*contrast\(1\.[3-9]\d*\)/);
@@ -61,13 +67,53 @@ test('the menu\'s colour is the game menu\'s own (uiPromptTextColor, 240 180 24)
 test('the menu is laid out from the window\'s top left in the units of the 4:3 picture, and nothing around the title isolates it from the background', () => {
 	const rules = css();
 	assert.match(rules, /\.container\s*\{[^}]*--u:\s*calc\(min\(100vw, 100vh \* 4 \/ 3\) \/ 640\)[^}]*width:\s*100%[^}]*height:\s*100%/);
-	assert.match(rules, /\.container \.menu\s*\{[^}]*position:\s*absolute[^}]*left:\s*calc\(var\(--u\) \* 70\)/);
 	assert.match(rules, /\.container \.logo\s*\{[^}]*left:\s*calc\(50% - var\(--u\) \* 320\)/);
-	// (an entry that is too long for a narrow window wraps, and its lines start at the same edge)
-	assert.match(rules, /\.container \.menu button\s*\{[^}]*text-align:\s*left/);
 	for (const rule of [/\.container\s*\{[^}]*\}/.exec(rules)[0], /\.container \.logo\s*\{[^}]*\}/.exec(rules)[0]]) {
 		assert.doesNotMatch(rule, /transform|opacity|isolation|z-index|filter|will-change/);
 	}
+});
+
+// the buttons of the game's menu, in the units of its own 1024 x 768 picture (mainui, menus/Main.cpp VidInit: hoffset 70 of 640 as 112, a button every 31 of 480 as 49; controls/PicButton.cpp: the name 7 into
+// a button, the words of a button 290 from its left, font/FontManager.cpp: Fira Sans of 26 units): --s is one of them, which is a 1.6th of one of the page's units
+test('the entries are laid out as the buttons of the game\'s menu are, in the units of its own 1024 x 768 picture', () => {
+	const rules = css();
+	assert.match(rules, /\.container\s*\{[^}]*--s:\s*calc\(var\(--u\) \/ 1\.6\)/);
+	// (in a window narrower than 4:3 the game's menu is centred in its height, by yOffset, and the title is not: the entries are moved down by what is over)
+	assert.match(rules, /\.container\s*\{[^}]*--yoff:\s*max\(0px, calc\(\(100vh - 100vw \* 3 \/ 4\) \/ 2\)\)/);
+	assert.match(rules, /\.container \.menu\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(var\(--s\) \* 368 \+ var\(--yoff\)\)[^}]*left:\s*calc\(var\(--s\) \* 112\)/);
+	assert.match(rules, /\.container \.menu li\s*\{[^}]*height:\s*calc\(var\(--s\) \* 49\)/);
+	assert.match(rules, /\.container \.menu button\s*\{[^}]*width:\s*calc\(var\(--s\) \* 250\)[^}]*height:\s*calc\(var\(--s\) \* 42\)[^}]*text-align:\s*left/);
+	assert.match(rules, /\.container \.menu \.note\s*\{[^}]*left:\s*calc\(var\(--s\) \* 290\)[^}]*color:\s*#a0a0a0/);
+	// the old page's first entry is where it was: 230 of 480 is 368 of 768
+	assert.equal(230 / 480 * 768, 368);
+});
+
+// the font of the names is made for 26 units of height plus 4 pixels, over the 1.2 that the ascent and the descent of Fira Sans come to (stb_truetype); a browser that has no round() has the
+// same without the cut
+test('the names are in Fira Sans at the size that the game\'s font has, with the whole-pixel cut where the browser can make it', () => {
+	const rules = css();
+	assert.match(rules, /\.container \.menu button > span, \.container \.menu button::before\s*\{[^}]*font-size:\s*calc\(\(26 \* var\(--s\) \+ 3px\) \/ 1\.2\);\s*font-size:\s*calc\(\(round\(down, 26 \* var\(--s\), 1px\) \+ 4px\) \/ 1\.2\)/);
+	assert.match(rules, /font-family:\s*'Half-Life Menu'/);
+});
+
+// the line under the letter of a hotkey is the game's (DrawHotkeyUnderline): as wide as the letter, a twelfth of the font's height below the baseline, a sixteenth of it thick, in the colour of the text
+test('the underline of a hotkey is a line of its own under the letter, crisp, in the colour of the text, as the game draws it', () => {
+	const rules = css();
+	assert.match(rules, /\.container \.menu \.name\s*\{[^}]*color:\s*transparent/);
+	assert.match(rules, /\.container \.menu \.hot::after\s*\{[^}]*left:\s*0;[^}]*right:\s*0;[^}]*background:\s*#f0b418/);
+	assert.match(rules, /\.container \.menu \.hot::after\s*\{[^}]*height:\s*max\(1px, round\(down, calc\(26 \* var\(--s\) \/ 16\), 1px\)\)/);
+	assert.match(rules, /\.container \.menu button:active \.hot::after\s*\{[^}]*background:\s*#000/);
+});
+
+// the engine's own console font, for the words beside the buttons (its Tahoma is Wine's, under the LGPL: the licence comes with it)
+test('the words beside the entries are in the engine\'s own Tahoma, with its licence', async () => {
+	const extras = await readZip(new Uint8Array(fs.readFileSync(path.resolve(wasm, '../docs/xash3d/valve/extras.pk3'))));
+	for (const name of ['tahoma.ttf', 'tahoma-LICENSE.txt']) {
+		const own = extras.find((file) => file.path === `gfx/fonts/${name}`);
+		assert.ok(own, `${name} is in extras.pk3`);
+		assert.deepEqual(new Uint8Array(fs.readFileSync(path.join(wasm, 'web/fonts', name))), own.bytes, name);
+	}
+	assert.match(css(), /@font-face\s*\{[^}]*font-family:\s*'Half-Life Console'[^}]*url\(fonts\/tahoma\.ttf\)/);
 });
 
 test('the films of the intro are shown over the whole window, whole', () => {

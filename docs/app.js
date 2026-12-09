@@ -1,6 +1,6 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
-import { ANIMATED_TITLE, DATA_BASE, GAMES, HD_BACKGROUND, sizeLabel, totalBytes } from './games.js';
+import { ANIMATED_TITLE, DATA_BASE, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from './games.js';
 import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
@@ -14,6 +14,8 @@ import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
 import { bindMenuArt } from './menu-art.js';
 import { bindMenuCursor } from './menu-cursor.js';
+import { hotkeysOf, menuItem, pressedEntry } from './landing-menu.js';
+import { createMenuSound } from './menu-sound.js';
 import { bindMenuLook } from './menu-look.js';
 import { bindTouch } from './touch.js';
 import { loadTitleImages, startTitle } from './title-banner.js';
@@ -152,19 +154,26 @@ const stopFilms = () => document.querySelectorAll('video').forEach((video) => vi
 
 // ---- menu
 
-for (const game of GAMES) {
-	const button = document.createElement('button');
-	button.type = 'button';
-	button.dataset.id = game.id;
-	button.textContent = `${game.title} [${sizeLabel(totalBytes(game))}]`;
-	if (game.disabled) {
-		button.disabled = true;
-		button.append(Object.assign(document.createElement('small'), { textContent: ` ${game.disabled}` }));
+// each entry is made as a button of the game's own menu is (landing-menu.js): its name with the letter of its hotkey underlined, and a few words beside it in grey
+const hotkeys = hotkeysOf(GAMES.map((game) => game.name));
+GAMES.forEach((game, index) => {
+	const note = game.disabled || `${game.about} (${sizeLabel(totalBytes(game))})`;
+	menu.append(menuItem(document, { id: game.id, name: game.name, note, disabled: game.disabled }, hotkeys[index]));
+});
+// and the sound that a button of the game's menu makes when it is pressed, at the volume of the game bar's Master and of the engine's own Sound FX (0.7 until the game says otherwise)
+const menuSound = createMenuSound({ url: MENU_SOUND.url, volume: () => 0.7 * Math.min(1, Math.max(0, Number(shell.prefs.get('volume', '80')) / 100)) });
+menuSound.prime();
+// and its hotkeys work: the letter that is underlined starts the entry, as it does in the game's menu
+const entryKeys = GAMES.map((game, index) => ({ id: game.id, key: hotkeys[index]?.key ?? null }));
+document.addEventListener('keydown', (event) => {
+	if (!container || container.hidden || document.querySelector('.intro')) return;                   // (not while a film of the intro is over the menu)
+	const id = pressedEntry(entryKeys, event);
+	const button = id && menu.querySelector(`button[data-id="${id}"]`);
+	if (button && !button.disabled) {
+		event.preventDefault();
+		button.click();
 	}
-	const item = document.createElement('li');
-	item.append(button);
-	menu.append(item);
-}
+});
 
 function showError(message) {
 	mount.hidden = true;
@@ -259,7 +268,9 @@ const launcher = createLauncher({
 
 menu.addEventListener('click', (event) => {
 	const button = event.target.closest('button');
-	if (button) launcher.start(button.dataset.id);
+	if (!button) return;
+	if (!button.disabled) menuSound.play();                  // (a pressed button of the game's menu clicks; one that is grayed does not)
+	launcher.start(button.dataset.id);
 });
 
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());

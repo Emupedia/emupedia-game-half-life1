@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA_BASE, GAMES, HD_BACKGROUND, sizeLabel, totalBytes } from '../web/games.js';
+import { DATA_BASE, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from '../web/games.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
 
@@ -39,4 +39,19 @@ test('size labels are decimal megabytes', () => {
 test('hldm is disabled, the other four are not', () => {
 	assert.equal(game('hldm').disabled, 'Multiplayer is coming later');
 	assert.deepEqual(GAMES.filter((g) => !g.disabled).map((g) => g.id), ['hc', 'uplink', 'dayone', 'hl1']);
+});
+
+// the page's menu is made as the game's own: a short name, the first letter of which that no name before it has is its hotkey, and a few words beside it (landing-menu.js)
+test('every entry has the short name that the menu shows and a few words about it, and the title says both', () => {
+	assert.deepEqual(GAMES.map((g) => [g.id, g.name, g.about]), [
+		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Retail', 'The full game'], ['hldm', 'Deathmatch', 'Multiplayer']
+	]);
+	for (const g of GAMES) assert.ok(g.title.startsWith('Half-Life: ') && g.title.includes(g.name), g.id);
+});
+
+// the sound of a button of the game's menu, valve/sound/common/launch_select2.wav of Retail, is a loose file of the data's folder, named by what it is
+test('the sound that the menu makes when a button is pressed is a file of the data\'s folder', () => {
+	assert.equal(MENU_SOUND.url, '/emupedia-data-halflife1/launch_select2.wav');
+	assert.ok(MENU_SOUND.url.startsWith(DATA_BASE));
+	assert.equal(MENU_SOUND.bytes, 18086);
 });
