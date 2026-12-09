@@ -245,6 +245,8 @@ const launcher = createLauncher({
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
 			menuCursor.apply();                         // and whether the page holds the mouse (its menu then draws an arrow of its own)
 			touch.apply();                              // and whether its touch controls are used (it starts without)
+			const rawInput = shell.prefs.get('rawinput', null);   // Raw input (Mouse Controls) as it was last said: what the player chose before this engine was up reaches its m_rawinput now
+			if (rawInput !== null) engine.command(`m_rawinput ${rawInput}`);
 		}, (error) => {
 			shell.stop();
 			throw error;

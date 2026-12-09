@@ -59,8 +59,42 @@ test('the three volumes are Music, Sound FX and Suit voice, the engine\'s MP3Vol
 
 // the engine (SDL) locks the pointer itself, when the game wants the mouse; the shell keeps the Capture mouse button and Controls, Capture mouse on click, as it does for Raptor, and
 // every lock is raw
-test('the shell keeps the capture of the mouse: the Capture mouse button and Capture mouse on click', () => {
-	assert.equal(options().capture, true);
+test("the shell keeps the capture of the mouse: the Capture mouse button and Capture mouse on click, and Raw input, which is the engine's m_rawinput", () => {
+	const live = { m_rawinput: 1 };
+	const typed = [];
+	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => live[name] ?? NaN } });
+	assert.equal(typeof o.capture.raw.get, 'function');
+	assert.equal(o.capture.raw.get(), true);
+	live.m_rawinput = 0;                                                     // (the game's own Advanced controls screen changed it)
+	assert.equal(o.capture.raw.get(), false);
+	o.capture.raw.set(true);
+	o.capture.raw.set(false);
+	assert.deepEqual(typed, ['m_rawinput 1', 'm_rawinput 0']);
+	// the engine is not up (the page's engine object answers NaN): the page's own setting counts
+	assert.equal(halfLifeShell({ canvas: {}, engine: { command() {}, cvar: () => NaN } }).capture.raw.get(), null);
+	assert.equal(options().capture.raw.get(), null);
+});
+
+test("Controls has Mouse Controls with the game's own mouse rows (mouse-rows.js), on the engine's cvars, and their icons are the shell's", () => {
+	const live = { sensitivity: 5, m_pitch: -0.022, look_filter: 0 };
+	const typed = [];
+	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => live[name] ?? NaN } });
+	const d = o.bar.menu.mouse.rows([], { render() {} });
+	assert.deepEqual(d.map((row) => row.label), ['Mouse sensitivity', 'Reverse mouse', 'Mouse filter']);
+	assert.equal(d[0].get(), 5);
+	assert.equal(d[1].value, 'On');
+	assert.equal(d[2].value, 'Off');
+	d[0].set(8);
+	d[2].act();
+	assert.deepEqual(typed, ['sensitivity 8', 'look_filter 1', 'm_filter 1']);
+	// what the saved config.cfg has, until the engine is up
+	const saved = halfLifeShell({ canvas: {}, engine: { command() {}, cvar: () => NaN }, settingsText: () => written('sensitivity "11"\r\nm_pitch "0.022"\r\nlook_filter "1"') });
+	const rows = saved.bar.menu.mouse.rows([], { render() {} });
+	assert.equal(rows[0].get(), 11);
+	assert.equal(rows[1].value, 'Off');
+	assert.equal(rows[2].value, 'On');
+	// icons of the shell's table (gauge, vmove, effects), as the sound rows have theirs
+	assert.deepEqual(['Mouse sensitivity', 'Reverse mouse', 'Mouse filter'].map((label) => o.bar.menu.icons[label]), ['gauge', 'vmove', 'effects']);
 });
 
 test('the game is asked for a picture size by the engine\'s width and then height, with whole numbers', () => {
