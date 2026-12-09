@@ -124,6 +124,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   transition (and puts the flag back as it was: a banner that a screen hides itself stays hidden); the heading that travels is drawn by `DrawAnimation`, which does not look at the flag. On the real
   engine the box of the heading had 1.7 to 1.8 times as much orange in the frames of the transition as it has settled, in the pictures and in the text, opening and closing, and has 1.0 now:
   `node wasm/heading-travel-check.mjs` reads the frames (the screencast of Chrome).
+- `mainui-no-previews.patch` takes the Previews button out of the main menu (`menus/Main.cpp`). The button opened the address that the game's strings give for it (`IDS_MEDIA_PREVIEWURL`, "Find more about
+  Valve's product lineup") in the browser, and on a page that runs the game in a tab that takes the player away from it to a shop page. The button is not made, not added to the menu and not drawn, and Quit takes the
+  row that Previews had (the main menu is laid out from the bottom up: Quit, then the buttons above it, each `ygap` higher), so that every other button stays where it was.
 - `mainui-software-cursor.patch` adds the cvar `ui_draw_cursor` (registered with 0 when the menu first draws, not saved): `UI_UpdateMenu` ends with `UI_DrawSoftwareCursor()`, which, when it is not 0 and
   the engine has not hidden the cursor (`UI_ShowCursor`), draws a black-edged white arrow of 12 x 18 pixels (as many times as large as the screen has 800 pixels in its height, from 1) with its tip at the cursor
   of the menu (`uiStatic.cursorX`, `cursorY`), with `FillRGBA`, over what the menu has drawn. A browser hides the pointer while a page holds it locked, and the menu, which still follows the relative movement (SDL adds
