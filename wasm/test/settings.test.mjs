@@ -144,7 +144,7 @@ test('the stored settings of an entry are written and read without its game, wit
 	const storage = fakeStorage();
 	writeStored('hc', { 'valve/config.cfg': CONFIG, 'valve/opengl.cfg': OPENGL }, storage);
 	assert.deepEqual(readStored('hc', storage), { 'valve/config.cfg': CONFIG, 'valve/opengl.cfg': OPENGL });
-	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 2);
+	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 3);
 	assert.deepEqual(readStored('uplink', storage), {});
 });
 
@@ -188,7 +188,7 @@ test('a stored copy older than this page is read as the page would start with it
 	assert.equal(Object.keys(read).includes('version'), false);
 	writeStored('hc', { ...read, 'valve/opengl.cfg': OPENGL }, storage);                       // (what an import does: the read texts and what the file has)
 	assert.ok(!/s_lerping/.test(applied(make('hc', { storage }).settings)['valve/config.cfg']), 'and a game that starts with it does not have it either');
-	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': old, version: 2 }));
+	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': old, version: 3 }));
 	assert.equal(readStored('hc', storage)['valve/config.cfg'], old, 'a copy of this page\'s version is read as it is');
 });
 
@@ -216,4 +216,36 @@ test('a stored config that has a key of the player\'s goes over the data\'s whol
 	make('hl1', { storage }).settings.apply(files);
 	const text = new TextDecoder().decode(files.get('valve/config.cfg'));
 	assert.ok(text.includes('bind "g" "drop"') && text.includes('KP_UPARROW') && !text.includes('bind "w"'));
+});
+
+// Version 3: the movement keys of the page changed (keys.js, arrangeMovementKeys): the arrows step to the sides and the comma and the period turn. A game of a new browser starts with them; a stored copy that
+// has the old ones, as the data had them and the player has not changed, gets them once, and a player\'s own keys are left alone.
+const OLD_MOVEMENT = ['bind "LEFTARROW" "+left"', 'bind "RIGHTARROW" "+right"', 'bind "," "+moveleft"', 'bind "." "+moveright"', 'bind "a" "+moveleft"', 'bind "d" "+moveright"'];
+const NEW_MOVEMENT = ['bind "LEFTARROW" "+moveleft"', 'bind "RIGHTARROW" "+moveright"', 'bind "," "+left"', 'bind "." "+right"', 'bind "a" "+moveleft"', 'bind "d" "+moveright"'];
+
+test('a stored copy of version 2 with the old movement keys starts with the page\'s, is kept so, and an export reads it so', () => {
+	const storage = fakeStorage();
+	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': written(`${OLD_MOVEMENT.join('\r\n')}\r\nsensitivity "7"`), version: 2 }));
+	assert.equal(readStored('hc', storage)['valve/config.cfg'], written(`${NEW_MOVEMENT.join('\r\n')}\r\nsensitivity "7"`));
+	const got = applied(make('hc', { storage }).settings);
+	assert.equal(got['valve/config.cfg'], written(`${NEW_MOVEMENT.join('\r\n')}\r\nsensitivity "7"`));
+	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 3);                  // (kept at once: it is done once)
+	assert.equal(JSON.parse(storage.values.get(settingsKey('hc')))['valve/config.cfg'], got['valve/config.cfg']);
+});
+
+test('a stored copy that had no version, and has the old movement keys and the old s_lerping line, loses the line and gets the keys; a copy of version 2 keeps an s_lerping the player set', () => {
+	const storage = fakeStorage();
+	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': written(`${OLD_MOVEMENT.join('\r\n')}\r\ns_lerping "0"`) }));
+	assert.equal(readStored('hc', storage)['valve/config.cfg'], written(`${NEW_MOVEMENT.join('\r\n')}`));
+	storage.values.set(settingsKey('uplink'), JSON.stringify({ 'valve/config.cfg': written('s_lerping "1"\r\nsensitivity "7"'), version: 2 }));
+	assert.match(readStored('uplink', storage)['valve/config.cfg'], /s_lerping "1"/);
+});
+
+test('a stored copy where the player has set a movement key otherwise keeps all four as they are, and a copy of this version is not changed again', () => {
+	const storage = fakeStorage();
+	const custom = written(OLD_MOVEMENT.map((line) => (line.includes('","') ? 'bind "," "+use"' : line)).join('\r\n'));
+	storage.values.set(settingsKey('hc'), JSON.stringify({ 'valve/config.cfg': custom, version: 2 }));
+	assert.equal(readStored('hc', storage)['valve/config.cfg'], custom);
+	storage.values.set(settingsKey('uplink'), JSON.stringify({ 'valve/config.cfg': written(OLD_MOVEMENT.join('\r\n')), version: 3 }));
+	assert.equal(readStored('uplink', storage)['valve/config.cfg'], written(OLD_MOVEMENT.join('\r\n')));          // (a player who put the old keys back after the change has them)
 });
