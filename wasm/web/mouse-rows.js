@@ -1,8 +1,8 @@
-// The game's own mouse settings, as rows of Mouse Controls in the game bar (Controls). They are the ones of the game's Advanced controls screen (Configuration, Controls, Advanced) that change what the mouse
+// The game's own mouse settings, as rows of Mouse controls in the game bar (Controls). They are the ones of the game's Advanced controls screen (Configuration, Controls, Advanced) that change what the mouse
 // does in this build, on the same cvars that it has, so that the two screens agree: the game bar types a console command for a change, and reads what the engine has when its panel is drawn (the game's
 // screen reads them when it opens, and writes them when it closes).
 //
-// Not here: Crosshair and Auto-aim of that screen, which are not about the mouse, and Mouse look, Look spring and Look strafe, which change nothing here. The client of this page (hlsdk-portable) has
+// Not here: Crosshair and Auto-aim of that screen, which are not about the mouse (they are at the top of the Game section, game-rows.js), and Mouse look, Look spring and Look strafe, which change nothing here. The client of this page (hlsdk-portable) has
 // the engine collect the mouse itself (IN_ClientLookEvent: the engine's IN_CollectInput turns the view with m_pitch, m_yaw and look_filter, and the sensitivity), and never asks the client's mouse look
 // button (in_mlook) or lookspring or lookstrafe: on the real engine the view turns by the same picture with the button up and down and lookstrafe 1 (wasm/mouse-check.mjs says it in its header).
 // Raw input, the last of the screen's, is the shell's (capture.js: it is how the browser is asked for the lock of the mouse), and shell-config.js links it to the engine's m_rawinput.
@@ -17,7 +17,7 @@ const HELP = {
 };
 
 /**
- * Makes the function that adds the rows to Mouse Controls (the game's `bar.menu.mouse.rows(d, ui)`). engine: { cvar(name), command(text) }: the number a cvar has now (null where the engine has
+ * Makes the function that adds the rows to Mouse controls (the game's `bar.menu.mouse.rows(d, ui)`). engine: { cvar(name), command(text) }: the number a cvar has now (null where the engine has
  * none, or is not up: the row shows the game's own start), and a console command typed into the engine.
  */
 export function mouseRows({ cvar, command }) {

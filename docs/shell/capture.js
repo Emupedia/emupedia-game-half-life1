@@ -5,7 +5,7 @@
 //  - Controls, Capture mouse on click (<id>.autocapture, on unless it was turned off): on, the game's own requests for the lock go through, so a click on the game captures the mouse;
 //    off, they are held back (answered as if they were made, and nothing is locked) and only the button captures it.
 //
-// Every lock that is made is raw (requestRawPointerLock, pointer.js) unless Controls, Mouse Controls, Raw input (<id>.rawinput, on unless it was turned off) is off: the movement of the
+// Every lock that is made is raw (requestRawPointerLock, pointer.js) unless Controls, Mouse controls, Raw input (<id>.rawinput, on unless it was turned off) is off: the movement of the
 // mouse itself, without the cursor and the acceleration of the system, where the browser has it, and the ordinary lock where it has not.  Raw input off asks for the ordinary lock, with
 // unadjustedMovement false said (the shell's SDL kit has made the browser's function ask for raw movement when it is not told).  The game's request goes through the browser's function,
 // and so does the button's.  A game that keeps the setting itself (the engine's m_rawinput) says it with options.raw, { get(): boolean or null, set(on) }: its value is the one that counts.
@@ -15,7 +15,7 @@ import { requestRawPointerLock } from './pointer.js';
 /**
  * Installs the capture of the game with core.el.canvas (the shell's core, core.js): the button core.el.capture (#b-capture), the setting core.el.autocapture (#b-autocapture, a
  * switch of the settings model) and the function on the canvas that the game asks for the lock through.  Call it before the game starts, so that its requests come through it.
- * It puts core.rawInput, { get(), set(on) }, on the core: the setting Raw input, which the bar lists in Mouse Controls.  raw: { get(), set(on) } of a game that keeps that setting itself.
+ * It puts core.rawInput, { get(), set(on) }, on the core: the setting Raw input, which the bar lists in Mouse controls.  raw: { get(), set(on) } of a game that keeps that setting itself.
  */
 export function createNativeCapture(core, { raw } = {}) {
   const { el, prefs, log, toggle } = core;
