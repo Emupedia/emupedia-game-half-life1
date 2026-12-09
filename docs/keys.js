@@ -71,6 +71,19 @@ export function arrangeMovementKeys(files) {
 	}
 }
 
+/**
+ * The text of a config.cfg that the engine wrote and a browser kept, with the page's movement keys in place of the data's, when the player has the data's: the arrows turn and the comma and the
+ * period step to the sides, all four, as bound by the data (ARRANGED). They are changed so that the arrows step and the comma and the period turn, as a new game starts with them (arrangeMovementKeys). A
+ * config that has any of the four otherwise (the player's own key), that has the page's already or that has none of them is returned as it is, and so is a line's spacing, case of the key and end. The page
+ * does it once, to a copy kept before it arranged the keys (settings.js, VERSION 3).
+ */
+export function arrangeStoredMovementKeys(text) {
+	if (typeof text !== 'string') return text;
+	const line = (key, command) => new RegExp(`^([ \\t]*bind[ \\t]+"?${regex(key)}"?[ \\t]+"?)${regex(command)}("?(?:\\s*\\/\\/.*)?\\s*)$`, 'gmi');
+	if (!ARRANGED.every(([key, from]) => line(key, from).test(text))) return text;
+	return ARRANGED.reduce((out, [key, from, to]) => out.replace(line(key, from), (match, before, after) => `${before}${to}${after}`), text);
+}
+
 /** What the engine gives the buttons of a gamepad (the table of keys in engine/client/keys.c: A, B, X and Y as on an Xbox controller, the sticks and shoulders, the triggers). */
 export const GAMEPAD_KEYS = [
 	['A_BUTTON', '+jump'], ['B_BUTTON', '+use'], ['X_BUTTON', '+reload'], ['Y_BUTTON', 'impulse 100'], ['BACK', 'pause'], ['START', 'cancelselect'],

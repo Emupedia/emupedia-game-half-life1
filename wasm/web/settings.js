@@ -2,7 +2,7 @@
 // a settings screen is confirmed, when it quits, and when asked to. A copy goes into localStorage, which can still be written while the
 // page is closing. Each menu entry has its own, like its saved games: the data sets ship different keys and brightness.
 
-import { keysFromData } from './keys.js';
+import { arrangeStoredMovementKeys, keysFromData } from './keys.js';
 
 // video.cfg is left out: it holds the window's size and mode, which are the browser's business
 const FILES = ['valve/config.cfg', 'valve/opengl.cfg'];
@@ -14,8 +14,9 @@ export const settingsKey = (id) => `emupedia-half-life-settings/${id}`;
 
 // The stored copies carry the version of the page that made them. A copy from before version 2 was written while the engine's sound
 // smoothing (s_lerping) did nothing, and the engine wrote its default, 0, into it. Taken at its word, that copy would keep the smoothing
-// off for everyone who has played before, so the line is dropped from it once.
-const VERSION = 2;
+// off for everyone who has played before, so the line is dropped from it once. A copy from before version 3 was kept when the data's movement keys were the page's (the arrows turn, the comma and the
+// period step to the sides): if the player has not changed those four, they become the page's (the arrows step and the comma and the period turn), once.
+const VERSION = 3;
 
 const withoutLerping = (text) => text.split(/(?<=\n)/).filter((line) => !/^\s*s_lerping\s/i.test(line)).join('');
 
@@ -23,7 +24,11 @@ const withoutLerping = (text) => text.split(/(?<=\n)/).filter((line) => !/^\s*s_
 function migrated(texts) {
 	if (!Object.keys(texts).length || texts.version === VERSION) return texts;
 	const out = { ...texts, version: VERSION };
-	if (typeof out['valve/config.cfg'] === 'string') out['valve/config.cfg'] = withoutLerping(out['valve/config.cfg']);
+	const from = Number(texts.version) || 1;
+	if (typeof out['valve/config.cfg'] === 'string') {
+		if (from < 2) out['valve/config.cfg'] = withoutLerping(out['valve/config.cfg']);
+		if (from < 3) out['valve/config.cfg'] = arrangeStoredMovementKeys(out['valve/config.cfg']);
+	}
 	return out;
 }
 
