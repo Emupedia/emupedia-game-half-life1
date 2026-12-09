@@ -9,6 +9,7 @@ import { MENU_ART_MODEL } from './menu-art.js';
 import { MENU_LOOK_MODEL } from './menu-look.js';
 import { gamepadRows } from './gamepad-rows.js';
 import { gameRows } from './game-rows.js';
+import { keyboardRows } from './keyboard-rows.js';
 import { mouseRows } from './mouse-rows.js';
 import { TOUCH_MODEL } from './touch.js';
 
@@ -187,6 +188,8 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 				// Mouse controls (in Controls) ends with the game's own mouse settings, those of its Advanced controls screen that change what the mouse does here (mouse-rows.js): the cvars as the engine
 				// has them now, or as the saved config.cfg has them until it is up
 				mouse: { rows: mouseRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
+				// Keyboard controls (in Controls) start with the game's built-in on-screen keyboard, the one setting of its Gamepad screen that is about the keyboard (keyboard-rows.js); Redefine keyboard keys follows, after a separator
+				keyboard: { rows: keyboardRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
 				// Gamepad controls (in Controls) are the settings of the game's own Gamepad screen (gamepad-rows.js): the cvars, and the text of the axis binding, as the engine has them now or as the saved config.cfg has them
 				gamepad: { help: GAMEPAD_HELP, rows: gamepadRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), text: (name) => liveText(name) ?? readCvarText(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
 				// the Game section: Crosshair and Auto-aim (game-rows.js), then In-game menu (a list of the menu's Renderer, menu-look.js, and the switches of its HD backgrounds and its animated game title, menu-art.js), then, with data, Saved Data (Export data, Import data and Forget)
