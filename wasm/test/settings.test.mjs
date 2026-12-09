@@ -249,3 +249,10 @@ test('a stored copy where the player has set a movement key otherwise keeps all 
 	storage.values.set(settingsKey('uplink'), JSON.stringify({ 'valve/config.cfg': written(OLD_MOVEMENT.join('\r\n')), version: 3 }));
 	assert.equal(readStored('uplink', storage)['valve/config.cfg'], written(OLD_MOVEMENT.join('\r\n')));          // (a player who put the old keys back after the change has them)
 });
+
+test('the touch file is kept as the other settings are: the touch sensitivity and the places of the buttons are in it', () => {
+	const { settings, storage } = make();
+	const TOUCH = written('touch_yaw "200"');
+	settings.keep(fakeFS({ '/rodir/valve/touch.cfg': TOUCH }));
+	assert.equal(applied(make('hc', { storage }).settings)['valve/touch.cfg'], TOUCH);
+});

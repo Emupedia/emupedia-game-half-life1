@@ -12,6 +12,7 @@ import { gameRows } from './game-rows.js';
 import { keyboardRows } from './keyboard-rows.js';
 import { mouseRows } from './mouse-rows.js';
 import { TOUCH_MODEL } from './touch.js';
+import { touchRows } from './touch-rows.js';
 
 const SHELL_ID = 'half-life';
 
@@ -101,7 +102,8 @@ const SAVED_HELP = 'The games saved in this browser, exporting and importing the
 const GAME_HELP ="The in-game menu (how it renders its buttons and headings, its HD backgrounds and its animated game title), and the saved games and settings: export them to a ZIP file, bring them back in another browser, or forget them.";
 const INGAME_IDS = ['menulook', 'hdbackground', 'animatedtitle'];     // (the controls of the In-game menu list: menu-look.js and menu-art.js)
 const GAMEPAD_HELP = 'How a gamepad steers the game, as the game\'s own Gamepad screen has it: which movement each axis makes, the keyboard on the screen, and how sensitive each movement is and whether it is inverted.';
-const MENU_LOOK_HELP = "The in-game menu: how it renders its buttons and headings (fonts or bitmaps), its HD backgrounds and its animated game title.";
+const TOUCH_HELP = 'The touch controls for phones and tablets: when they show, how sensitive they are, whether a fast swipe turns further, and the grid of the button editor.';
+const MENU_LOOK_HELP ="The in-game menu: how it renders its buttons and headings (fonts or bitmaps), its HD backgrounds and its animated game title.";
 
 // what Import data says when the chosen file has nothing in it for the game: a saved game or a settings file on its own cannot be imported (the folders of the ZIP file say which entry it is of)
 const NOTHING_TO_IMPORT = 'There is nothing in the chosen file that this game can use.\n\nChoose a ZIP file made by Export data. A saved game or a config file on its own cannot be imported: in the ZIP file the saved games are in folders named after the entry (hc/valve/save/NAME.sav, with NAME.bmp beside it) and the settings are the file valve/config.cfg of that folder.';
@@ -183,13 +185,15 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 			texts: { askLeave: ASK_LEAVE, nothingToImport: NOTHING_TO_IMPORT },
 			menu: {
 				// the icons of rows that the shell does not know by name: the two sound sliders, as Raptor's Sound section has them, and the About
-				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda', 'Mouse sensitivity': 'gauge', 'Reverse mouse': 'vmove', 'Mouse filter': 'effects', Crosshair: 'target', 'Auto-aim': 'steer', 'Builtin on-screen keyboard': 'keyboard', ...Object.fromEntries(['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4', 'Axis 5', 'Axis 6'].map((label) => [label, 'joystick'])), Side: 'gauge', Forward: 'gauge', 'Look X': 'gauge', 'Look Y': 'gauge', ...Object.fromEntries(['Invert side', 'Invert forward', 'Invert Look X', 'Invert Look Y'].map((label) => [label, 'vmove'])) },
+				icons: { Music: 'note', 'Sound FX': 'sparkles', 'Suit voice': 'voice', 'About Half-Life': 'lambda', 'Mouse sensitivity': 'gauge', 'Reverse mouse': 'vmove', 'Mouse filter': 'effects', 'Ignore mouse': 'mouse', 'Enable acceleration': 'ffwd', 'Power factor': 'bolt', 'Power multiplier': 'bolt', Exponent: 'bolt', Grid: 'grid', 'Grid size': 'grid', Crosshair: 'target', 'Auto-aim': 'steer', 'Builtin on-screen keyboard': 'keyboard', ...Object.fromEntries(['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4', 'Axis 5', 'Axis 6'].map((label) => [label, 'joystick'])), Side: 'gauge', Forward: 'gauge', 'Look X': 'gauge', 'Look Y': 'gauge', ...Object.fromEntries(['Invert side', 'Invert forward', 'Invert Look X', 'Invert Look Y'].map((label) => [label, 'vmove'])) },
 				howTo: { keyboard: howToKeyboard, mouseNote: MOUSE_NOTE, more: howToMore },
 				// Mouse controls (in Controls) ends with the game's own mouse settings, those of its Advanced controls screen that change what the mouse does here (mouse-rows.js): the cvars as the engine
 				// has them now, or as the saved config.cfg has them until it is up
 				mouse: { rows: mouseRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
 				// Keyboard controls (in Controls) start with the game's built-in on-screen keyboard, the one setting of its Gamepad screen that is about the keyboard (keyboard-rows.js); Redefine keyboard keys follows, after a separator
 				keyboard: { rows: keyboardRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
+				// Touch controls (in Controls) have, after Show controls, the settings of the game's own Touch options screen (touch-rows.js): the cvars as the engine has them now
+				touch: { help: TOUCH_HELP, rows: touchRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), live: (name) => liveCvar(name), command: (text) => engine.command(text) }) },
 				// Gamepad controls (in Controls) are the settings of the game's own Gamepad screen (gamepad-rows.js): the cvars, and the text of the axis binding, as the engine has them now or as the saved config.cfg has them
 				gamepad: { help: GAMEPAD_HELP, rows: gamepadRows({ cvar: (name) => liveCvar(name) ?? readCvar(settingsText?.() ?? null, name), text: (name) => liveText(name) ?? readCvarText(settingsText?.() ?? null, name), command: (text) => engine.command(text) }) },
 				// the Game section: Crosshair and Auto-aim (game-rows.js), then In-game menu (a list of the menu's Renderer, menu-look.js, and the switches of its HD backgrounds and its animated game title, menu-art.js), then, with data, Saved Data (Export data, Import data and Forget)
