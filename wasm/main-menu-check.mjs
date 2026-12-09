@@ -6,7 +6,7 @@
 //
 // For each entry, with its in-game menu open (Escape), the picture of the screen is read in the column of the buttons (x from 112 to 362 units of the menu's 1024 x 768) for rows of the buttons'
 // orange (the pictures' colour of an unlit button), and the rows are written down with the unit they are at. The main menu is laid out from the bottom up: Quit has a row, and the buttons above it are
-// each 49 units higher; the row below Quit was Previews', which opened Valve's page.
+// each 49 units higher; the row above Quit was Previews', a button that did nothing in this build.
 //   - the last row is Quit's, in the row that Previews had (a button's lettering begins 10 units under the top of its row: the row of Previews is at 646 units, its lettering at 656, and Quit's
 //     was at 695 and 705; the library without the patch has 9 buttons and the last one's lettering at 705);
 //   - nothing is drawn under it, in the column of the buttons, down to the bottom of the screen (where Quit was);

@@ -131,12 +131,15 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   under 9 of the 11 buttons of the main menu and of Save/load game. The cell is drawn two rows shorter at the bottom (the rectangle of the atlas and the size on the screen, so the scale is the same and the
   glyph stays where it was); `DrawCharacterScaled`, which draws the headings, crops the same two rows (`mainui-underline-heading.patch`). `node wasm/hover-check.mjs` hovers each button of the main
   menu and of Save/load game and compares the picture with the cursor parked: the rows under the lettering must be the same (a line of 1400 to 5000 in the sum of the differences of its row before, 0 now).
-- `mainui-no-update.patch` takes the Update button out of the Configuration screen (`menus/Configuration.cpp`), with the question it asks ("Check the Internet for updates?"). It opened the engine's own update page
-  (`UI_OpenUpdatePage`) in the browser, and a page that runs the game in a tab has nothing of the engine to update: the page that serves it is the update. The button and its dialog are not made, and Done is
-  the row that Update had. `node wasm/main-menu-check.mjs` counts the buttons of Configuration as well (6 now, 7 before).
-- `mainui-no-previews.patch` takes the Previews button out of the main menu (`menus/Main.cpp`). The button opened the address that the game's strings give for it (`IDS_MEDIA_PREVIEWURL`, "Find more about
-  Valve's product lineup") in the browser, and on a page that runs the game in a tab that takes the player away from it to a shop page. The button is not made, not added to the menu and not drawn, and Quit takes the
-  row that Previews had (the main menu is laid out from the bottom up: Quit, then the buttons above it, each `ygap` higher), so that every other button stays where it was.
+- `mainui-no-update.patch` takes the Update button out of the Configuration screen (`menus/Configuration.cpp`), with the question it asks ("Check the Internet for updates?"). On a desktop the button opens the
+  engine's own releases page (`UI_OpenUpdatePage`: github.com/FWGS/xash3d-fwgs/releases/latest, which has nothing for Half-Life or for this page) and then quits the game (`ShellExecute` is called with
+  `shouldExit`). In this build the page cannot be opened (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so Ok on the question only quit the game, back to
+  the game list, as Quit does, with nothing opened: tried on the real engine with the library from before this patch. The button and its dialog are not made, and Done is the row that Update had.
+  `node wasm/main-menu-check.mjs` counts the buttons of Configuration as well (6 now, 7 before).
+- `mainui-no-previews.patch` takes the Previews button out of the main menu (`menus/Main.cpp`). On a desktop it opens the address that the game's strings give for it (`IDS_MEDIA_PREVIEWURL`, "Find more about
+  Valve's product lineup") with `ShellExecute`; in this build that cannot open anything (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so a click did
+  nothing at all (the game ran on, and no page opened: tried on the real engine with the library from before this patch). The button is not made, not added to the menu and not drawn, and Quit takes the row that
+  Previews had (the main menu is laid out from the bottom up: Quit, then the buttons above it, each `ygap` higher), so that every other button stays where it was.
 - `mainui-software-cursor.patch` adds the cvar `ui_draw_cursor` (registered with 0 when the menu first draws, not saved): `UI_UpdateMenu` ends with `UI_DrawSoftwareCursor()`, which, when it is not 0 and
   the engine has not hidden the cursor (`UI_ShowCursor`), draws a black-edged white arrow of 12 x 18 pixels (as many times as large as the screen has 800 pixels in its height, from 1) with its tip at the cursor
   of the menu (`uiStatic.cursorX`, `cursorY`), with `FillRGBA`, over what the menu has drawn. A browser hides the pointer while a page holds it locked, and the menu, which still follows the relative movement (SDL adds
