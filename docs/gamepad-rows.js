@@ -3,8 +3,8 @@
 //
 // The screen has six choices for the axes of a gamepad, one for each (the first two are the left stick, the next two the right stick, then the triggers): which movement the axis makes, in joy_axis_binding, a
 // string of one letter for each axis, "sfpyrl" at the start. The letters are the engine's and its screen writes them for the names it shows: Yaw is p and Pitch is y (the engine names its horizontal look
-// pitch, joy_pitch, which the screen calls Look X, and the vertical one yaw, joy_yaw, Look Y). Then the built-in on-screen keyboard (osk_enable), and the sensitivity of each of four movements, from 0, with a
-// checkbox for each that inverts it (the cvar is negative then).
+// pitch, joy_pitch, which the screen calls Look X, and the vertical one yaw, joy_yaw, Look Y). Then the sensitivity of each of four movements, from 0, with a checkbox for each that inverts it (the cvar is
+// negative then). The screen's built-in on-screen keyboard (osk_enable) is about the keyboard, and is in Keyboard controls (keyboard-rows.js).
 
 // the choices of an axis, as the game's screen has them: the letter of joy_axis_binding and the name
 export const AXES = [['s', 'Side'], ['f', 'Forward'], ['p', 'Yaw'], ['y', 'Pitch'], ['r', 'Right Trigger'], ['l', 'Left Trigger'], ['0', 'Not bound']];
@@ -26,7 +26,6 @@ const INVERT_HELP = {
 	'Look Y': 'Look the other way up and down: pushed forward looks up.'
 };
 const AXIS_HELP = 'What this axis of the gamepad does. The first two are usually the left stick (sideways, then forward and back), the next two the right stick, then the triggers.';
-const OSK_HELP = 'Enable the built-in on-screen keyboard, in case your platform does not have one.';
 
 /**
  * Makes the function that adds the rows to Gamepad controls (the game's `bar.menu.gamepad.rows(d, ui)`). engine: { cvar(name), text(name), command(text) }: the number a cvar has now (null where the engine has
@@ -53,7 +52,6 @@ export function gamepadRows({ cvar, text, command }) {
 				}))
 			}));
 		}
-		d.push(toggle('Builtin on-screen keyboard', (cvar('osk_enable') ?? 0) !== 0, OSK_HELP, () => command(`osk_enable ${(cvar('osk_enable') ?? 0) !== 0 ? 0 : 1}`)));
 		for (const [label, name, most, start, help] of SENSITIVITIES) {
 			const value = () => cvar(name) ?? start;
 			d.push({

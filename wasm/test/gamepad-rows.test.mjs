@@ -11,12 +11,11 @@ const ui = () => ({ rendered: 0, render() { this.rendered++; }, choiceRow: (spec
 const make = (e, u = ui()) => ({ d: gamepadRows(e)([], u), ui: u });
 const find = (d, label) => d.find((row) => row.label === label);
 
-test('the rows are the ones of the game\'s own Gamepad screen: the axis binding map (six axes), the built-in on-screen keyboard, and the four sensitivities each with its Invert', () => {
+test('the rows are the ones of the game\'s own Gamepad screen: the axis binding map (six axes) and the four sensitivities each with its Invert (the built-in on-screen keyboard is in Keyboard controls)', () => {
 	const { d } = make(engine());
 	assert.deepEqual(d.map((r) => [r.kind, r.label]), [
 		['grp', 'Axis binding map'],
 		['go', 'Axis 1'], ['go', 'Axis 2'], ['go', 'Axis 3'], ['go', 'Axis 4'], ['go', 'Axis 5'], ['go', 'Axis 6'],
-		['toggle', 'Builtin on-screen keyboard'],
 		['range', 'Side'], ['toggle', 'Invert side'], ['range', 'Forward'], ['toggle', 'Invert forward'], ['range', 'Look X'], ['toggle', 'Invert Look X'], ['range', 'Look Y'], ['toggle', 'Invert Look Y']
 	]);
 });
@@ -61,19 +60,6 @@ test('a choice reads the binding when it is made, not when the list was drawn: t
 	assert.deepEqual(typed, ['joy_axis_binding ffpyrl', 'joy_axis_binding fspyrl']);
 });
 
-test('the built-in on-screen keyboard is the engine\'s osk_enable, off at the start', () => {
-	const e = engine({ cvars: { osk_enable: 1 } });
-	const row = find(make(e).d, 'Builtin on-screen keyboard');
-	assert.equal(row.value, 'On');
-	assert.match(row.help, /on-screen keyboard/);
-	row.act();
-	assert.deepEqual(e.typed, ['osk_enable 0']);
-	const off = engine();
-	assert.equal(find(make(off).d, 'Builtin on-screen keyboard').value, 'Off');
-	find(make(off).d, 'Builtin on-screen keyboard').act();
-	assert.deepEqual(off.typed, ['osk_enable 1']);
-});
-
 test('Side and Forward are joy_side and joy_forward from 0 to 1, Look X and Look Y joy_pitch and joy_yaw from 0 to 200, in steps of a tenth, starting at 1, 1, 100 and 100 as the engine does', () => {
 	const { d } = make(engine());
 	const sliders = ['Side', 'Forward', 'Look X', 'Look Y'].map((l) => find(d, l));
@@ -105,7 +91,7 @@ test('Invert is a negative sensitivity: it shows the sign the engine has, and a 
 test('a click on a switch draws the panel again, so that it shows what the engine has now', () => {
 	const e = engine();
 	const { d, ui: u } = make(e);
-	find(d, 'Builtin on-screen keyboard').act();
+	find(d, 'Invert forward').act();
 	find(d, 'Invert side').act();
 	assert.equal(u.rendered, 2);
 });

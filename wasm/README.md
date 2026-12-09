@@ -148,10 +148,10 @@ the client's `in_mlook` button, `lookspring` or `lookstrafe`; on the real engine
 (The engine reads `m_rawinput` only on Windows builds; in this build the cvar changes nothing in the engine itself, and the browser's lock is where Raw input matters.) `node wasm/mouse-check.mjs` checks the rows on the real
 engine.
 
-**Controls and the Game section** (the game bar, `web/shell-config.js`). Controls is four lists in this order, each a row that opens a list of its own: Mouse controls (above), Keyboard controls (Redefine keyboard keys), Touch controls
-(Show controls) and Gamepad controls. Gamepad controls (`web/gamepad-rows.js`) are the settings of the game's own Gamepad screen, on the same cvars, so that the two screens agree (the check opens the game's screen after the bar has
+**Controls and the Game section** (the game bar, `web/shell-config.js`). Controls is four lists in this order, each a row that opens a list of its own: Mouse controls (above), Keyboard controls (the built-in on-screen keyboard, `osk_enable`, `web/keyboard-rows.js`; after a separator Redefine keyboard keys), Touch controls
+(Show controls) and Gamepad controls. Gamepad controls (`web/gamepad-rows.js`) are the settings of the game's own Gamepad screen that are about the gamepad (its on-screen keyboard is the keyboard's), on the same cvars, so that the two screens agree (the check opens the game's screen after the bar has
 changed them): the axis binding map, six axes (`joy_axis_binding`, a string with a letter for each axis, `sfpyrl` at the start: Side, Forward, Yaw, Pitch, Right Trigger, Left Trigger, or Not bound; the game's screen writes `p` for
-its Yaw and `y` for its Pitch, as the engine names its horizontal look pitch), the built-in on-screen keyboard (`osk_enable`), and the sensitivity of Side and Forward (0 to 1), Look X and Look Y (0 to 200; `joy_side`, `joy_forward`,
+its Yaw and `y` for its Pitch, as the engine names its horizontal look pitch), and the sensitivity of Side and Forward (0 to 1), Look X and Look Y (0 to 200; `joy_side`, `joy_forward`,
 `joy_pitch`, `joy_yaw`) with an Invert for each (the cvar is negative). The binding is text, which `Wasm_CvarValue` cannot give: `Wasm_CvarString` of `engine-cvar-export.patch` reads it. The Game section starts with Crosshair (the
 engine's `crosshair`) and Auto-aim (`sv_aim` of the game), the two settings of the Advanced controls screen that are not about the mouse (`web/game-rows.js`), then In-game menu and Saved Data. `node wasm/controls-check.mjs` checks
 all this on the real engine.

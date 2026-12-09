@@ -824,12 +824,15 @@ function describeControls(d) {
   if (menu.gamepad?.rows) d.push(goRow('Gamepad controls', 'gamepadcontrols', '', menu.gamepad.help || T.gamepad));
   return d;
 }
-// whether Keyboard controls has anything in it: the keys of the game that can be remapped
-const hasKeyboardControls = () => gameKeysOn() || KEY_ACTIONS.length > 0;
-// the Keyboard controls list, inside Controls: Redefine keyboard keys
+// whether Keyboard controls has anything in it: the keys of the game that can be remapped, and what the game adds (menu.keyboard.rows)
+const hasKeyboardControls = () => gameKeysOn() || KEY_ACTIONS.length > 0 || !!menu.keyboard?.rows;
+// the Keyboard controls list, inside Controls: the rows of the game itself first (its on-screen keyboard ...), and, after a separator, Redefine keyboard keys
 function describeKeyboardControls(d) {
-  if (gameKeysOn()) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: 'Choose the keys of each action: two for most of them. A key does one thing, so a key that another action has is taken from it.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'gamekeys', parent: view }; render(true); } });
-  if (KEY_ACTIONS.length) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: remap.keysHelp || 'Choose the key of each action.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'keys', parent: view }; render(true); } });
+  menu.keyboard?.rows?.(d, ui);
+  const redefine = [];
+  if (gameKeysOn()) redefine.push({ kind: 'go', label: 'Redefine keyboard keys', help: 'Choose the keys of each action: two for most of them. A key does one thing, so a key that another action has is taken from it.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'gamekeys', parent: view }; render(true); } });
+  if (KEY_ACTIONS.length) redefine.push({ kind: 'go', label: 'Redefine keyboard keys', help: remap.keysHelp || 'Choose the key of each action.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'keys', parent: view }; render(true); } });
+  if (redefine.length) { if (d.length > 1) d.push({ kind: 'sep' }); d.push(...redefine); }
   return d;
 }
 // whether Mouse controls has anything in it: the buttons of the mouse that can be remapped, a click that captures it, the raw input of that capture, and what the game adds (menu.mouse.rows)
@@ -1166,7 +1169,7 @@ function describe() {
   if (document.body.dataset.storage === 'problem') d.push({ kind: 'note', label: $('#help-storage').textContent });
   // (a section is listed when the game has something in it: a game with its own canvas has no scaler, no steering and no keys of an INI file to show)
   const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness', 'picturesize'].some((name) => sel(name));
-  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn() || hasMouseControls() || !!menu.gamepad?.rows;
+  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length || gameKeysOn() || hasMouseControls() || hasKeyboardControls() || !!menu.gamepad?.rows;
   for (const section of SECTIONS) {
     if (section === 'video') {
       if (!hasVideo) continue;

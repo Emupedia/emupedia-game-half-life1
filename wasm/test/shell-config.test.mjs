@@ -303,7 +303,7 @@ test("Controls has Gamepad controls: the rows of the game's own Gamepad screen (
 	const d = o.bar.menu.gamepad.rows([], ui);
 	assert.deepEqual(['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4', 'Axis 5', 'Axis 6'].map((label) => d.find((r) => r.label === label).value), ['Side', 'Not bound', 'Pitch', 'Yaw', 'Not bound', 'Left Trigger']);
 	assert.equal(d.find((r) => r.label === 'Invert side').value, 'On');
-	assert.equal(d.find((r) => r.label === 'Builtin on-screen keyboard').value, 'On');
+	assert.equal(d.find((r) => r.label === 'Builtin on-screen keyboard'), undefined);                // (it is about the keyboard: Keyboard controls has it)
 	d.find((r) => r.label === 'Axis 2').choices().find((c) => c.label === 'Forward').set();
 	assert.deepEqual(typed, ['joy_axis_binding sf' + 'yp0l']);
 	// the saved config until the engine is up
@@ -314,7 +314,19 @@ test("Controls has Gamepad controls: the rows of the game's own Gamepad screen (
 	assert.equal(rows.find((r) => r.label === 'Invert Look X').value, 'On');
 	// the icons are the shell's: a gamepad has the joystick, a sensitivity the gauge, an Invert the vertical arrows
 	const icons = o.bar.menu.icons;
-	assert.deepEqual(['Axis 1', 'Axis 6', 'Side', 'Look Y', 'Invert side', 'Invert Look Y', 'Builtin on-screen keyboard'].map((label) => icons[label]), ['joystick', 'joystick', 'gauge', 'gauge', 'vmove', 'vmove', 'keyboard']);
+	assert.deepEqual(['Axis 1', 'Axis 6', 'Side', 'Look Y', 'Invert side', 'Invert Look Y'].map((label) => icons[label]), ['joystick', 'joystick', 'gauge', 'gauge', 'vmove', 'vmove']);
+});
+
+test("Keyboard controls has the game's built-in on-screen keyboard (osk_enable, keyboard-rows.js), read from the engine and from the saved config.cfg until it is up, with the keyboard icon", () => {
+	const typed = [];
+	const o = halfLifeShell({ canvas: {}, engine: { command: (text) => typed.push(text), cvar: (name) => (name === 'osk_enable' ? 1 : NaN) }, settingsText: () => null });
+	const d = o.bar.menu.keyboard.rows([], { render() {} });
+	assert.deepEqual(d.map((r) => [r.label, r.value]), [['Builtin on-screen keyboard', 'On']]);
+	d[0].act();
+	assert.deepEqual(typed, ['osk_enable 0']);
+	const saved = halfLifeShell({ canvas: {}, engine: { command() {}, cvar: () => NaN }, settingsText: () => written('osk_enable "1"') });
+	assert.equal(saved.bar.menu.keyboard.rows([], { render() {} })[0].value, 'On');
+	assert.equal(o.bar.menu.icons['Builtin on-screen keyboard'], 'keyboard');
 });
 
 test('the text of a setting of a config the engine wrote (the axis binding of the gamepad), and null where there is none', () => {
