@@ -239,8 +239,8 @@ index 65db1db..1307cc0 100644
 +CBaseFont::DrawCharacterScaled
 +
 +DrawCharacter as it is when SCALE_FONTS is defined, for the caller that asks for it: the glyph, and its bearing, are scaled by charH over the height the font was made for.
-+The cell of the glyph is taken in by one texel on every side: magnified, a texel is three pixels or more, and the filter at the edge of the cell blended in the row of the cell next to it
-+in the atlas, a thin line under the character. (A blurred font has that texel empty; the plain one loses its outermost row.) Answers the width of the character at that height.
++The cell of the glyph is taken in by one texel on every side and by two at the bottom: magnified, a texel is three pixels or more, and the filter at the edge of the cell blended in the row of the
++cell next to it in the atlas, a thin line under the character (the last row of a cell of the heavily blurred font can be the first of the line below it). Answers the width of the character at that height.
 +=================
 +*/
 +int CBaseFont::DrawCharacterScaled(int ch, Point pt, int charH, const unsigned int color, bool forceAdditive)
@@ -268,11 +268,11 @@ index 65db1db..1307cc0 100644
 +		rect.left++;
 +		rect.right--;
 +		rect.top++;
-+		rect.bottom--;
++		rect.bottom -= 2;
 +
 +		Size charSize;
 +		charSize.w = (int)( ( rect.right - rect.left ) * factor + 0.5f );
-+		charSize.h = (int)( ( GetHeight() - 2 ) * factor + 0.5f );
++		charSize.h = (int)( ( GetHeight() - 3 ) * factor + 0.5f );
 +
 +		pt.x += (int)floorf( ( a + 1 ) * factor + 0.5f );
 +		pt.y += (int)floorf( factor + 0.5f );

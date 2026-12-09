@@ -1,0 +1,55 @@
+A lit button does not draw a line under its lettering.
+
+The menu draws a glyph out of a cell of the atlas of its font (CBaseFont::DrawCharacter). The atlas copies one row less than the height of a cell (UploadGlyphsForRanges) and puts the cells of the
+next line one row under the cell, so the last two rows of a cell are meant to be empty, a gap between the lines. In the atlas of the heavily blurred font (the glow that a button has while the
+cursor is on it, and for a moment after) that is not so for nine of its cells (a, d, e and g among them): the last row of the cell is the first row of the cell below it, and the
+filter at the bottom of the letter drew it, a line of one row, about a sixth as bright as the lettering, 33 pixels under the middle of a button at a scale of 1.19, in the gap above the next button
+(wasm/hover-check.mjs: under 9 of the 11 buttons of the main menu and of Save/load game, none with the patch).
+
+The cell is drawn two rows shorter at the bottom: the rows that are cut are empty in every other font and every other cell, so nothing else changes, and the glyph stays where it was (the scale is
+the same: the picture is two rows shorter and the rectangle of the atlas two rows shorter).
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+diff --git a/3rdparty/mainui/font/BaseFontBackend.cpp b/3rdparty/mainui/font/BaseFontBackend.cpp
+index 212f047..ac8dd26 100644
+--- a/3rdparty/mainui/font/BaseFontBackend.cpp
++++ b/3rdparty/mainui/font/BaseFontBackend.cpp
+@@ -521,26 +521,32 @@ int CBaseFont::DrawCharacter(int ch, Point pt, int charH, const unsigned int col
+ 
+ 		UnpackRGBA(r, g, b, alpha, color );
+ 
++		// The last two rows of a cell are not drawn. They are empty (the atlas copies one row less than the height of the cell), except that in the atlas of a heavily blurred font the last
++		// of them can be the first row of the cell below, and the filter at the bottom of the letters drew it: a faint line under the lit button's lettering. The cell is two rows shorter,
++		// the glyph where it was.
++		wrect_t rect = glyph.rect;
++		rect.bottom -= 2;
++
+ #ifdef SCALE_FONTS	// Scale font
+ 		if( charH > 0 )
+ 		{
+-			charSize.w = (glyph.rect.right - glyph.rect.left) * factor + 0.5f;
+-			charSize.h = GetHeight() * factor + 0.5f;
++			charSize.w = (rect.right - rect.left) * factor + 0.5f;
++			charSize.h = ( GetHeight() - 2 ) * factor + 0.5f;
+ 		}
+ 		else
+ #endif
+ 		{
+-			charSize.w = glyph.rect.right - glyph.rect.left;
+-			charSize.h = GetHeight();
++			charSize.w = rect.right - rect.left;
++			charSize.h = GetHeight() - 2;
+ 		}
+ 
+ 		pt.x += a;
+ 
+ 		EngFuncs::PIC_Set( glyph.texture, r, g, b, alpha );
+ 		if( forceAdditive )
+-			EngFuncs::PIC_DrawAdditive( pt, charSize, &glyph.rect );
++			EngFuncs::PIC_DrawAdditive( pt, charSize, &rect );
+ 		else
+-			EngFuncs::PIC_DrawTrans( pt, charSize, &glyph.rect );
++			EngFuncs::PIC_DrawTrans( pt, charSize, &rect );
+ 	}
+ 
+ #ifdef SCALE_FONTS
