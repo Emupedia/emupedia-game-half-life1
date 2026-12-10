@@ -1,4 +1,5 @@
-// The screen effects and the FSR 1 scaler of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects, fsr-shader.js the scaler).  The game keeps drawing into its canvas; this
+// The screen effects and the scalers of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects, fsr-shader.js FSR 1, and the pixel-art scalers of
+// the 320x200 game are run by scaler-runner.js, which is loaded with their code the first time one of them is chosen).  The game keeps drawing into its canvas; this
 // makes a WebGL2 canvas of the shell right after it in the frame, copies the game's canvas into a texture on every animation frame (after the game's own draw: this callback
 // is asked for from a timer, so that it is after the game's in every frame, whichever loop began first; a canvas that keeps no picture may not have it once the browser has
 // shown it) and draws the effect on the
@@ -6,7 +7,8 @@
 // from the first picture the display has drawn (not before: the game's own shows while the effect compiles); the display takes no pointer events.  With no effect (hide(), or show() never called) there is no display canvas, no loop and no copy.
 //
 //   const display = createDisplay({ frame, source: gameCanvas, onProblem: (message) => ... });
-//   display.show('crt');     // one of EFFECT_NAMES of effect-shaders.js, or 'fsr'
+//   display.show('crt');     // one of EFFECT_NAMES of effect-shaders.js, 'fsr', or a scaler of scaler-shaders.js or scaler-passes.js
+//   display.cleanEdge({ slopes, width, color });    // cleanEdge's settings
 //   display.hide();          // no effect
 //   display.pause();         // the game has ended: the loop stops, the effect and the last picture stay; display.resume() goes on
 //
@@ -17,6 +19,9 @@ import { FSR_FRAGMENT, FSR_SHARPNESS } from './fsr-shader.js';
 import { watchPixelRatio } from './picture-size.js';
 
 const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n';
+// what a scaler made, drawn onto the display: its rows are top first, the display's bottom first
+const PRESENT = '#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D uTop;\nuniform vec2 uOut;\nout vec4 fragColor;\nvoid main() { fragColor = vec4(texture(uTop, vec2(gl_FragCoord.x / uOut.x, 1.0 - gl_FragCoord.y / uOut.y)).rgb, 1.0); }\n';
+const isScaler = (name) => name !== 'fsr' && !EFFECT_NAMES.includes(name);
 
 /**
  * frame: the element the game's canvas is in (it gets the class `effect` while an effect shows).  source: the game's canvas.  onProblem(message): WebGL 2 is missing, or the
@@ -28,6 +33,8 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   let canvas = null, gl = null, observer = null, stopRatio = null;
   let effect = null, handle = 0, timer = 0, copies = 0, lost = false, shown = false, paused = false;
   let programs = new Map(), texture = null, texSize = [0, 0];
+  // the pixel-art scalers: their code (loaded once), their runner for this context, the picture as they read it (rows top first) and the program that puts their result on the display
+  let code = null, loading = null, runner = null, from = null, present = null, options = null;
   let want = [1, 1];                                                         // the size of the display: the game canvas's box in device pixels (the frame's, or the part of it that an Aspect ratio gives it)
 
   const measure = () => { want = [Math.max(1, Math.round((source.clientWidth || frame.clientWidth) * devicePixelRatio)), Math.max(1, Math.round((source.clientHeight || frame.clientHeight) * devicePixelRatio))]; };
@@ -67,6 +74,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   // what lives in the context (made again when a lost context comes back): one triangle over the whole display, and the texture the game's canvas is copied into
   function setup() {
     programs = new Map();
+    runner = from = present = null;                                        // (made again by the next picture of a scaler)
     texSize = [0, 0];
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -78,7 +86,58 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     for (const [parameter, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) {
       gl.texParameteri(gl.TEXTURE_2D, parameter, value);
     }
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);                          // (the effects read the frame bottom row first, as the renderer's own textures have it)
+  }
+
+  const loadScalers = () => {
+    loading ||= Promise.all([import('./scaler-runner.js'), import('./scaler-shaders.js'), import('./scaler-passes.js')])
+      .then(([run, shaders, passes]) => { code = { run, shaders, passes }; })
+      .catch((error) => { loading = null; if (effect && isScaler(effect)) problem(`The scalers could not be loaded: ${error.message}`); });
+  };
+
+  // the scaler `effect` on the game's picture, onto the display: made as many times as large as the display is, or the next size it can make above that, and smoothed down to it
+  function drawScaled(w, h) {
+    const { run, shaders, passes } = code;
+    if (!(effect in shaders.SCALER_IDS) && !passes.passDefinition(effect)) return problem(`${effect} is not a scaler`);
+    if (!runner) {
+      runner = run.createScalerRunner(gl, true);
+      present = runner.program(PRESENT);
+    }
+    if (!runner.supports(effect)) return problem(`${effect} needs float textures, which this graphics card does not give`);
+    if (options) Object.assign(shaders.SCALER_OPTIONS.cleanedge, options);
+    if (!from || from.w !== w || from.h !== h) {
+      runner.reset();
+      if (from) gl.deleteTexture(from.t);
+      gl.activeTexture(gl.TEXTURE0);
+      from = runner.makeTex(w, h);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, from.t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    const want = Math.max(2, Math.round(Math.max(canvas.width / w, canvas.height / h)));
+    const fits = passes.scalesOf(effect).filter((k) => Math.max(w, h) * k <= gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    const scale = fits.find((k) => k >= want) ?? fits[fits.length - 1];
+    if (!scale) return problem(`${effect} makes a picture too large for this graphics card`);
+    const made = runner.runScaler(effect, from, 'canvas', scale);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(present.p);
+    gl.activeTexture(gl.TEXTURE0);
+    runner.setLinear(made, made.w !== canvas.width || made.h !== canvas.height);
+    gl.bindTexture(gl.TEXTURE_2D, made.t);
+    gl.uniform1i(present.u.uTop, 0);
+    gl.uniform2f(present.u.uOut, canvas.width, canvas.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    drawn();
+  }
+
+  function drawn() {
+    copies++;
+    if (!shown) {                                                          // (the game's own canvas goes away only now that the display has a picture)
+      shown = true;
+      canvas.hidden = false;
+      frame.classList.add('effect');
+    }
   }
 
   function ensureCanvas() {
@@ -120,9 +179,15 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     const w = source.width, h = source.height;
     if (!w || !h) return;                                                  // (the game's canvas has no size until the engine has made its window)
     if (canvas.width !== want[0] || canvas.height !== want[1]) { canvas.width = want[0]; canvas.height = want[1]; }
+    if (isScaler(effect)) {
+      if (code) drawScaled(w, h);                                          // (until the code is here, the game's own canvas shows)
+      return;
+    }
     const entry = programOf(effect);
     if (!entry) return problem(`${effect === 'fsr' ? 'FSR 1' : `The screen effect ${effect}`} does not work on this graphics card`);
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);                          // (the effects read the frame bottom row first, as the renderer's own textures have it)
     if (texSize[0] === w && texSize[1] === h) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
     } else {
@@ -140,12 +205,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     gl.uniform1f(entry.u.uAvg, 0);
     gl.uniform1f(entry.u.uSharp, FSR_SHARPNESS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    copies++;
-    if (!shown) {                                                          // (the game's own canvas goes away only now that the display has a picture)
-      shown = true;
-      canvas.hidden = false;
-      frame.classList.add('effect');
-    }
+    drawn();
   }
 
   // Callbacks of a frame run in the order they were asked for, and this one has to run after the game's draw. The game's loop may have started after this one (a saved effect
@@ -173,14 +233,16 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   }
 
   return {
-    /** Shows the effect (one of EFFECT_NAMES), or the enlargement of FSR 1 ('fsr'), over the game's canvas, from the next frame on. */
+    /** Shows the effect (one of EFFECT_NAMES), the enlargement of FSR 1 ('fsr') or of a scaler, over the game's canvas, from the next frame on. */
     show(name) {
-      if (name !== 'fsr' && !EFFECT_NAMES.includes(name)) return problem(`${name} is not a screen effect`);
       if (!ensureCanvas()) return;
+      if (isScaler(name)) loadScalers();
       effect = name;
       measure();
       if (!paused && !handle && !timer) handle = requestAnimationFrame(tick);
     },
+    /** cleanEdge's settings: { slopes, width, color: '#rrggbb' }. */
+    cleanEdge({ slopes, width, color }) { options = { slopes, width, color: [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255) }; },
     /** No effect: the game's canvas shows as it is, and nothing is copied. */
     hide,
     /** The game has ended: nothing is copied from now on, and the effect stays on the last picture. */
