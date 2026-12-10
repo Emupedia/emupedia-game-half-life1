@@ -381,7 +381,8 @@ code, kbd {
   position: absolute; right: calc(10 * var(--u)); bottom: 100%; z-index: 4;
   width: min(calc(340 * var(--u)), calc(100% - calc(20 * var(--u)))); max-height: var(--pop-h, calc(320 * var(--u))); overflow-y: auto; overscroll-behavior: contain;
   overflow-x: hidden;                               /* the rows slide in from the side: without this the panel shows a horizontal scrollbar while they do (overflow-y alone makes x auto) */
-  padding: calc(6 * var(--u)); border: 1px solid rgba(255, 255, 255, .14); border-radius: calc(8 * var(--u));
+  padding: 0 calc(6 * var(--u)) calc(6 * var(--u)); border: 1px solid rgba(255, 255, 255, .14); border-radius: calc(8 * var(--u));    /* (the space above is the first row's, so that the way back can stick at the very top) */
+  scroll-padding-top: calc(42 * var(--u));          /* a row that the keyboard goes to stops under the way back */
   background: rgba(29, 29, 29, .94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   box-shadow: 0 calc(6 * var(--u)) calc(22 * var(--u)) rgba(0, 0, 0, .5);
   color: #cfd4da; text-align: left;
@@ -434,6 +435,7 @@ code, kbd {
 .pop .pinfo:hover { background: rgba(255, 255, 255, .06); }
 .pop .pinfo .rv { color: #cfd4da; font-variant-numeric: tabular-nums; }
 .pop .prange { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: calc(32 * var(--u)); margin-bottom: var(--row-gap); padding: calc(5 * var(--u)) calc(10 * var(--u)); border-radius: calc(5 * var(--u)); }
+.pop > :first-child { margin-top: calc(6 * var(--u)); }
 .pop > :last-child { margin-bottom: 0; }
 .pop .prange:hover { background: rgba(255, 255, 255, .06); }
 .pop .prange input { flex: 1; min-width: 0; height: calc(24 * var(--u)); margin: 0; }
@@ -451,6 +453,7 @@ code, kbd {
 @keyframes ck-in { from { opacity: 0; transform: scale(.3); } }
 .pop .prow:hover .ck, .pop .prow:focus-visible .ck { color: inherit; }
 .pop .back { margin-bottom: calc(4 * var(--u)); padding-left: calc(8 * var(--u)); font-weight: 600; border-bottom: 1px solid rgba(255, 255, 255, .12); border-radius: calc(5 * var(--u)) calc(5 * var(--u)) 0 0; }
+.pop .back { position: sticky; top: 0; z-index: 2; background: #1d1d1d; }          /* the way back stays in sight while a long list scrolls under it (How to play, the keys) */
 .pop .back::before { content: ""; flex: none; border: calc(4 * var(--u)) solid transparent; border-right-color: currentColor; border-left-width: 0; opacity: .7; transition: transform .16s ease; }
 .pop .back:hover::before, .pop .back:focus-visible::before { transform: translateX(calc(-3 * var(--u))); }
 .pop .grp { padding: calc(9 * var(--u)) calc(10 * var(--u)) calc(3 * var(--u)); color: #8d97a5; font-size: calc(11 * var(--u)); letter-spacing: .06em; text-transform: uppercase; }
