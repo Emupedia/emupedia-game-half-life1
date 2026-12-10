@@ -256,7 +256,7 @@ body {
    (before the first file, and while the last one is unpacked and the game starts) the browser has no bar to draw: a band of the same orange moves along the track, bright in its middle and
    fading out on both sides. */
 .container progress {
-	top: calc(var(--u) * 414);
+	top: calc(var(--u) * 414 + var(--yoff));
 	height: calc(var(--u) * 14);
 	box-sizing: border-box;
 	appearance: none;
@@ -306,7 +306,7 @@ body {
 }
 
 .container .status, .container .error {
-	top: calc(var(--u) * 436);
+	top: calc(var(--u) * 436 + var(--yoff));
 }
 
 /* what it says under the bar is in the font and the grey that the game's menu says what a button does in (as .note is); the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */
