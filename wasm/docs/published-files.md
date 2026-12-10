@@ -186,7 +186,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `shell/style.css` | wasm/shell at 0a65b85 | copied | b615905318de6303b832fa1d56918ce72448d655a330d17332e538d49cb7e96e |
 | `shell/volumes.js` | wasm/shell at 0a65b85 | copied | bdc670c45173fcb6ef96f3e61200f9dd20cd8af6752e8ae070f4efb3a3ef31de |
 | `shell/zip.js` | wasm/shell at 0a65b85 | copied | de4400467b9b098cef90807ff9e0a4bd8c6935a802d1f31e7a71d2b22dba27bc |
-| `style.css` | wasm/web/style.css | copied | 24fa279e7399abc9aef47883c3d51a8b823c8f485d6ae7e8240c9705bc733ff5 |
+| `style.css` | wasm/web/style.css | copied | f1627cbb4259c28c6766dd61b13c7134ed7537109274769069391ebe4a271e84 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `tga.js` | wasm/web/tga.js | copied | 55f14ba4f0fc0be5b1150d7e5efad521c5dfbc2e0ca9e7443db66901a4f38974 |
 | `title-banner.js` | wasm/web/title-banner.js | copied | 1b2ed13f4e62cc0fec3b838d5f641befe7363575bcb3c528a501a6927c7916b0 |
