@@ -7,7 +7,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `.gitattributes` | wasm/pack-web.mjs | written | c85b6b336dc6656e40b77fe2153d5af4066aeb898ddcf2e3128e950f82ce05d5 |
 | `.nojekyll` | wasm/pack-web.mjs | written | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
 | `animated-title.js` | wasm/web/animated-title.js | copied | 77127af6c5ecf4aa9f64fbc875e98c82ecd8a04318855fe2a41f4dd860db3682 |
-| `app.js` | wasm/web/app.js | copied | d3ba7f16fdf7d926d2dae73cebbd4cb5fcc06f7a1db5cf5f0a506a0fe074d5b4 |
+| `app.js` | wasm/web/app.js | copied | 55e52ba315f70068e2edde6026c22e66aea0aa1a3efca0471c1a962862bd9903 |
 | `backdrop.js` | wasm/web/backdrop.js | copied | 05ff1fba4bc33f329a2ce4dc69e6575c51d2edccd59312e48c89cb05d586cda6 |
 | `data-files.js` | wasm/web/data-files.js | copied | b66be30734f8e1bc811246c02bbccd8dc502fcb70678f1ebcc253431b49b2e1f |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
@@ -21,7 +21,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `game-rows.js` | wasm/web/game-rows.js | copied | 9d468a9c8bae75a853cfffd8fad5df7463322d86923c836a956e0610bfe9fc2b |
 | `gameinfo-key.js` | wasm/web/gameinfo-key.js | copied | 7135bc9ce2993f778267169e090ffbc8ee21e0f6cfe87825a03406412263dba7 |
 | `gamepad-rows.js` | wasm/web/gamepad-rows.js | copied | b9de5115c8b07d78d180caf9516832681722f86c2325019948769423d21bfca7 |
-| `games.js` | wasm/web/games.js | copied | 1a74a5083c368c6fcabba2cf9ab3d7d1f08d979356ce69a14dcd4787b08d30bc |
+| `games.js` | wasm/web/games.js | copied | 9edd7f006920bdd0b21fb623bde0904b38f1df903c191d59b211b3aaad9a3542 |
 | `hd-background.js` | wasm/web/hd-background.js | copied | 081d1cbacc039bc706736018c31656ea82951de1eaa1eb82deab3cbda46f8183 |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
@@ -36,7 +36,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `keyboard-rows.js` | wasm/web/keyboard-rows.js | copied | b6b127b646bed03744c6d533f382e65f6be992348627058a2e2cde37bae8073a |
 | `keys.js` | wasm/web/keys.js | copied | 4300287babfc42b36634e6ffe0f74bc71bbd2d82777debc80aa7aa6dd4829ee6 |
 | `landing-menu.js` | wasm/web/landing-menu.js | copied | ebea03e878259c5074cb5522dff6ba1871c0ed81b4b50f315bd88c6ded53e193 |
-| `launcher.js` | wasm/web/launcher.js | copied | 1dbf9536b1819cbf8ea717a06deb1e30411be1342b101a0704b46ff5711160ac |
+| `launcher.js` | wasm/web/launcher.js | copied | 2a1c78db076e0d5abc9a4b2769f7f460750acdec911e76650d84d1e0a3e0905e |
 | `menu-art.js` | wasm/web/menu-art.js | copied | 798e94f7186a46272dcaae846cd2d6466590f626687e3a85422f502b6b8d075e |
 | `menu-cursor.js` | wasm/web/menu-cursor.js | copied | 62763a71718f336ebc8e366be21ef2a8212329658948a88df9787c5224690e75 |
 | `menu-look.js` | wasm/web/menu-look.js | copied | 3ec6e78c9e98509c04bf625e233cf1a9f52e0adae00af5a97bde94f3e82f1e68 |
@@ -185,7 +185,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `shell/style.css` | wasm/shell at 4ca6413 | copied | f4ccedc70450ea1a7bf8b85c374323da30e903dfc8334294b3862f1d0f929a04 |
 | `shell/volumes.js` | wasm/shell at 4ca6413 | copied | bdc670c45173fcb6ef96f3e61200f9dd20cd8af6752e8ae070f4efb3a3ef31de |
 | `shell/zip.js` | wasm/shell at 4ca6413 | copied | de4400467b9b098cef90807ff9e0a4bd8c6935a802d1f31e7a71d2b22dba27bc |
-| `style.css` | wasm/web/style.css | copied | 24ebe19d3f3f9a33ae416158d563d3456f193664fdb6feff22335407bd7ed600 |
+| `style.css` | wasm/web/style.css | copied | 24fa279e7399abc9aef47883c3d51a8b823c8f485d6ae7e8240c9705bc733ff5 |
 | `sw.js` | wasm/web/sw.js | copied | 52568f5749530d8056df967430da543bac90f19f54578ae19747b6f19ee73637 |
 | `tga.js` | wasm/web/tga.js | copied | 55f14ba4f0fc0be5b1150d7e5efad521c5dfbc2e0ca9e7443db66901a4f38974 |
 | `title-banner.js` | wasm/web/title-banner.js | copied | 1b2ed13f4e62cc0fec3b838d5f641befe7363575bcb3c528a501a6927c7916b0 |

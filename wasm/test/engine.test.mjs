@@ -28,7 +28,7 @@ function fakeEngine() {
 // records what the page would be told
 function screen() {
 	const log = [];
-	return { log, progress: (a, b) => log.push(['progress', a, b]), status: (t) => log.push(['status', t]), error: (t) => log.push(['error', t]), busy: (b) => log.push(['busy', b]) };
+	return { log, progress: (a, b) => log.push(['progress', a, b]), status: (t) => log.push(['status', t]), error: (t) => log.push(['error', t]), busy: (b) => log.push(['busy', b]), waiting: () => log.push(['waiting']) };
 }
 
 test('the engine starts on the map, with no cheats or developer mode', () => {
@@ -135,7 +135,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 23391374], ['/emupedia-data-halflife1/hc-gfx.wad', 86608]]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc-gfx.wad', 86608], ['/emupedia-data-halflife1/hc.zip', 23391374]]);
 	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', ...ADDED]);
 });
 
@@ -424,4 +424,18 @@ test('an engine with no folder of saved games yet has none', async () => {
 	};
 	const running = await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory, onStop: () => {}, target: new EventTarget() });
 	assert.deepEqual(running.savedGames(), []);
+});
+
+// unpacking a big file, and starting the game, take a while and have no length to show: the bar then sweeps without a value. Not for the small files of the menu's pictures, where it would only flicker
+test('the bar sweeps while a big file is unpacked and while the game starts', async () => {
+	const said = async (id) => {
+		const show = screen();
+		const load = async (url) => { show.log.push(['load', url.split('/').pop()]); return new Uint8Array(1); };
+		await createLauncher({ games: GAMES, load, unzip: async () => [], start: async () => { show.log.push(['start']); }, show }).start(id);
+		return show.log.filter(([what, text]) => ['load', 'status', 'waiting', 'start'].includes(what) && text !== 'Downloading…').map(([what, text]) => text ?? what);
+	};
+	const art = ['extras.pk3', 'animated-title.zip', 'Unpacking…', 'hd-background.zip', 'Unpacking…'];
+	assert.deepEqual(await said('hc'), [...art, 'hc-gfx.wad', 'hc.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
+	assert.deepEqual(await said('hl1'), [...art, 'hl1.zip', 'Unpacking…', 'waiting', 'hl1maps.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
+	for (const id of ['uplink', 'dayone']) assert.deepEqual((await said(id)).slice(-5), ['Unpacking…', 'waiting', 'Starting…', 'waiting', 'start'], id);
 });
