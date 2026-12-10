@@ -19,8 +19,8 @@ export const HD_BACKGROUND = BACKGROUND;
 export const ANIMATED_TITLE = TITLE;
 
 export const GAMES = [
-	// hc.zip has no gfx.wad, which this engine will not start without: hc-gfx.wad is the one from uplink.zip
-	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', series: 'Half-Life', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 23391374), plain('hc-gfx.wad', 86608, 'valve/gfx.wad')] },
+	// hc.zip has no gfx.wad, which this engine will not start without: hc-gfx.wad is the one from uplink.zip. It comes before it, so that nothing small is left to fetch after the big one
+	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', series: 'Half-Life', map: 't0a0', files: [TITLE, BACKGROUND, plain('hc-gfx.wad', 86608, 'valve/gfx.wad'), zip('hc.zip', 23391374)] },
 	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', name: 'Uplink', about: 'The demo', series: 'Half-Life', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171)] },
 	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', name: 'Day One', about: 'The extended demo', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629)] },
 	{ id: 'hl1', title: 'Half-Life: Retail', name: 'Retail', about: 'The full game', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457), zip('hl1maps.zip', 72994264, 'valve/maps/')] },
