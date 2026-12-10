@@ -1102,8 +1102,8 @@ const aboutHtml = (block) => {
 
 // the Video row of a game with its own canvas (no scaler to show, as Raptor's row does): its screen effect when there is one, and its Scale (1x, 0.5x, ...) when it can take one
 function canvasVideoValue() {
-  const effect = sel('effect'), size = sel('picturesize');
-  return [effect && effect.value !== 'off' ? chosen(effect) : '', size ? chosen(size) : ''].filter(Boolean).join(', ');
+  const effect = sel('effect'), size = sel('picturesize'), scaler = sel('scaling');
+  return [effect && effect.value !== 'off' ? chosen(effect) : '', scaler && scaler.value === 'fsr' ? chosen(scaler) : '', size ? chosen(size) : ''].filter(Boolean).join(', ');
 }
 
 function describe() {
@@ -1176,7 +1176,7 @@ function describe() {
     if (section === 'video') {
       if (!hasVideo) continue;
       const scaler = sel('scaling');
-      d.push(goRow('Video', 'video', scaler ? chosen(scaler) : canvasVideoValue(), T.video));
+      d.push(goRow('Video', 'video', scaler && !sel('picturesize') ? chosen(scaler) : canvasVideoValue(), T.video));      // (a game with its own canvas has a Scaler too, but says its picture)
     } else if (section === 'controls') {
       if (!hasControls) continue;
       const steer = sel('control');

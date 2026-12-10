@@ -59,10 +59,17 @@ export function effectOf(value) {
 
 const SIZES = [
   ['1', '1x', 'The game draws at the size of your window or screen: the sharpest picture, and how the game always looks.'],
-  ['2', '0.5x', 'The game draws half as wide and half as high as the window (0.5 times its size) and the page stretches it with sharp pixels: a chunkier picture, and easier on a slow card. A cell of a screen effect is 2 screen pixels.'],
-  ['3', '0.33x', 'The game draws a third as wide and a third as high as the window (0.33 times its size), stretched with sharp pixels: a chunky, retro picture. A cell of a screen effect is 3 screen pixels.'],
-  ['4', '0.25x', 'The game draws a quarter as wide and a quarter as high as the window (0.25 times its size), stretched with sharp pixels: the chunkiest picture. A cell of a screen effect is 4 screen pixels.'],
+  ['2', '0.5x', 'The game draws half as wide and half as high as the window (0.5 times its size), and the Scaler enlarges it: easier on a slow card. A cell of a screen effect is 2 screen pixels.'],
+  ['3', '0.33x', 'The game draws a third as wide and a third as high as the window (0.33 times its size): with the pixelated Scaler a chunky, retro picture. A cell of a screen effect is 3 screen pixels.'],
+  ['4', '0.25x', 'The game draws a quarter as wide and a quarter as high as the window (0.25 times its size): with the pixelated Scaler the chunkiest picture. A cell of a screen effect is 4 screen pixels.'],
 ];
+
+// how a picture smaller than the window is enlarged to it (value, label, what it does)
+const SCALERS = [
+  ['pixel', 'Pixelated (nearest)', 'Nearest pixels: every pixel of the game becomes a block with hard edges. The default.'],
+  ['fsr', 'FSR 1', 'Enlarged on the graphics card with the edges found and kept sharp and smooth, and sharpened a little. Does nothing at Scale 1x, and while a screen effect is on, which draws the picture its own way.'],
+];
+const scalerOf = (value) => (value === 'fsr' ? 'fsr' : 'pixel');
 
 /** A Scale label with the resolution it gives for a box (the frame's, or the part of it that the Aspect ratio gives the picture), "0.5x (960×540)"; the label alone with no box (the stage is
  * hidden, or the game is not up). divisor: the Scale's; density: pixels the game draws for each it is asked for (picture-size.js, pictureResolution). */
@@ -72,7 +79,8 @@ export function sizeLabel(label, box, { divisor = 1, density = 1, min = null } =
   return `${label} (${width}×${height})`;
 }
 
-const SIZE_TITLE = 'How large the game draws its picture, as a multiple of the size of your window: 1x is the window itself, and each size says the resolution it gives for the window as it is now. A smaller picture is stretched to the window with sharp pixels: a chunkier, retro look, and the cells that the screen effects need.';
+const SIZE_TITLE = 'How large the game draws its picture, as a multiple of the size of your window: 1x is the window itself, and each size says the resolution it gives for the window as it is now. A smaller picture is enlarged to the window as the Scaler says, and has the cells that the screen effects need.';
+const SCALER_TITLE = 'How a picture smaller than the window (Scale below 1x) is enlarged to it.';
 const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. At 1x the game\'s picture has the pixels of your screen, so the effects that draw cells show little: choose a smaller Scale for them. The Brightness setting still applies.';
 const EFFECT_TITLE_WINDOW = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. The game draws at the size of your window, so its picture has the pixels of your screen and the effects that draw cells show little. The Brightness setting still applies.';
 const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leaves it as the game draws it.';
@@ -84,7 +92,7 @@ const BRIGHTNESS_ENGINE_TITLE = 'How bright the game draws the picture, as in th
 const GAMMA_TITLE = 'The gamma of the game\'s picture, as in the Video options of its own menu: higher is a lighter picture in the dark parts. Double-click the slider to go back to the default.';
 
 /**
- * The controls of the settings model, as HTML for options.stage.model: Scale (only for a game that can take a size: `picture`), Screen effect and Brightness; and what a game
+ * The controls of the settings model, as HTML for options.stage.model: Scale and Scaler (only for a game that can take a size: `picture`), Screen effect and Brightness; and what a game
  * asks for besides:
  *   aspect      the Aspect ratio select (the choices of aspect.js; the bar's button and Widescreen filler come with it, dom.js)
  *   renderer    the name of what draws, as a select that cannot be changed
@@ -97,6 +105,12 @@ export function canvasVideoModel({ picture = false, aspect = false, renderer = '
   <span>Scale</span>
   <select id="picturesize" aria-label="Scale">
 ${SIZES.map(([value, label, help]) => `    <option value="${value}" data-help="${escape(help)}">${label}</option>`).join('\n')}
+  </select>
+</label>
+<label class="pick" title="${escape(SCALER_TITLE)}">
+  <span>Scaler</span>
+  <select id="scaling" aria-label="Scaler">
+${SCALERS.map(([value, label, help]) => `    <option value="${value}" data-help="${escape(help)}">${escape(label)}</option>`).join('\n')}
   </select>
 </label>
 ` : '';
@@ -168,18 +182,30 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
   const { el, prefs } = core;
   const light = picture?.light ?? null, rate = picture?.frameRate ?? null;
 
-  // ---- Screen effect
+  // ---- Screen effect and Scaler: what the display draws over the game's canvas
   let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0, stopped = false;
+  let scaler = picture && el.scaling ? scalerOf(prefs.get('scaling', 'pixel')) : 'pixel';
+  // a screen effect, or else FSR 1 for a picture smaller than the window, or else nothing (the game's canvas as the browser shows it)
+  const smaller = () => !!(picture && el.picturesize && divisorOf(el.picturesize.value) > 1);
+  const showing = () => (effect !== 'off' ? effect : scaler === 'fsr' && smaller() ? 'fsr' : null);
   const fail = (message) => {
-    effect = 'off';
-    if (el.effect) el.effect.value = 'off';
-    prefs.set('effect', 'off');
+    const wasScaler = showing() === 'fsr';
+    if (wasScaler) {
+      scaler = 'pixel';
+      el.scaling.value = 'pixel';
+      prefs.set('scaling', 'pixel');
+    } else {
+      effect = 'off';
+      if (el.effect) el.effect.value = 'off';
+      prefs.set('effect', 'off');
+    }
     display?.hide();
-    core.toast(`Screen effect: ${message}`, 4000);
+    core.toast(`${wasScaler ? 'Scaler' : 'Screen effect'}: ${message}`, 4000);
+    if (!wasScaler && showing()) present();
   };
-  async function showEffect() {
-    const name = effect, turn = ++wanted;
-    if (name === 'off') { display?.hide(); return; }
+  async function present() {
+    const name = showing(), turn = ++wanted;
+    if (!name) { display?.hide(); return; }
     if (!display) {
       let module;
       try { module = await load(); } catch (error) { return fail(error?.message || 'the effects could not be loaded'); }
@@ -194,9 +220,16 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
     el.effect.addEventListener('change', () => {
       effect = effectOf(el.effect.value);
       prefs.set('effect', effect);
-      showEffect();
+      present();
     });
-    if (effect !== 'off') showEffect();
+  }
+  if (picture && el.scaling) {
+    el.scaling.value = scaler;
+    el.scaling.addEventListener('change', () => {
+      scaler = scalerOf(el.scaling.value);
+      prefs.set('scaling', scaler);
+      present();
+    });
   }
 
   // ---- Brightness: a filter over the picture, or, for a game that has its own (light), the game's, with its Gamma
@@ -344,12 +377,14 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
       prefs.set('picturesize', String(divisorOf(el.picturesize.value)));
       chunk();
       ask();
+      present();                                                            // (FSR is for a picture smaller than the window)
     });
     const later = () => { clearTimeout(timer); timer = setTimeout(ask, debounce); };
     if (typeof ResizeObserver === 'function') new ResizeObserver(later).observe(el.frame);
     // the engine takes the size of the screen itself when the page goes fullscreen (and the one of the window when it leaves): the shell says its own once more, after it
     el.frame.ownerDocument.addEventListener('fullscreenchange', later);
   }
+  if (showing()) present();                                                 // (what was chosen before: the Scale is set by now)
 
   return {
     apply() { up = true; ask(); if (rate) rate.set(rateOf(prefs.get('framerate', rate.dflt))); watchLight(); measure(); },
