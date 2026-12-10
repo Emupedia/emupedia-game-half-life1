@@ -59,7 +59,7 @@ export function createCanvasShell(options) {
   if (options.keys) checkKeysProvider(options.keys);
   // the words of the bar that are about a game with a picture of 320x200 and a scaler (Raptor's) are put right for a game with its own canvas; the game's own come over them
   const texts = {
-    video: options.picture ? 'How the picture is shown: how large the game draws it, the screen effects and the brightness.' : 'How the picture is shown: the screen effects and the brightness.',
+    video: options.picture ? 'How the picture is shown: how large the game draws it and how it is enlarged, the screen effects and the brightness.' : 'How the picture is shown: the screen effects and the brightness.',
     interface: 'How the page looks around the picture: the FPS counter, the UI Scale of the game bar and these menus, whether the game bar stays visible, and whether closing the page asks first.',
     ...options.bar?.texts,
   };

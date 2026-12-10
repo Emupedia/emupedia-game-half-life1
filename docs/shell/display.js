@@ -1,4 +1,4 @@
-// The screen effects of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects).  The game keeps drawing into its canvas; this
+// The screen effects and the FSR 1 scaler of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects, fsr-shader.js the scaler).  The game keeps drawing into its canvas; this
 // makes a WebGL2 canvas of the shell right after it in the frame, copies the game's canvas into a texture on every animation frame (after the game's own draw: this callback
 // is asked for from a timer, so that it is after the game's in every frame, whichever loop began first; a canvas that keeps no picture may not have it once the browser has
 // shown it) and draws the effect on the
@@ -6,13 +6,14 @@
 // from the first picture the display has drawn (not before: the game's own shows while the effect compiles); the display takes no pointer events.  With no effect (hide(), or show() never called) there is no display canvas, no loop and no copy.
 //
 //   const display = createDisplay({ frame, source: gameCanvas, onProblem: (message) => ... });
-//   display.show('crt');     // one of EFFECT_NAMES of effect-shaders.js
+//   display.show('crt');     // one of EFFECT_NAMES of effect-shaders.js, or 'fsr'
 //   display.hide();          // no effect
 //   display.pause();         // the game has ended: the loop stops, the effect and the last picture stay; display.resume() goes on
 //
 // The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Scale), the bigger they are on the screen.
 
 import { EFFECT_NAMES, glslEffect } from './effect-shaders.js';
+import { FSR_FRAGMENT, FSR_SHARPNESS } from './fsr-shader.js';
 import { watchPixelRatio } from './picture-size.js';
 
 const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n';
@@ -50,13 +51,13 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
       try {
         const p = gl.createProgram();
         gl.attachShader(p, compile(gl.VERTEX_SHADER, VERTEX));
-        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, glslEffect(name, true)));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, name === 'fsr' ? FSR_FRAGMENT : glslEffect(name, true)));
         gl.bindAttribLocation(p, 0, 'aPos');
         gl.linkProgram(p);
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-        entry = { p, u: Object.fromEntries(['uTex', 'uOut', 'uLogical', 'uAvg'].map((u) => [u, gl.getUniformLocation(p, u)])) };
+        entry = { p, u: Object.fromEntries(['uTex', 'uOut', 'uLogical', 'uAvg', 'uSharp'].map((u) => [u, gl.getUniformLocation(p, u)])) };
       } catch (error) {
-        console.warn(`the screen effect ${name} did not compile: ${error.message}`);
+        console.warn(`${name === 'fsr' ? 'FSR 1' : `the screen effect ${name}`} did not compile: ${error.message}`);
       }
       programs.set(name, entry);
     }
@@ -120,7 +121,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     if (!w || !h) return;                                                  // (the game's canvas has no size until the engine has made its window)
     if (canvas.width !== want[0] || canvas.height !== want[1]) { canvas.width = want[0]; canvas.height = want[1]; }
     const entry = programOf(effect);
-    if (!entry) return problem(`The screen effect ${effect} does not work on this graphics card`);
+    if (!entry) return problem(`${effect === 'fsr' ? 'FSR 1' : `The screen effect ${effect}`} does not work on this graphics card`);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     if (texSize[0] === w && texSize[1] === h) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -128,12 +129,16 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       texSize = [w, h];
     }
+    const filter = effect === 'fsr' ? gl.LINEAR : gl.NEAREST;             // (FSR reads between pixels as well; the effects read pixels)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(entry.p);
     gl.uniform1i(entry.u.uTex, 0);
     gl.uniform2f(entry.u.uOut, canvas.width, canvas.height);
     gl.uniform2f(entry.u.uLogical, w, h);
     gl.uniform1f(entry.u.uAvg, 0);
+    gl.uniform1f(entry.u.uSharp, FSR_SHARPNESS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     copies++;
     if (!shown) {                                                          // (the game's own canvas goes away only now that the display has a picture)
@@ -153,7 +158,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     try {
       draw();
     } catch (error) {
-      problem(`The screen effect stopped: ${error.message}`);
+      problem(`${effect === 'fsr' ? 'FSR 1' : 'The screen effect'} stopped: ${error.message}`);
     }
   }
 
@@ -168,9 +173,9 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   }
 
   return {
-    /** Shows the effect (one of EFFECT_NAMES) over the game's canvas, from the next frame on. */
+    /** Shows the effect (one of EFFECT_NAMES), or the enlargement of FSR 1 ('fsr'), over the game's canvas, from the next frame on. */
     show(name) {
-      if (!EFFECT_NAMES.includes(name)) return problem(`${name} is not a screen effect`);
+      if (name !== 'fsr' && !EFFECT_NAMES.includes(name)) return problem(`${name} is not a screen effect`);
       if (!ensureCanvas()) return;
       effect = name;
       measure();

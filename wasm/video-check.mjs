@@ -7,7 +7,7 @@
 //   node wasm/video-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1] [--keep=<folder for the pictures>]
 //
 // For each entry, started with nothing kept:
-//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Scale (1x, with the resolution it gives: "1x (1264x625)"), Effects, Brightness and
+//   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Scale (1x, with the resolution it gives: "1x (1264x625)"), Scaler (Pixelated), Effects, Brightness and
 //     Gamma, in that order;
 //   - Scale: each label says the resolution it gives, and it is the size of the engine's canvas once the engine has taken that Scale (the page's device pixel ratio is in it: --dpr=1.5 tries another);
 //   - Game lists Menu appearance (which opens Menu style, HD backgrounds and Animated game title) and Saved Data;
@@ -126,8 +126,8 @@ try {
 		const video = await chrome.evaluate(`(async () => { ${PANEL} await panel(); await open('Video'); const rows = rowsOf(); await back(); return rows; })()`);
 		const labels = video.map((r) => r.label);
 		const byLabel = (label) => video.find((r) => r.label === label);
-		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Scale, Effects, Brightness and Gamma, in Raptor's order`,
-			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
+		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Scale, Scaler, Effects, Brightness and Gamma, in Raptor's order`,
+			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Scaler', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
 		// (the display rate says the rate of the screen in its name once the game has run for a second or two: Display rate (144 fps), as Raptor's list says it)
 		check(`${entry}: the Renderer says WebGL 2 and cannot be opened; the rest start where the engine does, and the Frame rate is the display rate, with the rate of the screen`,
 			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && /^Display rate \(\d+ fps\)$/.test(byLabel('Frame rate')?.value) && byLabel('Aspect ratio')?.value === 'Stretch to fill' && /^1x \(\d+×\d+\)$/.test(byLabel('Scale')?.value)
