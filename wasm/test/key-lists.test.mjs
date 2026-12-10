@@ -98,3 +98,17 @@ test("an entry's defaults are its kb_def.lst, or the binds of its default.cfg wh
 	assert.deepEqual(entryDefaults("", DEFAULT_CFG).map((d) => d.key), ["w", "a", "s", "ENTER", "\\", "F6", "MOUSE1", "e"]);
 	assert.deepEqual(entryDefaults(undefined, undefined), []);
 });
+
+test('every action has an icon for the game bar, by its command: a compound command has that of its part, one the page does not know a key', () => {
+	const icons = (text) => Object.fromEntries(parseActions(text).map((a) => [a.id, a.icon]));
+	assert.deepEqual(icons(RETAIL_ACTIONS), {
+		'+forward': 'up', '+back': 'down', '+moveleft': 'left', '+jump': 'up', '+speed': 'gauge', '+attack': 'target',
+		'impulse 100': 'sun', slot1: 'layers', invnext: 'right', 'save quick': 'save', quit: 'power'
+	});
+	assert.equal(icons('"echo Quickloading...; wait; load quick"	"Quick load"')['echo Quickloading...; wait; load quick'], 'folder');
+	assert.equal(icons(DAYONE_ACTIONS).unknowncmd, 'keyboard');
+	// the actions of the retail data and of Opposing Force
+	const rest = ['+moveright', '+duck', '+moveup', '+movedown', '+strafe', '+left', '+right', '+lookup', '+lookdown', 'centerview', '+mlook', '+attack2', '+reload', '+use', 'impulse 201', 'invprev', 'lastinv', 'slot7', 'snapshot', 'load quick', 'pause', '+showscores', 'messagemode', 'messagemode2', '+voicerecord'];
+	for (const id of rest) assert.notEqual(icons(`"${id}" "x"`)[id], 'keyboard', id);
+	assert.equal(icons('"+klook" "x"')['+klook'], 'keyboard');
+});

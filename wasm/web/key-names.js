@@ -56,7 +56,8 @@ export function keyLabel(name) {
 }
 
 /** The engine's mouse keys, with their labels. */
-export const MOUSE_KEYS = Object.keys(MOUSE_LABELS).map((key) => ({ key, label: MOUSE_LABELS[key] }));
+const MOUSE_ICONS = { MOUSE1: 'mouseL', MOUSE2: 'mouseR', MOUSE3: 'mouseM', MOUSE4: 'mouse', MOUSE5: 'mouse', MWHEELUP: 'up', MWHEELDOWN: 'down' };      // (the game bar's, by the shell's names)
+export const MOUSE_KEYS = Object.keys(MOUSE_LABELS).map((key) => ({ key, label: MOUSE_LABELS[key], icon: MOUSE_ICONS[key] }));
 
 // every name the page reads the bindings of: the keys engineKey can give, and the mouse keys
 const KEYBOARD = [
