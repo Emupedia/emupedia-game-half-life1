@@ -67,6 +67,12 @@ void main() {
   float rcpL = 1.0 / (4.0 * lobe + 1.0);
   vec3 ring = lobe * (sA + sB + sD + sE) * rcpL;
 
+  // at the size of the picture there is nothing to enlarge: the sharpening alone, within the colours of the pixel and the four beside it
+  if (all(lessThan(abs(ratio - 1.0), vec2(0.01)))) {
+    fragColor = vec4(clamp(ring + sC * rcpL, min(mn4, sC), max(mx4, sC)), 1.0);
+    return;
+  }
+
   // the result stays within the colours of the four pixels around where it lies: the sharpening of this single pass would otherwise leave coloured halos along strong edges
   vec2 fp = floor(pp), at = pp - fp;
   ivec2 f = ivec2(fp);

@@ -64,17 +64,17 @@ test('the pack puts the files of the canvas entry in docs/shell, with where they
 
 // the real shell, when the submodule is checked out
 const real = path.join(wasm, 'shell', 'web');
-test('the real canvas entry reaches the bar, the stage, the page, the SDL kit and the screen effects, and none of the picture, scaler, renderer or DOS input code', { skip: !fs.existsSync(path.join(real, SHELL_ENTRY)) && 'wasm/shell is not checked out' }, () => {
+test('the real canvas entry reaches the bar, the stage, the page, the SDL kit, the screen effects and the scalers, and none of the 320x200 picture, renderer, Depixelizing or DOS input code', { skip: !fs.existsSync(path.join(real, SHELL_ENTRY)) && 'wasm/shell is not checked out' }, () => {
 	const files = shellClosure(SHELL_ENTRY, real);
-	// (the screen effects, display.js and effect-shaders.js, are loaded when a player first chooses one; they are in the pack, and they need no scaler code)
+	// (the screen effects and the scalers, display.js and what it loads, come when a player first chooses one; they are in the pack)
 	for (const expected of ['canvas-shell.js', 'bar.js', 'dom.js', 'core.js', 'page.js', 'native.js', 'volumes.js', 'store.js', 'prefs.js', 'sdl/index.js', 'sdl/audio.js', 'sdl/pointer.js', 'sdl/fullscreen.js', 'emupedia-logo.png',
-		'canvas-video.js', 'picture-size.js', 'display.js', 'effect-shaders.js']) {
+		'canvas-video.js', 'picture-size.js', 'display.js', 'effect-shaders.js', 'fsr-shader.js', 'scaler-runner.js', 'scaler-shaders.js', 'scaler-passes.js', 'hq2x-table.js', 'lq-table.js']) {
 		assert.ok(files.includes(expected), expected);
 	}
-	for (const forbidden of ['video.js', 'input.js', 'touch.js', 'gl-renderer.js', 'gpu-renderer.js', 'effect-wgsl.js', 'scaler-shaders.js', 'depixel-worker.js']) {
+	for (const forbidden of ['video.js', 'input.js', 'touch.js', 'gl-renderer.js', 'gpu-renderer.js', 'effect-wgsl.js', 'depixel-worker.js']) {
 		assert.ok(!files.includes(forbidden), forbidden);
 	}
-	assert.deepEqual(files.filter((file) => /scaler|-table\.js$|depixel/.test(file)), []);
+	assert.deepEqual(files.filter((file) => /depixel/.test(file)), []);
 	// and the key pictures that How to play draws are packed with it
 	const packed = shellFiles(real);
 	for (const picture of ['keys/a.svg', 'keys/w.svg', 'keys/spacebar.svg', 'keys/cursor-up.svg', 'keys/f11.svg', 'keys/win.svg']) assert.ok(packed.includes(picture), picture);

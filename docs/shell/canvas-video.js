@@ -6,6 +6,7 @@
 
 import { ASPECT_CHOICES, aspectOf, fitBox, nextAspect, ratioOf } from './aspect.js';
 import { createRateMeter } from './display-rate.js';
+import { CLEANEDGE_CONTROLS, SCALING_LIST } from './dom.js';
 import { divisorOf, pictureResolution, pictureSize } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,12 +65,21 @@ const SIZES = [
   ['4', '0.25x', 'The game draws a quarter as wide and a quarter as high as the window (0.25 times its size): with the pixelated Scaler the chunkiest picture. A cell of a screen effect is 4 screen pixels.'],
 ];
 
-// how a picture smaller than the window is enlarged to it (value, label, what it does)
-const SCALERS = [
-  ['pixel', 'Pixelated (nearest)', 'Nearest pixels: every pixel of the game becomes a block with hard edges. The default.'],
-  ['fsr', 'FSR 1', 'Enlarged on the graphics card with the edges found and kept sharp and smooth, and sharpened a little. Does nothing at Scale 1x, and while a screen effect is on, which draws the picture its own way.'],
-];
-const scalerOf = (value) => (value === 'fsr' ? 'fsr' : 'pixel');
+// how a picture smaller than the window is enlarged to it: Pixelated, the browser's, or one of the GPU scalers of the 320x200 game's list (dom.js, family for family), which a canvas game has without the
+// browser's other ways (Native), without Depixelizing (Vector, made on the processor), and without the words about renderers and about the factors of that game's Scale list
+const PIXELATED = 'Nearest pixels: every pixel of the game becomes a block with hard edges. The default.';
+const FACTORS = /^(\d+x( (and|or) \d+x)?( only)?|\d+x, and \d+x by doubling.*|Any Scale|Needs a GPU renderer.*|(It makes|Makes) \d.*|The default)[.]?$/;
+const plain = (help) => help.split(/(?<=[.])\s+/).filter((sentence) => !FACTORS.test(sentence)).join(' ').replace('at 2x', 'at Scale 0.5x');
+const SCALER_FAMILIES = [...SCALING_LIST.matchAll(/<optgroup label="([^"]*)"([^>]*)>([\s\S]*?)<\/optgroup>/g)]
+  .filter(([, label]) => label !== 'Native' && label !== 'Vector')
+  .map(([, label, attributes, body]) => ({
+    label,
+    attributes: attributes.replace(/data-help="([^"]*)"/, (all, help) => `data-help="${plain(help)}"`),
+    options: [...body.matchAll(/<option value="([^"]*)"[^>]*?data-help="([^"]*)"[^>]*>([^<]*)<\/option>/g)]
+      .map(([, value, help, name]) => ({ value, help: value === 'fsr' ? `${plain(help)} At Scale 1x it sharpens the picture.` : plain(help), label: name.replace(' (GPU renderers)', '') })),
+  }));
+const SCALER_VALUES = new Set(['pixel', ...SCALER_FAMILIES.flatMap((family) => family.options.map((o) => o.value))]);
+const scalerOf = (value) => (SCALER_VALUES.has(value) ? value : 'pixel');
 
 /** A Scale label with the resolution it gives for a box (the frame's, or the part of it that the Aspect ratio gives the picture), "0.5x (960×540)"; the label alone with no box (the stage is
  * hidden, or the game is not up). divisor: the Scale's; density: pixels the game draws for each it is asked for (picture-size.js, pictureResolution). */
@@ -80,7 +90,7 @@ export function sizeLabel(label, box, { divisor = 1, density = 1, min = null } =
 }
 
 const SIZE_TITLE = 'How large the game draws its picture, as a multiple of the size of your window: 1x is the window itself, and each size says the resolution it gives for the window as it is now. A smaller picture is enlarged to the window as the Scaler says, and has the cells that the screen effects need.';
-const SCALER_TITLE = 'How a picture smaller than the window (Scale below 1x) is enlarged to it.';
+const SCALER_TITLE = 'How a picture smaller than the window (Scale below 1x) is enlarged to it, on the graphics card. At 1x there is nothing to enlarge (FSR 1 then sharpens), and while a screen effect is on it draws the picture instead.';
 const EFFECT_TITLE = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. At 1x the game\'s picture has the pixels of your screen, so the effects that draw cells show little: choose a smaller Scale for them. The Brightness setting still applies.';
 const EFFECT_TITLE_WINDOW = 'Screen effects, which draw the picture one pixel of it at a time: CRT and LCD looks, handheld tiles, the colours of the Game Boy and a few paintings of the picture. The game draws at the size of your window, so its picture has the pixels of your screen and the effects that draw cells show little. The Brightness setting still applies.';
 const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leaves it as the game draws it.';
@@ -110,9 +120,13 @@ ${SIZES.map(([value, label, help]) => `    <option value="${value}" data-help="$
 <label class="pick" title="${escape(SCALER_TITLE)}">
   <span>Scaler</span>
   <select id="scaling" aria-label="Scaler">
-${SCALERS.map(([value, label, help]) => `    <option value="${value}" data-help="${escape(help)}">${escape(label)}</option>`).join('\n')}
+    <option value="pixel" data-help="${escape(PIXELATED)}">Pixelated (nearest)</option>
+${SCALER_FAMILIES.map((family) => `    <optgroup label="${family.label}"${family.attributes}>
+${family.options.map((o) => `      <option value="${o.value}" data-help="${o.help}">${o.label}</option>`).join('\n')}
+    </optgroup>`).join('\n')}
   </select>
 </label>
+${CLEANEDGE_CONTROLS.replaceAll(' For the GPU renderers.', '')}
 ` : '';
   const shape = aspect ? `<label class="pick" title="${escape(ASPECT_TITLE)}">
   <span>Aspect ratio</span>
@@ -185,11 +199,14 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
   // ---- Screen effect and Scaler: what the display draws over the game's canvas
   let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0, stopped = false;
   let scaler = picture && el.scaling ? scalerOf(prefs.get('scaling', 'pixel')) : 'pixel';
-  // a screen effect, or else FSR 1 for a picture smaller than the window, or else nothing (the game's canvas as the browser shows it)
+  // a screen effect, or else FSR 1 (which sharpens at 1x too) or another scaler for a picture smaller than the window, or else nothing (the game's canvas as the browser shows it)
   const smaller = () => !!(picture && el.picturesize && divisorOf(el.picturesize.value) > 1);
-  const showing = () => (effect !== 'off' ? effect : scaler === 'fsr' && smaller() ? 'fsr' : null);
+  const showing = () => (effect !== 'off' ? effect : scaler === 'fsr' || (scaler !== 'pixel' && smaller()) ? scaler : null);
+  // cleanEdge's settings, kept as a 320x200 game keeps them (video.js)
+  const number = Number(prefs.get('ce-width', '1')), colour = String(prefs.get('ce-color', '')).toLowerCase();
+  const cleanEdge = { slopes: prefs.get('ce-slopes', '1') === '1', width: Number.isFinite(number) ? Math.min(2, Math.max(0, number)) : 1, color: /^#[0-9a-f]{6}$/.test(colour) ? colour : '#ffffff' };
   const fail = (message) => {
-    const wasScaler = showing() === 'fsr';
+    const wasScaler = effect === 'off' && showing() !== null;
     if (wasScaler) {
       scaler = 'pixel';
       el.scaling.value = 'pixel';
@@ -211,6 +228,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
       try { module = await load(); } catch (error) { return fail(error?.message || 'the effects could not be loaded'); }
       if (turn !== wanted) return;                                          // (another choice came while the code loaded)
       display = module.createDisplay({ frame: el.frame, source: el.canvas, onProblem: fail });
+      display.cleanEdge(cleanEdge);
       if (stopped) display.pause();                                         // (the game has ended already)
     }
     display.show(name);
@@ -222,6 +240,13 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
       prefs.set('effect', effect);
       present();
     });
+  }
+  if (picture && el.ceSlopes && el.ceWidth && el.ceColor) {
+    const show = () => { core.toggle(el.ceSlopes, cleanEdge.slopes); el.ceWidth.value = String(cleanEdge.width); el.ceColor.value = cleanEdge.color; display?.cleanEdge(cleanEdge); };
+    el.ceSlopes.addEventListener('click', () => { cleanEdge.slopes = !cleanEdge.slopes; prefs.set('ce-slopes', cleanEdge.slopes ? '1' : '0'); show(); });
+    el.ceWidth.addEventListener('input', () => { cleanEdge.width = Number(el.ceWidth.value); prefs.set('ce-width', String(cleanEdge.width)); show(); });
+    el.ceColor.addEventListener('input', () => { cleanEdge.color = el.ceColor.value.toLowerCase(); prefs.set('ce-color', cleanEdge.color); show(); });
+    show();
   }
   if (picture && el.scaling) {
     el.scaling.value = scaler;
@@ -377,7 +402,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
       prefs.set('picturesize', String(divisorOf(el.picturesize.value)));
       chunk();
       ask();
-      present();                                                            // (FSR is for a picture smaller than the window)
+      present();                                                            // (a scaler is for a picture smaller than the window)
     });
     const later = () => { clearTimeout(timer); timer = setTimeout(ask, debounce); };
     if (typeof ResizeObserver === 'function') new ResizeObserver(later).observe(el.frame);

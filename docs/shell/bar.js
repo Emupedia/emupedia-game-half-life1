@@ -1103,7 +1103,7 @@ const aboutHtml = (block) => {
 // the Video row of a game with its own canvas (no scaler to show, as Raptor's row does): its screen effect when there is one, and its Scale (1x, 0.5x, ...) when it can take one
 function canvasVideoValue() {
   const effect = sel('effect'), size = sel('picturesize'), scaler = sel('scaling');
-  return [effect && effect.value !== 'off' ? chosen(effect) : '', scaler && scaler.value === 'fsr' ? chosen(scaler) : '', size ? chosen(size) : ''].filter(Boolean).join(', ');
+  return [effect && effect.value !== 'off' ? chosen(effect) : '', scaler && scaler.value !== 'pixel' ? chosen(scaler) : '', size ? chosen(size) : ''].filter(Boolean).join(', ');
 }
 
 function describe() {
