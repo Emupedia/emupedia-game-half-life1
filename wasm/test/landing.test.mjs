@@ -168,6 +168,12 @@ test('a progress that does not know its end (no value) moves a band along its tr
 	assert.match(css(), /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*progress:indeterminate[^}]*animation:\s*none/);
 });
 
+test('the progress and the words under it move down with the menu in a window narrower than 4:3, so that they never lie over the entries', () => {
+	assert.match(rule('.container .menu'), /top:\s*calc\([^;]*var\(--yoff\)\)/);
+	assert.match(rule('.container progress'), /top:\s*calc\([^;]*var\(--yoff\)\)/);
+	assert.match(rule('.container .status, .container .error'), /top:\s*calc\([^;]*var\(--yoff\)\)/);
+});
+
 test('what it says under the bar is in the console font and grey, as the words beside the entries are', () => {
 	const status = css().match(/\.container \.status\s*\{[^}]*\}/g).join(' ');
 	assert.match(status, /font-family:[^;]*'Half-Life Console'/);
