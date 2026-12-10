@@ -160,3 +160,8 @@ test('the provider gives the code that names the picture of a key', () => {
 	assert.equal(keys.code('MOUSE1'), '');
 	checkKeysProvider(keys);                       // (the shell takes it)
 });
+
+test('each mouse button has an icon for the game bar', () => {
+	const keys = engineKeys({ engine: fakeEngine(), quickKeys: QUICK });
+	assert.deepEqual(keys.mouse.buttons.map((b) => b.icon), ['mouseL', 'mouseR', 'mouseM', 'mouse', 'mouse', 'up', 'down']);
+});

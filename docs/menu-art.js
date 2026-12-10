@@ -1,4 +1,4 @@
-// The background and the title of the engine's own menu (HD backgrounds and Animated game title), each On or Off in the In-game menu list of the game bar's Game section, as a switch. On (the default): the menu draws the HD background and the animated
+// The background and the title of the engine's own menu (HD backgrounds and Animated game title), each On or Off in the Menu appearance list of the game bar's Game section, as a switch. On (the default): the menu draws the HD background and the animated
 // title of the Half-Life 25th anniversary update (hd-background.js and animated-title.js bring them to every entry). Off: the older background of the game (gfx/shell/splash.bmp), or no title.
 // The menu library reads a cvar for each every time it draws, so that a choice acts at once, with the menu open and without a restart: ui_prefer_won_background (the menu's own: 1 prefers
 // the older background) and ui_animated_title (recipe/patches/mainui-title-switch.patch: 0 draws no title). Both are kept in the shell's prefs, with the game bar's other choices (and go

@@ -8,7 +8,7 @@
 //   node wasm/menu-art-check.mjs --data=<the emupedia-data-halflife1 folder> [--docs=<folder to serve instead of docs/>] [--entries=hc,uplink,dayone,hl1] [--keep=<folder for the pictures>]
 //
 // Six pictures of the menu are taken 0.7 seconds apart, and for each entry:
-//   - options: the Game section's In-game menu lists HD backgrounds and Animated game title as switches, both On, with nothing kept until one is changed;
+//   - options: the Game section's Menu appearance lists HD backgrounds and Animated game title as switches, both On, with nothing kept until one is changed;
 //   - title drawn: the white letters of the title are there (pure white pixels in the part of the screen between 14% and 32% of its height: the menu itself has none, its text is gold and grey);
 //   - title alive: the top of the screen (the title's part) changes between the pictures, as its glow drifts and blinks (the pictures differ by more than 16 in at least 2000 pixels, in at
 //     least 3 of the 5 comparisons with the first), and the bottom of the screen does not (the buttons stand still: at most 1500 pixels, the frame counter is in there);
@@ -124,14 +124,14 @@ try {
 			await wait(600);
 			[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game').click();
 			await wait(500);
-			[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'In-game menu').click();
+			[...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Menu appearance').click();
 			await wait(500);
 			const found = rows().filter(([label]) => label === 'HD backgrounds' || label === 'Animated game title');
 			document.querySelector('#b-settings').click();
 			await wait(300);
 			return { found, kept: [localStorage.getItem('half-life.hdbackground'), localStorage.getItem('half-life.animatedtitle')] };
 		})()`);
-		check(`${entry}: the In-game menu of the Game section lists HD backgrounds and Animated game title as switches, both On, with nothing kept`, JSON.stringify(listed.found) === JSON.stringify([['HD backgrounds', 'On', 'menuitemcheckbox'], ['Animated game title', 'On', 'menuitemcheckbox']]) && listed.kept.every((v) => v === null), JSON.stringify(listed));
+		check(`${entry}: the Menu appearance of the Game section lists HD backgrounds and Animated game title as switches, both On, with nothing kept`, JSON.stringify(listed.found) === JSON.stringify([['HD backgrounds', 'On', 'menuitemcheckbox'], ['Animated game title', 'On', 'menuitemcheckbox']]) && listed.kept.every((v) => v === null), JSON.stringify(listed));
 
 		await escape();
 		await sleep(1500);
