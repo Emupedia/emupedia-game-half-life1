@@ -27,7 +27,10 @@ export function whyNot(env) {
 	return null;
 }
 
-/** show is how the page is told what happens: progress(loaded, total), status(text), error(message), busy(boolean). */
+// a zip that takes a while to unpack: the bar sweeps meanwhile. The small ones, of the menu's pictures, are over at once, where it would only flicker
+const BIG_ZIP = 10 * 1048576;
+
+/** show is how the page is told what happens: progress(loaded, total), waiting() (nothing to count for now), status(text), error(message), busy(boolean). */
 export function createLauncher({ games, load, unzip, start, show, forget = async () => {} }) {
 	let busy = false;
 
@@ -51,6 +54,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 
 					if (file.zip) {
 						show.status('Unpacking…');
+						if (file.bytes > BIG_ZIP) show.waiting(); // it takes a while and has no length to show
 						let entries;
 						try {
 							entries = await unzip(data);
@@ -71,6 +75,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 				addHdBackground(files);
 				dropMissingTraining(files);
 				show.status('Starting…');
+				show.waiting();
 				await start({ game, files });
 				// the game is running now: stay busy, the page belongs to it
 			} catch (error) {

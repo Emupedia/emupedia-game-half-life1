@@ -11,7 +11,7 @@ test('the menu has the old five entries with their maps', () => {
 });
 
 test('each file says where it goes', () => {
-	assert.deepEqual(game('hc').files.map((f) => [f.url, f.zip, f.into]), [['animated-title.zip', true, ''], ['hd-background.zip', true, ''], ['hc.zip', true, ''], ['hc-gfx.wad', false, 'valve/gfx.wad']]);
+	assert.deepEqual(game('hc').files.map((f) => [f.url, f.zip, f.into]), [['animated-title.zip', true, ''], ['hd-background.zip', true, ''], ['hc-gfx.wad', false, 'valve/gfx.wad'], ['hc.zip', true, '']]);
 	assert.deepEqual(game('hl1').files.map((f) => [f.url, f.zip, f.into]), [['animated-title.zip', true, ''], ['hd-background.zip', true, ''], ['hl1.zip', true, ''], ['hl1maps.zip', true, 'valve/maps/']]);
 });
 
