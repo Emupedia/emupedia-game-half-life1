@@ -80,8 +80,9 @@ there (`web/animated-title.js`; a game that says `animated_title` itself, with e
 What the anniversary update changed, condensed from Valve's page and with a link to it: `wasm/docs/half-life-25th-anniversary-update.md`.
 
 **The progress bar** (`style.css`, `.container progress`, and the `.status` under it): what is fetched and unpacked is drawn as the controls of the game's menu are, and not with the browser's own bar: a dark track with a grey edge and
-square corners, a bar in the menu's orange (255 170 0) in blocks like the old loading bars with a glow and a bright edge where it ends, and, while the length is not known, a band of the same orange that moves along the track (still for a
-player who asked for less motion). What it says is in the font and the grey that the menu says what a button does in. `test/landing.test.mjs` checks the rules.
+square corners, a bar in the menu's orange (255 170 0) that fades in towards its front, with a glow and a bright edge where it ends, and, while there is no length to show (before the first file, while a big file is unpacked and while the game starts: `web/launcher.js`,
+`show.waiting`), a band of the same orange that moves along the track, bright in its middle and fading out on both sides (still for a player who asked for less motion). What it says is
+in the font and the grey that the menu says what a button does in. `test/landing.test.mjs` checks the rules and `test/engine.test.mjs` when it sweeps.
 
 **The HD background.** With `hd_background 1` the menu reads `resource/HD_BackgroundLayout.txt`, the wide picture of the anniversary update (3840 x 1600) cut in 256 x 256 tiles, and
 draws it instead of the older background of the game (`gfx/shell/splash.bmp`), scaled to the height of the window and centred. `hd-background.zip` of the game data brings the layout and its

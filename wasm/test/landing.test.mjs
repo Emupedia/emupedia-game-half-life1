@@ -143,13 +143,23 @@ test('the progress is a dark track with a grey edge and square corners, not the 
 	assert.doesNotMatch(track, /accent-color/);
 });
 
-test('the bar of the progress is the menu\'s orange with a glow and a bright edge, in the engines that draw it (WebKit and Firefox)', () => {
+test('the bar of the progress fades from nothing to the menu\'s orange at its end, with a glow and a bright edge and no blocks, in the engines that draw it (WebKit and Firefox)', () => {
 	for (const part of ['.container progress::-webkit-progress-value', '.container progress::-moz-progress-bar']) {
 		const bar = rule(part);
+		assert.match(bar, /background:\s*linear-gradient\(90deg,\s*rgba\(255,\s*170,\s*0,\s*0\)/i, part);
+		assert.doesNotMatch(bar, /repeating-linear-gradient/, part);
+		assert.match(bar, /box-shadow:\s*inset[^;]*#fff3c4/i, part);
 		assert.match(bar, /#ffaa00|#ffa500/i, part);
 		assert.match(bar, /box-shadow:[^;]*rgba\(255,\s*170,\s*0/i, part);
 	}
 	assert.match(rule('.container progress::-webkit-progress-bar'), /background:\s*transparent/);
+});
+
+test('the band that moves without a value is bright in its middle and fades out on both sides, in Firefox too, which would otherwise draw a full bar over it', () => {
+	assert.match(rule('.container progress:indeterminate'), /linear-gradient\(90deg,\s*transparent[\s\S]*#fff3c4 50%[\s\S]*transparent\)/i);
+	const fox = rule('.container progress:indeterminate::-moz-progress-bar');
+	assert.match(fox, /background:\s*transparent/);
+	assert.match(fox, /box-shadow:\s*none/);
 });
 
 test('a progress that does not know its end (no value) moves a band along its track, and stands still for a player who asked for less motion', () => {

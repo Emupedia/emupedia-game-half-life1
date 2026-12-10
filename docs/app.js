@@ -266,6 +266,7 @@ const launcher = createLauncher({
 				progress.removeAttribute('value');
 			}
 		},
+		waiting: () => progress.removeAttribute('value'), // (the bar sweeps: see style.css)
 		progress: (loaded, total) => {
 			progress.max = total;
 			progress.value = loaded;
