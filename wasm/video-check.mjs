@@ -10,7 +10,7 @@
 //   - Video lists Renderer (WebGL 2, which cannot be opened), Frame rate (Display rate), Aspect ratio (Stretch to fill), Scale (1x, with the resolution it gives: "1x (1264x625)"), Effects, Brightness and
 //     Gamma, in that order;
 //   - Scale: each label says the resolution it gives, and it is the size of the engine's canvas once the engine has taken that Scale (the page's device pixel ratio is in it: --dpr=1.5 tries another);
-//   - Game lists In-game menu (which opens the Renderer, HD backgrounds and Animated game title) and Saved Data;
+//   - Game lists Menu appearance (which opens Menu style, HD backgrounds and Animated game title) and Saved Data;
 //   - Sound lists Master, Music, Sound FX and Suit voice, each with its icon; the About list has About Half-Life (the lambda) and About Emupedia, each with an icon, and About Half-Life has the icon of the game
 //     loaded, its name and four paragraphs;
 //   - Frame rate: at 30 fps the engine draws between 22 and 38 pictures a second (counted by the draw calls of its WebGL context), at the display rate more than 40; both are kept, and the counter
@@ -157,11 +157,11 @@ try {
 		})()`);
 		check(`${entry}: each Scale label says the resolution of the engine's canvas at that Scale (1x, 0.5x, 0.33x, 0.25x and back to 1x)`,
 			sizes.length === 5 && sizes.every((r, i) => r.said && Math.abs(r.said[0] - r.canvas[0]) <= (i === 0 ? 1 : 0) && Math.abs(r.said[1] - r.canvas[1]) <= (i === 0 ? 1 : 0)), JSON.stringify(sizes));   // (the first 1x is the engine's own size, as nothing has been asked of it: with a fractional window it can be a pixel more than what is asked)
-		// the Game section has In-game menu, which opens the Renderer (Fonts, the start) and the switches of the HD backgrounds and the animated game title, both On
-		const ingame = await chrome.evaluate(`(async () => { ${PANEL} await open('Game'); const rows = rowsOf(); await open('In-game menu'); const inside = rowsOf(); await back(); await back(); return { rows, inside }; })()`);
-		check(`${entry}: Game has In-game menu, which lists the Renderer (Fonts), HD backgrounds and Animated game title`,
-			ingame.rows.some((r) => r.label === 'In-game menu') && !ingame.rows.some((r) => ['Renderer', 'HD backgrounds', 'Animated game title'].includes(r.label))
-			&& JSON.stringify(ingame.inside.map((r) => r.label)) === JSON.stringify(['Renderer', 'HD backgrounds', 'Animated game title']) && ingame.inside[0].value === 'Fonts', JSON.stringify(ingame));   // (the two switches say On or Off by their state, which menu-art-check.mjs looks at)
+		// the Game section has Menu appearance, which opens Menu style (Fonts, the start) and the switches of the HD backgrounds and the animated game title, both On
+		const ingame = await chrome.evaluate(`(async () => { ${PANEL} await open('Game'); const rows = rowsOf(); await open('Menu appearance'); const inside = rowsOf(); await back(); await back(); return { rows, inside }; })()`);
+		check(`${entry}: Game has Menu appearance, which lists Menu style (Fonts), HD backgrounds and Animated game title`,
+			ingame.rows.some((r) => r.label === 'Menu appearance') && !ingame.rows.some((r) => ['Menu style', 'HD backgrounds', 'Animated game title'].includes(r.label))
+			&& JSON.stringify(ingame.inside.map((r) => r.label)) === JSON.stringify(['Menu style', 'HD backgrounds', 'Animated game title']) && ingame.inside[0].value === 'Fonts', JSON.stringify(ingame));   // (the two switches say On or Off by their state, which menu-art-check.mjs looks at)
 		// the Game section has Saved Data as Raptor's has, which opens the saved games and Export data, Import data and Forget data
 		const game = await chrome.evaluate(`(async () => { ${PANEL} await open('Game'); const rows = rowsOf(); await open('Saved Data'); const saved = rowsOf(); await back(); await back(); return { rows, saved }; })()`);
 		check(`${entry}: Game has Saved Data, which opens Export data, Import data and Forget data after the saved games`,

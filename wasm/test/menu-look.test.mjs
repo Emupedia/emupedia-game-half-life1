@@ -13,7 +13,7 @@ function make(saved) {
 	return { stored, select, sent, look, choose };
 }
 
-test('what is kept for the In-Game Menu Renderer means text, or pictures, and anything else is text', () => {
+test('what is kept for Menu style means text, or pictures, and anything else is text', () => {
 	assert.equal(lookOf('pictures'), 'pictures');
 	for (const other of ['text', '', 'Pictures', 'bogus', null, undefined, 0]) assert.equal(lookOf(other), 'text', String(other));
 });
@@ -69,9 +69,9 @@ test('the control of the settings model is one select with the two choices, in t
 	const options = [...MENU_LOOK_MODEL.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
 	// the names are Fonts and Bitmaps, the values kept stay text and pictures (what was kept under the old names, Text and Pictures, still means the same)
 	assert.deepEqual(options, [['text', 'Fonts'], ['pictures', 'Bitmaps']]);
-	// the row is called Renderer, in the In-game menu list of the Game section (which says whose renderer it is)
-	assert.match(MENU_LOOK_MODEL, /<span>Renderer<\/span>/);
-	assert.match(MENU_LOOK_MODEL, /aria-label="Renderer"/);
-	assert.doesNotMatch(MENU_LOOK_MODEL, /Menu lettering|In-Game Menu Renderer/);
+	// the row is called Menu style, in the Menu appearance list of the Game section (Renderer is Video's own row, which says what draws the game)
+	assert.match(MENU_LOOK_MODEL, /<span>Menu style<\/span>/);
+	assert.match(MENU_LOOK_MODEL, /aria-label="Menu style"/);
+	assert.doesNotMatch(MENU_LOOK_MODEL, /Menu lettering|Renderer/);
 	for (const option of MENU_LOOK_MODEL.matchAll(/<option [^>]*data-help="([^"]*)"/g)) assert.ok(option[1].length > 20);
 });

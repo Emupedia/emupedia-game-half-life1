@@ -10,6 +10,24 @@ const LOOKING = ['+left', '+right', '+lookup', '+lookdown', 'centerview', '+mloo
 const ACTIONS = ['+attack', '+attack2', '+reload', '+use', 'impulse 100', 'impulse 201'];
 const WEAPONS = /^(slot\d+|invprev|invnext|lastinv)$/;
 
+// the icon of an action in the game bar's Redefine keyboard keys, by its command (the names are the shell's)
+export const ACTION_ICONS = {
+	'+forward': 'up', '+back': 'down', '+moveleft': 'left', '+moveright': 'right', '+jump': 'up', '+duck': 'down', '+moveup': 'up', '+movedown': 'down', '+speed': 'gauge', '+strafe': 'wide',
+	'+left': 'left', '+right': 'right', '+lookup': 'eye', '+lookdown': 'eye', centerview: 'eye', force_centerview: 'eye', '+mlook': 'mouse', '+klook': 'keyboard',
+	'+attack': 'target', '+attack2': 'rocket', '+reload': 'repeat', '+use': 'hand', 'impulse 100': 'sun', 'impulse 201': 'sparkles',
+	invprev: 'left', invnext: 'right', lastinv: 'repeat',
+	snapshot: 'image', 'save quick': 'save', 'load quick': 'folder', pause: 'stopwatch', quit: 'power', '+showscores': 'list', messagemode: 'voice', messagemode2: 'voice', '+voicerecord': 'voice'
+};
+
+// the icon of a command: its own, a weapon category's, that of the part of a compound command that has one (Day One's Quick save is `echo ...; wait; save quick`), or else a key
+function iconOf(command) {
+	for (const part of [command, ...command.split(';').map((text) => text.trim())]) {
+		if (ACTION_ICONS[part]) return ACTION_ICONS[part];
+		if (/^slot\d+$/.test(part)) return 'layers';
+	}
+	return 'keyboard';
+}
+
 /** The group of a command; a command the page does not know is in Other. */
 export function groupOf(command) {
 	if (MOVEMENT.includes(command)) return 'Movement';
@@ -32,9 +50,9 @@ function pairs(text) {
 	return out;
 }
 
-/** kb_act.lst as [{ id: the command, label, group }], in the order of the file. */
+/** kb_act.lst as [{ id: the command, label, group, icon }], in the order of the file. */
 export function parseActions(text) {
-	return pairs(text).map(([id, label]) => ({ id, label, group: groupOf(id) }));
+	return pairs(text).map(([id, label]) => ({ id, label, group: groupOf(id), icon: iconOf(id) }));
 }
 
 /** kb_def.lst as [{ key: the engine's name of the key, action: the command }], in the order of the file. */

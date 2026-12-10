@@ -147,8 +147,8 @@ try {
 		await chrome.evaluate(`(async () => { document.querySelector('#b-settings').click(); await window.__wait(600); await window.__open('Game'); })()`);
 		list = await rows();
 		await shot(`controls-${entry}-2-game`);
-		check(`${entry}: the Game section starts with Crosshair and Auto-aim (both on), then In-game menu and Saved Data`,
-			same(list.map((r) => r.label), ['Crosshair', 'Auto-aim', 'In-game menu', 'Saved Data']) && row(list, 'Crosshair').on && row(list, 'Auto-aim').on, JSON.stringify(list));
+		check(`${entry}: the Game section starts with Crosshair and Auto-aim (both on), then Menu appearance and Saved Data`,
+			same(list.map((r) => r.label), ['Crosshair', 'Auto-aim', 'Menu appearance', 'Saved Data']) && row(list, 'Crosshair').on && row(list, 'Auto-aim').on, JSON.stringify(list));
 		list = await click('Crosshair');
 		const crosshairOff = !row(list, 'Crosshair').on;
 		list = await click('Auto-aim');
