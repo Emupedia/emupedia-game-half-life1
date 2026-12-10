@@ -16,8 +16,8 @@ const CELLS = 'At 1x a cell of the picture is one screen pixel and this shows li
 const CELLS_WINDOW = 'At the size of the window a cell of the picture is one screen pixel and this shows little.';
 
 const GROUPS = [
-  { label: 'CRT', cells: true, help: 'Screens with a tube: SameBoy\'s CRT and Flat CRT, zfast CRT, a dot mask, the smeared phosphor, and the TV with its rows of lines.' },
-  { label: 'LCD and handhelds', cells: true, help: 'Small screens: SameBoy\'s LCD and Monochrome LCD, and the tiles of the handheld shaders of Hyllian (Bevel, Retro) and Themaister (Bead).' },
+  { label: 'CRT', cells: true, help: 'Screens with a tube: CRT and Flat CRT, zfast CRT, a dot mask, the smeared phosphor, and the TV with its rows of lines.' },
+  { label: 'LCD and handhelds', cells: true, help: 'Small screens: LCD and Monochrome LCD, and the tiles of Bevel, Retro and Bead.' },
   { label: 'Colour', cells: false, help: 'The colours of the picture changed: grey, the four greens of the Game Boy, and the four colours of the Super Game Boy.' },
   { label: 'Image', cells: false, help: 'Filters that paint over the picture: the glow of Neon, the lit edges of Emboss, and Kuwahara\'s flat painted areas.' },
 ];
@@ -26,21 +26,21 @@ const GROUPS = [
 const EFFECTS = [
   ['crt', 'CRT', 0, 'CRT: a curved tube with rounded corners, a shadow mask with the red, green and blue sub-pixels of every pixel, scanlines and a soft vertical blur.'],
   ['flatcrt', 'Flat CRT', 0, 'Flat CRT: the CRT on a flat screen, with no curve and no rounded corners.'],
-  ['zfast', 'zfast CRT', 0, 'zfast CRT of Greg Hogan: the picture enlarged with a sharpened bilinear, scanlines that are darker for dark pixels and thinner for bright ones, and a mask on every other screen column.'],
-  ['dotmask', 'Dot mask', 0, 'Dot mask of cgwg and Timothy Lottes: every pixel of the screen is red, green or blue (1.5 of it, the others 0.5) in the pattern of a VGA shadow mask.'],
-  ['phosphor', 'Phosphor', 0, 'Phosphor of Themaister: every pixel of the picture is three stripes of phosphor, each lit by the pixel and the two before it, which smears the picture a little to the right; brighter at the top of a row.'],
+  ['zfast', 'zfast CRT', 0, 'zfast CRT: the picture enlarged with a sharpened bilinear, scanlines that are darker for dark pixels and thinner for bright ones, and a mask on every other screen column.'],
+  ['dotmask', 'Dot mask', 0, 'Dot mask: every pixel of the screen is red, green or blue (1.5 of it, the others 0.5) in the pattern of a VGA shadow mask.'],
+  ['phosphor', 'Phosphor', 0, 'Phosphor: every pixel of the picture is three stripes of phosphor, each lit by the pixel and the two before it, which smears the picture a little to the right; brighter at the top of a row.'],
   ['tv', 'TV', 0, 'TV: the four rows of screen pixels in every pixel of the picture are the colour times 1, 5/8, 5/16 and 5/32, like the lines of an interlaced TV.'],
   ['tvzero', 'TV (interlaced)', 0, 'TV, interlaced: of every four rows of the picture, the first is as it is and the next three are the colour times 5/8, 5/16 and 5/32.'],
   ['lcd', 'LCD', 1, 'LCD: the red, green and blue sub-pixels of an LCD and the dark gaps between its rows.'],
   ['monolcd', 'Monochrome LCD', 1, 'Monochrome LCD: smooth between pixels, with a dark border to every cell and a faint shadow, like the screen of an old handheld.'],
-  ['bevel', 'Bevel', 1, 'Bevel of Hyllian: every pixel of the picture is a tile, lighter at its top left corner and darker at the bottom right, more for dark colours.'],
-  ['retro', 'Retro', 1, 'Retro of Hyllian: every pixel of the picture is a bright tile with a dark gap to the right and below, brighter towards its bottom right corner.'],
-  ['bead', 'Bead', 1, 'Bead of Themaister: every pixel of the picture is a round bead, full between a fifth and a third of the way out from its middle and fading out on both sides.'],
+  ['bevel', 'Bevel', 1, 'Bevel: every pixel of the picture is a tile, lighter at its top left corner and darker at the bottom right, more for dark colours.'],
+  ['retro', 'Retro', 1, 'Retro: every pixel of the picture is a bright tile with a dark gap to the right and below, brighter towards its bottom right corner.'],
+  ['bead', 'Bead', 1, 'Bead: every pixel of the picture is a round bead, full between a fifth and a third of the way out from its middle and fading out on both sides.'],
   ['rgbprinter', 'Dot matrix', 1, 'Dot matrix: every pixel of the picture is four dots, the top left with the whole colour, the top right with only its green, the bottom left only its blue and the bottom right only its red.'],
   ['grayscale', 'Grey', 2, 'Grey: the brightness of every pixel alone.'],
   ['gbgreen', 'Game Boy green', 2, 'Game Boy: four bands of brightness as the four greens of the first Game Boy (#0f380f, #306230, #8bac0f, #9bbc0f).'],
   ['sgbgreen', 'Super Game Boy', 2, 'Super Game Boy: four bands of brightness as the four colours of the Link\'s Awakening palette on the Super Game Boy (#5a3921, #6b8c42, #7bc67b, #ffffb5).'],
-  ['neon', 'Neon', 3, 'Neon of Themaister: the edges of the picture glow in the colours on both sides of them, on black.'],
+  ['neon', 'Neon', 3, 'Neon: the edges of the picture glow in the colours on both sides of them, on black.'],
   ['emboss', 'Emboss', 3, 'Emboss: middle grey, with the difference of the picture a screen pixel down and right and a screen pixel up and left on top: only the lines where two pixels of the picture meet show.'],
   ['kuwahara', 'Kuwahara', 3, 'Kuwahara: the brightness of a pixel is the mean of the least varying 2x2 square around it, and the colour is its own: flat, painted areas that keep their edges.'],
 ];
