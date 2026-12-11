@@ -3,7 +3,7 @@
 //
 //   keys = {
 //     actions: [{ id, label, group, help? }],       what a key can do; the array may be filled in later (see available)
-//     slots: 2,                                     how many keys an action shows
+//     slots: 2,                                     how many keys an action shows (1: the game keeps one key an action, and no empty row to add another is shown)
 //     mouse?: { buttons: [{ key, label }] },        the game's mouse keys, each of which takes one action
 //     live: true,                                   a change applies at once (no restart)
 //     available?(),                                 false until the game has its actions (default: true)
