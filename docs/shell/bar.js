@@ -1078,9 +1078,15 @@ function howToGameKeysHtml() {
   const colours = [...new Set(buttons.map((b) => bindings[b.key]))];
   const tintOf = (key) => (labelOf.has(bindings[key]) ? colours.indexOf(bindings[key]) % 4 : undefined);
   const wheel = ['MWHEELUP', 'MWHEELDOWN'].find((key) => tintOf(key) !== undefined);
-  const mouseSec = buttons.length
-    ? `<section class="how-sec"><h3>Mouse</h3><div class="how-mouse">${mouseSvg([tintOf('MOUSE1'), tintOf('MOUSE2'), tintOf('MOUSE3') ?? (wheel ? tintOf(wheel) : undefined)])}`
-      + `<ul class="how-list">${buttons.map((b) => `<li><b>${esc(b.label)}</b><span class="what">${dot(tintOf(b.key))}${esc(labelOf.get(bindings[b.key]))}</span></li>`).join('')}</ul></div>`
+  // A game whose mouse buttons cannot be changed gives what the left, right and middle one do instead (menu.howTo.mouse: a text each, or nothing), drawn the same way
+  const fixed = mouseButtons.length ? [] : menu.howTo?.mouse ?? [];
+  const listed = mouseButtons.length
+    ? buttons.map((b) => ({ name: b.label, tint: tintOf(b.key), what: labelOf.get(bindings[b.key]) }))
+    : ['Left button', 'Right button', 'Middle button'].map((name, i) => ({ name, tint: i, what: fixed[i] })).filter((b) => b.what);
+  const painted = mouseButtons.length ? [tintOf('MOUSE1'), tintOf('MOUSE2'), tintOf('MOUSE3') ?? (wheel ? tintOf(wheel) : undefined)] : [0, 1, 2].map((i) => (fixed[i] ? i : undefined));
+  const mouseSec = listed.length
+    ? `<section class="how-sec"><h3>Mouse</h3><div class="how-mouse">${mouseSvg(painted)}`
+      + `<ul class="how-list">${listed.map((b) => `<li><b>${esc(b.name)}</b><span class="what">${dot(b.tint)}${esc(b.what)}</span></li>`).join('')}</ul></div>`
       + `${menu.howTo?.mouseNote ? `<p class="how-note">${menu.howTo.mouseNote}</p>` : ''}</section>` : '';
   const kit = { capCode, capText, row: keyRow, touchOff: sel('touchmode')?.value === 'off' };
   const barLine = barMini ? 'The Emupedia icon in its corner opens the game bar.' : pinned ? `The game bar stays along the ${barPos} edge of the picture.` : `The game bar comes when the pointer is near the ${barPos} edge of the picture.`;
