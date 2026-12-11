@@ -1,4 +1,4 @@
-// The picture settings of a game that draws its own canvas: Scale (how large the game draws, as a fraction of the window: 1x, 0.5x, 0.33x, 0.25x; picture-size.js), Screen effect (the 19 effects of effect-shaders.js, drawn by
+// The picture settings of a game that draws its own canvas: Scale (how large the game draws, as a fraction of the window: 1x, 0.5x, 0.33x, 0.25x; picture-size.js), Screen effect (the 21 effects of effect-shaders.js, drawn by
 // display.js over the game's canvas) and Brightness.  The settings panel builds a row for each control of the settings model it finds, so this makes the controls for the
 // model (canvasVideoModel) and the texts of the effects (EFFECT_CHOICES); the rows come from the bar's own Video section.
 //
@@ -44,9 +44,11 @@ const EFFECTS = [
   ['neon', 'Neon', 3, 'Neon: the edges of the picture glow in the colours on both sides of them, on black.'],
   ['emboss', 'Emboss', 3, 'Emboss: middle grey, with the difference of the picture a screen pixel down and right and a screen pixel up and left on top: only the lines where two pixels of the picture meet show.'],
   ['kuwahara', 'Kuwahara', 3, 'Kuwahara: the brightness of a pixel is the mean of the least varying 2x2 square around it, and the colour is its own: flat, painted areas that keep their edges.'],
+  ['fxaafx', 'FXAA', 3, 'FXAA: an anti-aliasing filter made for 3D games: it finds edges by their brightness and shifts the colour across them, which smooths jagged lines and softens small text.'],
+  ['fsrfx', 'FSR 1', 3, 'FSR 1: draws the picture onto the screen by following the edge at each place, then sharpens a little, without halos.'],
 ];
 
-/** The 19 screen effects, in the order of the list: { value (the name in effect-shaders.js), label, group, what (what it does), help (what it does, and for the ones that draw cells the
+/** The 21 screen effects, in the order of the list: { value (the name in effect-shaders.js), label, group, what (what it does), help (what it does, and for the ones that draw cells the
  * sentence about a smaller Scale), cells (it draws cells, so it needs a picture smaller than the window) }. */
 export const EFFECT_CHOICES = EFFECTS.map(([value, label, group, what]) => ({
   value, label, group: GROUPS[group].label, cells: GROUPS[group].cells, what, help: GROUPS[group].cells ? `${what} ${CELLS}` : what,

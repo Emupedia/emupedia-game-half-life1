@@ -1,4 +1,4 @@
-// The screen effects and the scalers of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects, fsr-shader.js FSR 1, and the pixel-art scalers of
+// The screen effects and the scalers of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 21 effects, fsr-shader.js FSR 1, and the pixel-art scalers of
 // the 320x200 game are run by scaler-runner.js, which is loaded with their code the first time one of them is chosen).  The game keeps drawing into its canvas; this
 // makes a WebGL2 canvas of the shell right after it in the frame, copies the game's canvas into a texture on every animation frame (after the game's own draw: this callback
 // is asked for from a timer, so that it is after the game's in every frame, whichever loop began first; a canvas that keeps no picture may not have it once the browser has

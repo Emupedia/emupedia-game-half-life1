@@ -923,7 +923,8 @@ function describeGameKeys(d) {
     d.push({ kind: 'grp', label: group });
     for (const action of actions) {
       const have = by.get(action.id);
-      for (let slot = 0, rows = Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {       // (a row for every key it has, and always an empty one to add another)
+      // a row for every key it has, and an empty one to add another, except where the game keeps a single key an action (slots 1)
+      for (let slot = 0, rows = gameKeys.slots === 1 ? Math.max(1, have.length) : Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {
         const key = have[slot];
         const listening = capturing?.game?.action === action.id && capturing.game.slot === slot;
         d.push({
@@ -1204,6 +1205,7 @@ const ICON = {
   gamepad: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/>',
   // the plane of the first game that had an icon of its own: not the Game row's (that is the invader), but an icon that Raptor names for its About row (menu.icons)
   jet: '<path d="M12 2.5l1.8 6.5 7.2 4.5v2L13.8 13l-.5 4.5 2.2 1.7V21L12 20l-3.5 1v-1.8l2.2-1.7-.5-4.5L3 15.5v-2L10.2 9 12 2.5z"/>',
+  talon: '<path d="M12 2l3.1 7.3 4.4 7.2v1.3l-1.5 1.6L13.9 22h-3.8L6 19.4l-1.5-1.6v-1.3l4.4-7.2L12 2z"/>',       // (Tyrian's own, for its About row and so for Game: the outline of the USP Talon, traced from the upgrade screen's picture of it)
   invader: '<path fill="currentColor" stroke="none" d="M5.35 4.4h1.9v1.9h-1.9zM16.75 4.4h1.9v1.9h-1.9zM7.25 6.3h1.9v1.9h-1.9zM14.85 6.3h1.9v1.9h-1.9zM5.35 8.2h13.3v1.9h-13.3zM3.45 10.1h3.8v1.9h-3.8zM9.15 10.1h5.7v1.9h-5.7zM16.75 10.1h3.8v1.9h-3.8zM1.55 12h20.9v1.9h-20.9zM1.55 13.9h1.9v1.9h-1.9zM5.35 13.9h13.3v1.9h-13.3zM20.55 13.9h1.9v1.9h-1.9zM1.55 15.8h1.9v1.9h-1.9zM5.35 15.8h1.9v1.9h-1.9zM16.75 15.8h1.9v1.9h-1.9zM20.55 15.8h1.9v1.9h-1.9zM7.25 17.7h3.8v1.9h-3.8zM12.95 17.7h3.8v1.9h-3.8z"/>',       // (the Game section: the pixel invader, the usual picture of a video game: any game's, as the shell is for every game)
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
@@ -1217,6 +1219,7 @@ const ICON = {
   bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6l1-8z"/>',
   cake: '<rect x="4" y="12" width="16" height="8" rx="1.5"/><path d="M4 16c3 2 5-2 8 0s5 2 8 0M12 12V9M12 6c-1 .8-1 1.7 0 2.5 1-.8 1-1.7 0-2.5"/>',
   ghost: '<path d="M5 20V11a7 7 0 0 1 14 0v9l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9.5 11h.01M14.5 11h.01"/>',
+  tree: '<path d="M12 7l-4 4.5h2.2L6.5 15.5H9L4.5 20h15L15 15.5h2.5l-3.7-4H16L12 7zM12 20v2.8"/><path d="M12 1.2l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z" fill="currentColor" stroke-width="1"/>',       // (a Christmas tree with its star)
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   note: '<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
