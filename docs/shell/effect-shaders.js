@@ -18,7 +18,10 @@
 //   fetch(cell)            the colour of a cell
 // and the effect is `vec4 effect(vec2 position)`, position 0..1 from the top left of the screen, returning the colour in linear light.
 
-export const EFFECT_NAMES = ['crt', 'flatcrt', 'lcd', 'monolcd', 'zfast', 'dotmask', 'phosphor', 'tv', 'tvzero', 'bevel', 'retro', 'bead', 'rgbprinter', 'neon', 'emboss', 'kuwahara', 'grayscale', 'gbgreen', 'sgbgreen'];
+import { FXAA_BODY } from './fxaa-body.js';
+import { FSR_BODY } from './fsr-body.js';
+
+export const EFFECT_NAMES = ['crt', 'flatcrt', 'lcd', 'monolcd', 'zfast', 'dotmask', 'phosphor', 'tv', 'tvzero', 'bevel', 'retro', 'bead', 'rgbprinter', 'neon', 'emboss', 'kuwahara', 'fxaafx', 'fsrfx', 'grayscale', 'gbgreen', 'sgbgreen'];
 /** The effects that need the derivatives of the card (fwidth): WebGL 1 has them only with an extension. */
 export const EFFECT_DERIVATIVES = new Set(['crt']);
 
@@ -515,6 +518,38 @@ EFFECTS.gbgreen = PALETTE_EFFECT('15.0, 56.0, 15.0', '48.0, 98.0, 48.0', '139.0,
 EFFECTS.sgbgreen = PALETTE_EFFECT('90.0, 57.0, 33.0', '107.0, 140.0, 66.0', '123.0, 198.0, 123.0', '255.0, 255.0, 181.0');
 
 /** The dialect source of an effect (EFFECT_NAMES). */
+// FXAA over the frame as the effect sees it (the scaler's result, or the picture), at the size of the screen, filtered bilinearly: libretro's shader (fxaa-body.js)
+// run as its scaler is (scaler-fxaa.js).  The name is not 'fxaa', which is the scaler's: a game with its own canvas keeps both in one list of names (display.js).
+EFFECTS.fxaafx = `${G_HELP}
+vec3 fxaaTex(vec2 q) {
+  return bilinG(q / uLogical);
+}
+${FXAA_BODY}
+vec4 effect(vec2 position) {
+  return gout(fxaaAt(position * uLogical));
+}
+`;
+
+// FSR 1 from the frame as the effect sees it (the scaler's result, or the picture) to the screen: the pass of fsr-body.js, and its sharpening alone where the screen is
+// the size of what it reads, as fsr-shader.js does.  A result pixel on the middle of a cell takes the cells after it, as the scaler does.  (The name is not 'fsr',
+// which is the scaler's: see fxaafx.)
+EFFECTS.fsrfx = `${G_HELP}
+vec3 fsrTex(vec2 q) {
+  return fetchG(q).rgb;
+}
+${FSR_BODY}
+vec4 effect(vec2 position) {
+  vec2 ratio = uLogical / uOut;
+  vec2 pp = position * uLogical - vec2(0.5);
+  if (abs(ratio.x - 1.0) < 0.01 && abs(ratio.y - 1.0) < 0.01) {
+    vec2 c = floor(pp + vec2(0.5));
+    return gout(fsrSharpen(fsrTex(c), fsrTex(c + vec2(0.0, -1.0)), fsrTex(c + vec2(-1.0, 0.0)), fsrTex(c + vec2(1.0, 0.0)), fsrTex(c + vec2(0.0, 1.0))));
+  }
+  vec2 base = floor(pp + vec2(0.0001));
+  return gout(fsrAt(base, pp - base));
+}
+`;
+
 export function effectSource(name) {
   if (!EFFECTS[name]) throw new Error(`no effect ${name}`);
   return EFFECTS[name];
