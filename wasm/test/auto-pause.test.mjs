@@ -1,6 +1,7 @@
-// A game that is being played alone is paused when the page is hidden (web/auto-pause.js, wired in web/engine.js, and the engine's Wasm_PausePlayingAlone of recipe/patches/engine-pause-export.patch). The page's
-// part is run here with stand-ins for the window and the engine; the engine's is read as text, and the patch is checked to apply to the engine of this repository. That a hidden page really pauses a game, and leaves a
-// game that is paused already alone, is looked at on the real engine by wasm/pause-check.mjs.
+// A game that is being played alone is paused when the page is hidden, and a click on the game takes it up again if the page paused it (web/auto-pause.js, wired in web/engine.js, and the engine's Wasm_PausePlayingAlone and
+// Wasm_ResumePausedByPage of recipe/patches/engine-pause-export.patch). The page's part is run here with stand-ins for the window, the canvas and the engine; the engine's is read as text, and the patch is checked
+// to apply to the engine of this repository. That a hidden page really pauses a game, that a click takes it up, and that neither touches a pause that is the player's, is looked at on the real engine by
+// wasm/pause-check.mjs.
 //
 //   node --test wasm/test/
 
@@ -11,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { pauseWhenHidden } from '../web/auto-pause.js';
+import { pauseWhenHidden, resumeOnClick } from '../web/auto-pause.js';
 import { startEngine } from '../web/engine.js';
 import { GAMES } from '../web/games.js';
 
@@ -77,6 +78,52 @@ test('a page that is hidden after the game has stopped asks nothing', async () =
 	assert.deepEqual(calls, [], 'the engine that has quit is not called');
 });
 
+test('a click on the game asks the engine to take it up a moment later, not at once, and it can be stopped', () => {
+	const element = new EventTarget(), later = [];
+	let resumed = 0;
+	const stop = resumeOnClick({ element, resume: () => { resumed++; }, schedule: (fn, ms) => later.push([fn, ms]) });
+	element.dispatchEvent(new Event('click'));
+	assert.equal(resumed, 0, 'not in the click itself: the engine has not yet read the press and the release, which would fire a shot if the game went on as they came');
+	assert.equal(later.length, 1);
+	assert.ok(later[0][1] >= 30 && later[0][1] <= 200, `after a few frames of the engine, not a noticeable wait (${later[0][1]} ms)`);
+	later[0][0]();
+	assert.equal(resumed, 1);
+	stop();
+	element.dispatchEvent(new Event('click'));
+	assert.equal(later.length, 1, 'stopped');
+});
+
+test('startEngine takes a game up through Wasm_ResumePausedByPage after a click on the canvas, and says whether it did', async () => {
+	const calls = [];
+	let answer = 1;
+	const canvas = new EventTarget();
+	const target = new EventTarget(), FS = { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {} };
+	const factory = (options) => { queueMicrotask(() => options.onRuntimeInitialized.call({ FS, ccall: (name) => { calls.push(name); return answer; } })); return Promise.resolve(); };
+	const engine = await startEngine({ game: GAMES.find((g) => g.id === 'hc'), files: new Map(), canvas, factory, onStop: () => {}, target, hidden: () => false });
+	canvas.dispatchEvent(new Event('click'));
+	assert.deepEqual(calls, [], 'a moment later, not in the click');
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	assert.deepEqual(calls, ['Wasm_ResumePausedByPage']);
+	assert.equal(engine.resumePausedByPage(), true);
+	answer = 0;
+	assert.equal(engine.resumePausedByPage(), false, 'and there was no pause of the page to take up');
+});
+
+test('a click after the game has stopped asks nothing, and an engine without the function is not an error', async () => {
+	const calls = [];
+	const canvas = new EventTarget(), target = new EventTarget(), FS = { mkdirTree() {}, writeFile() {}, chdir() {}, mkdir() {} };
+	let options, throwing = false;
+	const factory = (o) => { options = o; queueMicrotask(() => o.onRuntimeInitialized.call({ FS, ccall: (name) => { calls.push(name); if (throwing) throw new Error('function is not exported'); return 1; } })); return Promise.resolve(); };
+	const engine = await startEngine({ game: GAMES.find((g) => g.id === 'hc'), files: new Map(), canvas, factory, onStop: () => {}, target, hidden: () => false });
+	throwing = true;
+	assert.equal(engine.resumePausedByPage(), false, 'an engine that has not got the function: nothing is taken up');
+	throwing = false;
+	options.onExit();
+	canvas.dispatchEvent(new Event('click'));
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	assert.deepEqual(calls, ['Wasm_ResumePausedByPage'], 'only the direct call above: the engine that has quit is not called');
+});
+
 test('the engine export pauses only a level of a single player game that is being played and not paused, and is exported to the page', () => {
 	const patch = fs.readFileSync(patchFile, 'utf8');
 	assert.match(patch, /\+EMSCRIPTEN_KEEPALIVE int Wasm_PausePlayingAlone\( void \)/);
@@ -87,6 +134,19 @@ test('the engine export pauses only a level of a single player game that is bein
 	assert.ok(patch.indexOf('SV_TogglePause( "Paused: the page is hidden.') > patch.indexOf('UI_CreditsActive()'), 'and pauses after all of them');
 	assert.match(patch, /return 1;/);
 	assert.match(patch, /return 0;/);
+});
+
+test('the engine takes up only a pause that the page made and no toggle has changed since, and waits while the menu or the console is open', () => {
+	const patch = fs.readFileSync(patchFile, 'utf8');
+	assert.match(patch, /\+EMSCRIPTEN_KEEPALIVE int Wasm_ResumePausedByPage\( void \)/);
+	const resume = patch.slice(patch.indexOf('+EMSCRIPTEN_KEEPALIVE int Wasm_ResumePausedByPage'));
+	assert.ok(resume.indexOf('!wasm_paused_by_page') < resume.indexOf('SV_TogglePause( NULL )'), 'nothing that the page did not pause');
+	for (const condition of ['!SV_Active()', 'sv.background', '!sv.paused', '!Host_IsLocalGame()', '!CL_Active()', '!CL_IsInGame()']) assert.ok(resume.includes(condition), condition);
+	assert.ok(resume.indexOf('wasm_paused_by_page = false') < resume.indexOf('!CL_IsInGame()') && resume.indexOf('!CL_IsInGame()') < resume.indexOf('SV_TogglePause( NULL )'), 'a pause that is gone is forgotten; the menu or the console that is open is waited for; then the game goes on');
+	// every toggle of the pause clears the mark: it is done in SV_TogglePause itself, and the page's pause sets it after its own toggle
+	assert.match(patch, /\+static qboolean wasm_paused_by_page;/);
+	assert.match(patch, /sv\.paused \^= 1;\n\+#if XASH_EMSCRIPTEN\n\+\twasm_paused_by_page = false;\n\+#endif/);
+	assert.ok(patch.indexOf('wasm_paused_by_page = true;') > patch.indexOf('SV_TogglePause( "Paused: the page is hidden.'), 'the page\'s own toggle is marked after it');
 });
 
 test('the patched C has the message in one line, with an escape for the end of it (a literal line break inside a string does not compile)', () => {
