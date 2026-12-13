@@ -1,6 +1,8 @@
 // Starting the Xash3D FWGS engine (xash3d/raw.js) with the game data in its file system.
 // The library list and where each one is found follow browser-1.2.2/index.html of the webxash3d-fwgs 1.2.2 build.
 
+import { pauseWhenHidden } from './auto-pause.js';
+
 const LIBRARIES = {
 	'filesystem_stdio.wasm': './xash3d/filesystem_stdio.wasm',
 	'libref_webgl2.wasm': './xash3d/libref_webgl2.wasm',
@@ -21,11 +23,11 @@ const restoreFirst = (saves) => (Module) => {
 };
 
 /** Writes the files (path -> bytes) under /rodir and runs the game. Resolves once the engine's runtime is up, with { command(text), binding(key), cvar(name), cvarText(name), savedGames(), saveSettings(), FS }: a console command typed into the running engine,
- * what a key does there (by the engine's name for it), the value of a cvar there now and its text, the games it has saved (name and size of each), the engine's settings written and a copy kept at once, and its file system.
+ * what a key does there (by the engine's name for it), the value of a cvar there now and its text, the games it has saved (name and size of each), the engine's settings written and a copy kept at once, pausePlayingAlone() (pauses a game that is being played alone and says whether it did), and its file system.
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis, saves, settings }) {
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis, saves, settings, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false, engine = null;
 		const stop = () => {
@@ -56,6 +58,14 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 				return null;
 			}
 		};
+		// pauses a game that is being played alone, and says whether it did (Wasm_PausePlayingAlone, recipe/patches/engine-pause-export.patch): false from an engine that has not got the function, or has no game to pause
+		const pausePlayingAlone = () => {
+			try {
+				return engine.ccall('Wasm_PausePlayingAlone', 'number', [], []) === 1;
+			} catch {
+				return false;
+			}
+		};
 		// the games the engine has saved (valve/save/NAME.sav, with NAME.bmp beside each), by name, with the size of each file: [] where the folder is not there yet
 		const savedGames = () => {
 			try {
@@ -80,6 +90,8 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 		const watch = () => {
 			target.addEventListener('error', (event) => { if (event.error === Infinity) stop(); });
 			target.addEventListener('unhandledrejection', (event) => { if (event.reason === Infinity) stop(); });
+			// a page that is hidden pauses a game that is being played alone, and leaves it paused for the player (auto-pause.js)
+			pauseWhenHidden({ target, hidden, pause: () => { if (up && !stopped) pausePlayingAlone(); } });
 			if (!settings) return;
 			target.addEventListener('visibilitychange', writeSettings);
 			target.addEventListener('pagehide', writeSettings);
@@ -112,7 +124,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					this.FS.mkdir('/rwdir');
 					up = true;
 					watch();
-					resolve({ command, binding, cvar, cvarText, savedGames, saveSettings, FS: this.FS });
+					resolve({ command, binding, cvar, cvarText, savedGames, saveSettings, pausePlayingAlone, FS: this.FS });
 				} catch (error) {
 					reject(error);
 				}
