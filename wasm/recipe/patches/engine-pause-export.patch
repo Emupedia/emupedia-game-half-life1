@@ -1,0 +1,46 @@
+Adds one function to the engine, for the page around the game, which pauses a game that is being played alone when the page is hidden.
+
+The browser stops the frames of a hidden page, so the game stands still, but it would go on the moment the page is shown, before the player is back. Wasm_PausePlayingAlone() pauses the game as the
+pause command does (SV_TogglePause, which is also what tells the clients) and answers 1, when a level of a single player game is running and is not paused, and is being played: not the background map of the
+menu, not a demo, not the credits, not a game that does not allow pausing (sv_pausable), and not with the menu or the console open (they stop the game while they are, and closing them would leave it paused). In
+every other case it answers 0 and does nothing, so a game that is paused already is not turned back on, as the toggling pause command would. It is exported the way Cmd_ExecuteString is (EMSCRIPTEN_KEEPALIVE
+under XASH_EMSCRIPTEN) and called with ccall('Wasm_PausePlayingAlone', 'number', [], []) when the page is hidden; the game stays paused when the page is shown again, for the player to go on with the pause key.
+
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`. build-engine.sh applies every patch of this folder in the
+order of their names; this one touches a file that no other patch does.
+diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
+index 409bd01..bb0564a 100644
+--- a/engine/server/sv_client.c
++++ b/engine/server/sv_client.c
+@@ -1516,6 +1516,31 @@ void SV_TogglePause( const char *msg )
+ 	MSG_WriteOneBit( &sv.reliable_datagram, sv.paused );
+ }
+ 
++#if XASH_EMSCRIPTEN
++#include <emscripten.h>
++/*
++==================
++Wasm_PausePlayingAlone
++
++For the page around the game, which pauses a game that is being played alone when the page is hidden (the browser stops the frames of a hidden page, and the game would go on the moment the page is shown, before
++the player is back). It pauses the game, as the pause command does, and answers 1 when a level of a single player game is running and not paused, and the game is being played (not the background map of the
++menu, a demo, the credits, a game that does not allow pausing, nor with the menu or the console open: they stop the game while they are, and closing them must not leave it paused). It answers 0 and does nothing
++otherwise, so that a game that is paused already, or has the menu open, is not turned back on by the page being hidden. The page leaves the game paused for the player to go on with the pause key.
++==================
++*/
++EMSCRIPTEN_KEEPALIVE int Wasm_PausePlayingAlone( void )
++{
++	if( !SV_Active() || sv.background || sv.paused || !Host_IsLocalGame() || !CL_Active() || !CL_IsInGame() )
++		return 0;
++
++	if( !sv_pausable.value || CL_IsPlaybackDemo() || UI_CreditsActive() )
++		return 0;
++
++	SV_TogglePause( "Paused: the page is hidden.\n" );
++	return 1;
++}
++#endif
++
+ /*
+ ================
+ SV_SendReconnect
