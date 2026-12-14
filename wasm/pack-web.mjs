@@ -7,13 +7,15 @@
 // The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js, xash.wasm and libmenu.wasm,
 // which are the engine rebuilt with the sound smoothing restored and the menu's font blur made cheap (wasm/recipe/build-engine.sh). Every one of them is checked against the
 // SHA256SUMS of its build before anything is touched.  The page's shell (the Emupedia shell, a git submodule at wasm/shell) goes to docs/shell/: only the files that its
-// entry for a game with its own canvas imports.
+// entry for a game with its own canvas imports.  docs/404.html is what GitHub Pages sends for an address that does not exist: the page itself, with the lines that find the site's root
+// first in its head (wasm/not-found.mjs).
 
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { notFoundPage } from './not-found.mjs';
 
 const wasm = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(wasm, '..');
@@ -98,6 +100,7 @@ function origin(file, shellCommit = '') {
 	if (file.startsWith('shell/')) return [`wasm/shell${shellCommit ? ` at ${shellCommit}` : ''}`, 'copied'];
 	if (file.startsWith('images/')) return ['the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9)', 'copied'];
 	if (file.startsWith('.')) return ['wasm/pack-web.mjs', 'written'];
+	if (file === '404.html') return ['wasm/web/index.html, with the lines of wasm/not-found.mjs', 'written'];
 	return [`wasm/web/${file}`, 'copied'];
 }
 
@@ -122,6 +125,7 @@ export function pack({ engine, rebuilt, shell, shellCommit = '', out, report }) 
 		fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
 		fs.copyFileSync(path.join(isRebuilt ? rebuilt : engine, from), path.join(out, to));
 	}
+	fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'app.js'));
 	// without .nojekyll GitHub Pages runs Jekyll over the folder; and git must not change a byte of what was checked
 	fs.writeFileSync(path.join(out, '.nojekyll'), '');
 	fs.writeFileSync(path.join(out, '.gitattributes'), '* -text\n*.wasm -diff\nxash3d/raw.js -diff\n');
