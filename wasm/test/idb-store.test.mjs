@@ -17,8 +17,9 @@ before(async () => {
 	if (skip) return;
 	const { launchChrome, serveFolder } = await import(`file:///${harness.replace(/\\/g, '/')}`);
 	server = await serveFolder(path.resolve(here, '..', 'web'), 0, { '/idb.html': '<!doctype html><meta charset="utf-8"><title>idb</title>' });
-	// (no extensions: a Chrome with a new profile installs the ones that are registered for the user, and this one is closed in the middle of it, which leaves 20 to 50 MB in the temp folder)
-	chrome = await launchChrome({ port: 9500 + Math.floor(Math.random() * 90), args: ['--disable-extensions'] });
+	// (no extensions: a Chrome with a new profile installs the ones that are registered for the user, and this one is closed in the middle of it, which leaves 20 to 50 MB in the temp folder;
+	// and no update of its components or other network of its own, which leave an empty chrome_chrome_url_fetcher_* folder when the browser is closed a second after it starts)
+	chrome = await launchChrome({ port: 9500 + Math.floor(Math.random() * 90), args: ['--disable-extensions', '--disable-component-update', '--disable-background-networking'] });
 	await chrome.navigate(`${server.url}idb.html`);
 	await chrome.waitFor(`document.readyState === 'complete'`, 10000, 'the page');
 });
