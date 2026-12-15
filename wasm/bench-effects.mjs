@@ -115,7 +115,7 @@ await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${site.address().port}/emupedia-game-half-life1/`;
 const chrome = await launchChrome({
 	port: 9345, headless,
-	args: [`--window-position=-32000,0`, `--window-size=${width},${height + 120}`, '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist'],
+	args: ['--disable-extensions', `--window-position=-32000,0`, `--window-size=${width},${height + 120}`, '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist'],
 });
 
 const shine = (percent) => chrome.evaluate(`(() => { const i = document.getElementById('brightness'); i.value = ${percent}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);

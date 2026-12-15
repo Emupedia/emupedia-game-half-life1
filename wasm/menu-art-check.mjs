@@ -41,7 +41,7 @@ const url = `http://127.0.0.1:${site.address().port}/emupedia-game-half-life1/`;
 const chrome = await launchChrome({
 	port: 9352, headless: false,
 	// (a window that is off the screen can be taken for hidden: the page then draws nothing, and the engine never starts; the flags and bringToFront, below, keep it awake)
-	args: ['--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist',
+	args: ['--disable-extensions', '--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist',
 		'--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
 });
 

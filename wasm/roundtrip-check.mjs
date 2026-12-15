@@ -39,7 +39,7 @@ const ROWS = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // a Chrome of its own, with the dialogs the page raises (confirm, alert, the leave guard) recorded and accepted
 async function browser(port) {
-	const chrome = await launchChrome({ port, headless: 'new', args: ['--window-size=1280,900', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+	const chrome = await launchChrome({ port, headless: 'new', args: ['--disable-extensions', '--window-size=1280,900', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 	chrome.dialogs = [];
 	chrome.onEvent((event) => {
 		if (event.method !== 'Page.javascriptDialogOpening') return;
