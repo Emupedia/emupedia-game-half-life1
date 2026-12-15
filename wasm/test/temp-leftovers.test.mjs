@@ -14,7 +14,9 @@ const MAKE_TEMP_FOLDERS = ['check-data', 'pack-shell', 'pack', 'auto-pause'];
 
 // A Chrome that starts with a new profile begins to install the extensions that are registered for the user (Acrobat, Docs Offline ...) and, when the check ends it a few seconds later,
 // leaves the downloads and their scoped_dir* folders in the temp folder: 20 to 50 MB for each start (864 folders and 22 GB were found there). A Chrome of ours loads no extensions.
-test('every script and test that starts a Chrome passes --disable-extensions to it', () => {
+// One that is closed a second after it starts also leaves an empty chrome_chrome_url_fetcher_* folder, from the update of its components, which it does not do either.
+const CHROME_FLAGS = ['--disable-extensions', '--disable-component-update', '--disable-background-networking'];
+test(`every script and test that starts a Chrome passes ${CHROME_FLAGS.join(', ')} to it`, () => {
 	const wasm = path.resolve(here, '..');
 	const files = [
 		...fs.readdirSync(wasm).filter((f) => f.endsWith('.mjs')).map((f) => path.join(wasm, f)),
@@ -24,7 +26,9 @@ test('every script and test that starts a Chrome passes --disable-extensions to 
 	for (const file of files) {
 		const text = fs.readFileSync(file, 'utf8');
 		const starts = (text.match(/launchChrome\(/g) ?? []).length;
-		if (starts && (text.match(/--disable-extensions/g) ?? []).length < starts) wrong.push(path.relative(wasm, file).replace(/\\/g, '/'));
+		for (const flag of CHROME_FLAGS) {
+			if (starts && (text.match(new RegExp(flag, 'g')) ?? []).length < starts) wrong.push(`${path.relative(wasm, file).replace(/\\/g, '/')} lacks ${flag}`);
+		}
 	}
 	assert.deepEqual(wrong, []);
 });

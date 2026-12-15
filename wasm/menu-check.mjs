@@ -50,7 +50,7 @@ await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${site.address().port}/emupedia-game-half-life1/`;
 const chrome = await launchChrome({
 	port: 9348, headless: false,
-	args: ['--disable-extensions', '--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist'],
+	args: ['--disable-extensions', '--disable-component-update', '--disable-background-networking', '--window-position=-32000,0', '--window-size=1280,900', '--force-device-scale-factor=1', '--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist'],
 });
 
 // A picture of the screen, read in the page: `body` is a function of (image, pixels) -> result; the column of buttons is the left third from a third of the height down
