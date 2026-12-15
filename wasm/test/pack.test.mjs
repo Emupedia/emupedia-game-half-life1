@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENGINE_FILES, pack } from '../pack-web.mjs';
 import { ENGINE_EXTRAS } from '../web/games.js';
 import { createServer } from '../serve.mjs';
+import { tempFolder } from './temp-fixture.mjs';
 
 const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = (data) => crypto.createHash('sha256').update(data).digest('hex');
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hl-pack-'));
+const temp = () => tempFolder('hl-pack-');
 
 // a stand-in for a build folder: the same file names, tiny contents, and a SHA256SUMS in its format
 function fakeFolder(files, content) {

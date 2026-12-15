@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SHELL_ENTRY, pack, shellClosure, shellFiles } from '../pack-web.mjs';
+import { tempFolder } from './temp-fixture.mjs';
 
 const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hl-shell-'));
+const temp = () => tempFolder('hl-shell-');
 
 // a small tree like the shell's web/: an entry that imports in every way, a folder, a cycle, an asset, and files that nothing reaches
 function fakeShell() {

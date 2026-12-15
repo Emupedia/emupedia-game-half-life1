@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { dataProblems } from '../check-data.mjs';
+import { tempFolder } from './temp-fixture.mjs';
 
 // a folder with files of the given sizes, to stand for the game data
 function folder(sizes) {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hl-data-'));
+	const dir = tempFolder('hl-data-');
 	for (const [name, size] of Object.entries(sizes)) fs.writeFileSync(path.join(dir, name), Buffer.alloc(size));
 	return dir;
 }
