@@ -667,6 +667,11 @@ function describeVideo(d) {
   if (menu.video || subpixel) d.push({ kind: 'sep' });  // (a game with nothing to put after the rows above has no separator at the end)
   menu.video?.(d, ui);
   if (subpixel) d.push(toggleRow(subpixel, 'Sub-pixel scroll'));
+  const perf = sel('b-performance');                    // (canvas-video.js: a game whose picture can be copied has it; it turns off the effect, the Scaler and the Widescreen filler)
+  if (perf) {
+    if (d.at(-1)?.kind !== 'sep') d.push({ kind: 'sep' });
+    d.push(toggleRow(perf, 'Performance mode'));
+  }
   return d;
 }
 
@@ -858,7 +863,7 @@ function describeInterface(d) {
   const fps = sel('fpsshow');
   if (fps) d.push(selectRow(fps));
   const wide = sel('b-wide');                           // the button of the bar: its bubble has the explanation
-  if (wide) d.push({ kind: 'toggle', label: 'Widescreen filler', value: wide.getAttribute('aria-pressed') === 'true' ? 'On' : 'Off', help: wide.querySelector('.tip-help').textContent, act: () => { wide.click(); render(); } });
+  if (wide) d.push({ kind: 'toggle', label: 'Widescreen filler', value: wide.getAttribute('aria-pressed') === 'true' ? 'On' : 'Off', help: wide.querySelector('.tip-help').textContent, disabled: wide.disabled, act: () => { wide.click(); render(); } });
   d.push({
     kind: 'range', label: 'UI Scale', min: UI_MIN, max: UI_MAX, step: UI_STEP, keyStep: UI_KEY_STEP, snap: snapUi, get: () => uiPct, set: setUi, reset: resetUi,
     help: 'How large the game bar, its bubbles and these menus are, from 75% to 400%; the slider sticks to the quarters (100, 125, 150 ...) when it comes near one. Until you choose, it follows the window: 100% at 640×400, more in a larger one. A size you choose is kept in this browser, and in Export data; double-click the slider to follow the window again.',
@@ -1280,6 +1285,7 @@ const ICON = {
   power: '<path d="M12 3v9M6.8 6.8a8 8 0 1 0 10.4 0"/>',
   brush: '<path d="M20.5 3.5c-3.8 1.3-7.8 4.8-10 8.5l1.5 1.5c3.7-2.2 7.2-6.2 8.5-10z"/><path d="M10.3 12.4c-2.3.1-3.8 1.6-3.8 3.9 0 1.7-1.2 2.9-3 3.2 1 1 2.4 1.5 3.9 1.5 2.8 0 4.7-2 4.5-4.7"/>',
   lambda: '<path d="M6.9 2.5V5.5H9.4L10.4 8.7 2.8 20.5H6.6L12 12.5 15.6 21.5 21.2 19.7 20.3 17 17.7 17.8 11.6 2.5z"/>',       // (the outline of the lambda of Orange_lambda.svg on Wikimedia Commons, as a line drawing)
+  quake: '<path stroke-width="0.8" d="M15.4 1L17.6 2.3L19.1 4.1L19.9 5.9L20.3 9L19.9 9.6L20.1 9.8L19.4 11.7L17.7 13.9L17.4 14L17.4 13.5L17 14.6L13.8 16L13.8 18.3L13 22.9L12.3 18.1L12.3 16.2L11.7 16.1L11.7 18.7L11 23L10.2 18.4L10.2 17.7L10.4 17.7L10.1 15.9L6.9 14.4L6.7 13.5L6.2 13.7L4.9 12.2L4.6 11.6L4.9 11.3L4.3 11.1L4 10.2L3.7 7.9L3.9 6.8L4.7 4.6L5.9 2.8L7.7 1.4L8.8 1.1L7 2.4L5.8 3.9L5.1 5.7L5 8.4L4.6 8.7L5.2 8.8L5.9 10.8L6.8 12L8.3 13.4L9.6 13.7L9.7 14.2L10.2 13.9L10.4 13.5L10.2 11.9L10 11.1L9.2 10.9L9.2 10.6L14.9 10.7L13.9 11.4L13.8 13.9L15.1 13.4L16.7 12.4L18.3 10.7L19.1 7.4L19.4 7.2L19.1 7.2L18.7 4.5L18.1 3.7L17.1 2.5L15.3 1.2zM11.9 11.2L11.6 14L12.3 14L12.3 11.8z"/>',       // (the outline of the logo of Quake II, traced from its Quake2.svg: wasm/tools/outline-icon.mjs of emupedia-game-quake2 draws it, as a line drawing, for its About row and so for Game)
 };
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
 // (a tick), the lists of pilots and the texts have none
@@ -1290,7 +1296,7 @@ const ICON_OF = {
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Mouse controls': 'mouse', 'Keyboard controls': 'keyboard', 'Gamepad controls': 'gamepad', 'Raw input': 'bolt', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Leave this key empty': 'trash', 'Slopes': 'delta', 'Line width': 'lines', 'Highest colour': 'contrast', 'Restart the game': 'reset',
   'Saved Data': 'save', 'Export data': 'download', 'Import data…': 'upload', 'Forget data': 'trash',
-  'FPS counter': 'gauge', 'Widescreen filler': 'wide', 'Capture mouse on click': 'capture', 'UI Scale': 'expand', 'Bar position': 'dock', 'Minimal game bar': 'minibar', 'Minimal bar corner': 'corner', 'Keep game bar visible': 'pin', 'Ask before closing the page': 'shield', 'On-screen keyboard': 'keyboard',
+  'FPS counter': 'gauge', 'Performance mode': 'gauge', 'Widescreen filler': 'wide', 'Capture mouse on click': 'capture', 'UI Scale': 'expand', 'Bar position': 'dock', 'Minimal game bar': 'minibar', 'Minimal bar corner': 'corner', 'Keep game bar visible': 'pin', 'Ask before closing the page': 'shield', 'On-screen keyboard': 'keyboard',
   'About Emupedia': 'emupedia', 'How to play': 'book',
   ...menu.icons,
 };
