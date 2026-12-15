@@ -29,7 +29,7 @@ The root `docs/` is the website; `wasm/docs/` is about the project.
 ```bash
 node --test "wasm/test/*.test.mjs"     # tests (Node 24); they need no other repository
 node wasm/check-data.mjs               # one-time, when a data file changes: the sizes in web/games.js against the game data (--data=<folder>)
-node wasm/bench-effects.mjs            # one-time, when the screen effects or the engine's drawing change: what each effect costs on this machine's graphics card (--data=<folder>, --gpu-time), or with --brightness=<percent> what the Brightness setting costs
+node wasm/bench-effects.mjs            # one-time, when the screen effects or the engine's drawing change: what each effect costs on the graphics card in use (--data=<folder>, --gpu-time), or with --brightness=<percent> what the Brightness setting costs
 node wasm/resize-check.mjs             # one-time, when the engine's menu or web/resize-guard.js change: what resizing the window costs the page, on the real engine (--data=<folder>)
 node wasm/menu-check.mjs              # one-time, when the engine's menu changes: how Retail's menu draws its old button pictures, on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/menu-art-check.mjs           # one-time, when web/animated-title.js, web/hd-background.js, web/menu-art.js, the entries of web/games.js or the engine's menu change: that every entry draws the menu's HD background and animated title and the game bar's options switch them, on the real engine (--data=<folder>, --entries=, --keep=<folder>)
@@ -49,7 +49,7 @@ node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for ano
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
 ```
 
-The Brightness setting of the game bar is a CSS filter on what shows (the game's canvas, or the display while a screen effect shows). Measured with `--brightness=150` on a an older laptop GPU (Direct3D 11) at 1920x1080, Hazard Course running at 72
+The Brightness setting of the game bar is a CSS filter on what shows (the game's canvas, or the display while a screen effect shows). Measured with `--brightness=150` on a discrete graphics card (Direct3D 11) at 1920x1080, Hazard Course running at 72
 frames a second, four alternating rounds of 12 s at 100% and at 150%, with no effect and with CRT: the median frame time moved by at most 0.03 ms, the 95th and 99th percentile by at most 0.05 ms, and the average rate and the share of
 slow frames by less than the rounds at 100% differ among themselves. That spread was large (6 to 14 frames a second, 14 to 26 points of slow frames: the machine was not idle: video was playing on the same card), so a cost of a few percent could hide in it; the
 filter does not show as a cost in the frame times, and it is applied only to what shows (the hidden game's canvas has none while an effect shows).
@@ -61,7 +61,7 @@ so a drag is one resize for the engine, and the game goes on drawing at the old 
 around every pixel (`recipe/patches/mainui-font-blur.patch`, the same picture pixel for pixel), which made a rebuild 4 to 5 times cheaper. `node wasm/resize-check.mjs` measures it on the real engine: the first resize to each of five new
 sizes blocked the page for at most 227 ms (with the old menu the same sizes blocked it for 874, 358, 111 and 519 ms, one under 50), and a drag of 25 steps changed the engine's canvas once, with no long task. The same script puts the window fullscreen for a moment and requires the canvas to be the whole frame, before the engine has taken the new size and after: while the guard held the resize back, the shell's fullscreen grid made the canvas as tall as its old picture's shape needed at the new width (2560x1630 on a 2560x1080 screen), the bottom of the game was cut off, and the engine took that box for its size; the shell's style sheet now makes the canvas of a game with its own canvas the whole frame there.
 
-`pack-web.mjs` takes the engine from `../xash3d-fwgs-yohimik.git/browser-1.2.2` by default and refuses any file that does not match that folder's `SHA256SUMS`.
+`pack-web.mjs` takes the engine from the webxash3d 1.2.2 browser build, the folder that `--engine` names, and refuses any file that does not match that folder's `SHA256SUMS`.
 
 `docs/404.html` is what GitHub Pages sends for an address that does not exist, so that a wrong or old link opens the game instead of GitHub's error page (the HTTP status stays 404). `pack-web.mjs` writes it from `index.html`, with the lines of `not-found.mjs` first in its head: Pages serves the file at the address that was asked for, whatever its depth (`/repository/a/b/c/`), and the page's relative addresses would start in the wrong folder, so the lines walk up from that address until a folder answers for `app.js`, make it the `<base>` and put the site's own address in the address bar (the query and the hash stay). `test/not-found.test.mjs` runs the lines against made-up addresses, and checks that `docs/404.html` is what the packer writes.
 
@@ -185,7 +185,7 @@ browsers; the question is switched off before the page reloads itself after Quit
 
 The engine's sound goes through a ScriptProcessorNode (Emscripten's SDL2) whose buffers the browser asks the page's main thread to fill; a buffer that arrives late is played as
 silence, a click, and the sound then runs that much behind. The page has the node ask for buffers of 2048 frames and gives the engine them in the two pieces of 1024 it asks for
-(`wasm/shell/web/sdl/audio.js`, which also puts the game bar's volume and mute on the engine's output). Measured with a recorder on the node's output, in Chrome on a an older laptop GPU and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged
+(`wasm/shell/web/sdl/audio.js`, which also puts the game bar's volume and mute on the engine's output). Measured with a recorder on the node's output, in Chrome on a discrete graphics card and with the page made busy for 35 ms every 120 ms: 195 of 884 buffers were damaged
 before and 4 after; with the page busy for 20 ms, 70 before and none after. The cost is one more piece of delay, 23 ms.
 
 The voices are rough in themselves: the Hazard Course lines are 8-bit at 11025 Hz and hold sharp spikes, about three a second. The engine mixes such sounds up to 44100 Hz by

@@ -175,12 +175,12 @@ the engine's inline JavaScript is.
 Results (2026-12-06, Docker Desktop, Windows):
 
 - **Unpatched.** All seven files of the container's output (`raw.js`, `xash.wasm`, `filesystem_stdio.wasm`, `libmenu.wasm`, `libref_webgl2.wasm`, `libref_soft.wasm`,
-  `valve/extras.pk3`) are byte-identical to `xash3d/` of the verified 1.2.2 build, so the copy of the source and this machine reproduce the published engine.
+  `valve/extras.pk3`) are byte-identical to `xash3d/` of the verified 1.2.2 build, so the copy of the source and a machine with the same tools reproduce the published engine.
 - **Patched.** `xash.wasm` (3,923,825 bytes before, 3,924,876 after) and `raw.js` differ; the other five files are byte-identical to the unpatched build. `raw.js` has the same size
   and differs only in the 24 numbers that name where the module's inline JavaScript is, each 16 higher.
 - **The menu font blur (2026-12-08).** The source with the other two patches reversed (`git apply -R`, on the earlier build's copy of it) is the 1.2.2 engine, and the build from it with all
   three patches gives `raw.js`, `xash.wasm`, `filesystem_stdio.wasm`, `libref_webgl2.wasm`, `libref_soft.wasm` and `valve/extras.pk3` byte-identical to the two-patch build; only `libmenu.wasm`
-  differs (same size, 284,681 bytes). On the real engine (Hazard Course, Chrome, an older laptop GPU, the same page with each `libmenu.wasm`, measured as `wasm/resize-check.mjs` does), the first resize to a size the engine had not had blocked the page's
+  differs (same size, 284,681 bytes). On the real engine (Hazard Course, Chrome, a discrete graphics card, the same page with each `libmenu.wasm`, measured as `wasm/resize-check.mjs` does), the first resize to a size the engine had not had blocked the page's
   main thread for 874, 358, 111 and 519 ms with the old menu and 216, 83, 59 and 131 ms with the new one, and the engine's Load game screen, which has the blurred fonts, is the same picture
   pixel for pixel (the largest difference of any colour channel in 1,040,640 pixels is 0).
 - **The old button pictures (2026-12-08).** With the other three patches already in, only `libmenu.wasm` differs (the other six files are byte-identical). On the real engine

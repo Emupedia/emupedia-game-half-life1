@@ -3,7 +3,7 @@ Makes the menu's fonts cheap to build again: the heavy blur of a font (CBaseFont
 The menu (3rdparty/mainui) builds all its fonts again whenever the height of the screen has moved by more than a tenth of 768 pixels since it last did, in the game as well as
 in the menu (CFontManager::VidInit, called for every new size of the window through SCR_VidInit). A font renders the glyphs of its ranges into a page when it is made, and the two
 fonts with a blur (hLightBlur, hHeavyBlur) spend their time in ApplyBlur, which summed a square of (2 * blur) ^ 2 values for each pixel of each glyph: with the heavy blur of
-8 * scale pixels it took most of 0.3 to 2 s of the main thread (an older laptop GPU, Chrome) for each new size, with the game stopped.
+8 * scale pixels it took most of 0.3 to 2 s of the main thread (a discrete graphics card, Chrome) for each new size, with the game stopped.
 
 The weight is a weight for x times a weight for y, so the sum over the square is the sum over its rows of the sum over its columns: one pass along the rows into a buffer, one
 along the columns out of it. Both passes take the same pixels and the same weights as before (the same clipping at the edges of the glyph), so the result is the same up to the
