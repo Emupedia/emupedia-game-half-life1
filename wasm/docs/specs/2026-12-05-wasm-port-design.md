@@ -32,7 +32,7 @@ Saved games (the old page kept none either), multiplayer, Counter-Strike, moving
 ## Constraints
 
 * The engine is GPL-3.0: what is published must have its source available.
-* Docker Desktop was not running and `C:` had about 3 GB free, so this step publishes the already verified binaries rather than a new build.
+* A new engine build was out of reach for this step, so it publishes the already verified binaries rather than a new build.
 * The page must work from a sub-path and without special response headers.
 
 ## Approaches
