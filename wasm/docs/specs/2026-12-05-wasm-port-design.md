@@ -45,7 +45,7 @@ Saved games (the old page kept none either), multiplayer, Counter-Strike, moving
 
 ## Decisions
 
-* Binaries: copied from `xash3d-fwgs-yohimik.git`, `browser-1.2.2/`, whose `SHA256SUMS` passes (34 files). The rebuild recipe is copied from
+* Binaries: copied from the webxash3d browser build (`browser-1.2.2/`), whose `SHA256SUMS` passes (34 files). The rebuild recipe is copied from
   the `webxash3d-fwgs` mirror's `build-1.2.2/`.
 * `hlsdk-portable` is a submodule at `8f97b6c9`.
 * The zip library is vendored into the page, not loaded from a CDN.
