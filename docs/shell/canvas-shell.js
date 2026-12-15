@@ -43,6 +43,10 @@ import { createNativeCapture } from './capture.js';
  * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
  * options.forget          see createPage (page.js): confirm, clear
  * options.fullscreenKeys  see createPage (page.js): the keys Keyboard Lock is asked for in fullscreen (default: Escape)
+ * options.frames          () => number: the game's own running count of the pictures it has drawn, for a game whose context this page cannot watch (it draws on a thread of its own). The FPS counter is
+ *                         then the frames counted between two readings a second apart (native.js)
+ * options.effects         false for a game with no screen effects, because this page cannot copy its canvas (it was handed to a thread of its own, and the main thread gets no pixels from it): the Video section
+ *                         has no Effects row, no display is made over the game, and a saved choice of an effect is ignored. Brightness (a filter of the canvas as it is shown) stays
  * options.sdl             true for an Emscripten and SDL2 game: the SDL kit (sdl/index.js) is installed, and its sound output is the one the shell's volume and mute set
  */
 export function createCanvasShell(options) {
@@ -54,12 +58,13 @@ export function createCanvasShell(options) {
 
   // the game's own volumes: their sliders in the model, and their rows after the ones the game's menu adds to the Sound section; and the picture settings (canvas-video.js:
   // Scale when the game can take a size, Screen effect, Brightness), whose rows the bar's Video section builds
-  const videoModel = canvasVideoModel({ picture: !!options.picture, aspect: !!options.aspect, renderer: options.picture?.renderer, frameRate: options.picture?.frameRate, light: options.picture?.light });
+  const effects = options.effects !== false;
+  const videoModel = canvasVideoModel({ picture: !!options.picture, aspect: !!options.aspect, renderer: options.picture?.renderer, frameRate: options.picture?.frameRate, light: options.picture?.light, effects });
   const stageOptions = { ...options.stage, canvas, aspect: !!options.aspect, capture: !!options.capture, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}\n${videoModel}` };
   if (options.keys) checkKeysProvider(options.keys);
   // the words of the bar that are about a game with a picture of 320x200 and a scaler (Raptor's) are put right for a game with its own canvas; the game's own come over them
   const texts = {
-    video: options.picture ? 'How the picture is shown: how large the game draws it and how it is enlarged, the screen effects and the brightness.' : 'How the picture is shown: the screen effects and the brightness.',
+    video: `How the picture is shown: ${options.picture ? 'how large the game draws it and how it is enlarged, ' : ''}${effects ? 'the screen effects and the brightness' : 'the brightness'}.`,
     interface: 'How the page looks around the picture: the FPS counter, the UI Scale of the game bar and these menus, whether the game bar stays visible, and whether closing the page asks first.',
     ...options.bar?.texts,
   };
@@ -72,9 +77,9 @@ export function createCanvasShell(options) {
   const store = createStore(options.database || `${id}-wasm`);
   buildStage(options.mount || document.querySelector('main'), stageOptions);
   const core = createCore({ id, canvas });
-  const canvasVideo = bindCanvasVideo(core, { picture: options.picture, aspect: !!options.aspect });     // before the bar: it reads the controls with what the player left in them
+  const canvasVideo = bindCanvasVideo(core, { picture: options.picture, aspect: !!options.aspect, effects });     // before the bar: it reads the controls with what the player left in them
   const bar = createBar(core, barOptions);                      // first: the key it waits for in Redefine keyboard keys comes to it before anything else
-  const video = createNativeVideo(core);
+  const video = createNativeVideo(core, { frames: options.frames });
   // lockOnFullscreen: the game may start fullscreen itself (its own Video menu), and the keys are to be the game's then too
   const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys, lockOnFullscreen: true });
   const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });

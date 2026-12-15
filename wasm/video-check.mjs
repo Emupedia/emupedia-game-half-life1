@@ -126,8 +126,8 @@ try {
 		const video = await chrome.evaluate(`(async () => { ${PANEL} await panel(); await open('Video'); const rows = rowsOf(); await back(); return rows; })()`);
 		const labels = video.map((r) => r.label);
 		const byLabel = (label) => video.find((r) => r.label === label);
-		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Scale, Scaler, Effects, Brightness and Gamma, in Raptor's order`,
-			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Scaler', 'Effects', 'Brightness', 'Gamma']), JSON.stringify(labels));
+		check(`${entry}: Video lists Renderer, Frame rate, Aspect ratio, Scale, Scaler, Effects, Brightness, Gamma and Performance mode, in Raptor's order`,
+			JSON.stringify(labels) === JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Scaler', 'Effects', 'Brightness', 'Gamma', 'Performance mode']), JSON.stringify(labels));
 		// (the display rate says the rate of the screen in its name once the game has run for a second or two: Display rate (144 fps), as Raptor's list says it)
 		check(`${entry}: the Renderer says WebGL 2 and cannot be opened; the rest start where the engine does, and the Frame rate is the display rate, with the rate of the screen`,
 			byLabel('Renderer')?.value === 'WebGL 2' && byLabel('Renderer').disabled && /^Display rate \(\d+ fps\)$/.test(byLabel('Frame rate')?.value) && byLabel('Aspect ratio')?.value === 'Stretch to fill' && /^1x \(\d+×\d+\)$/.test(byLabel('Scale')?.value)

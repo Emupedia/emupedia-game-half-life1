@@ -66,6 +66,7 @@ code, kbd {
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .btn:disabled { opacity: .5; cursor: default; }
+.bb:disabled { opacity: .42; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.danger { color: #f0a5a2; }
 .btn.danger:hover { border-color: var(--danger); }
