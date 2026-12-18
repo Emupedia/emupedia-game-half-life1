@@ -67,7 +67,7 @@ const real = path.join(wasm, 'shell', 'web');
 test('the real canvas entry reaches the bar, the stage, the page, the SDL kit, the screen effects and the scalers, and none of the 320x200 picture, renderer, Depixelizing or DOS input code', { skip: !fs.existsSync(path.join(real, SHELL_ENTRY)) && 'wasm/shell is not checked out' }, () => {
 	const files = shellClosure(SHELL_ENTRY, real);
 	// (the screen effects and the scalers, display.js and what it loads, come when a player first chooses one; they are in the pack)
-	for (const expected of ['canvas-shell.js', 'bar.js', 'dom.js', 'core.js', 'page.js', 'native.js', 'volumes.js', 'store.js', 'prefs.js', 'sdl/index.js', 'sdl/audio.js', 'sdl/pointer.js', 'sdl/fullscreen.js', 'emupedia-logo.png',
+	for (const expected of ['canvas-shell.js', 'bar.js', 'dom.js', 'core.js', 'page.js', 'native.js', 'volumes.js', 'store.js', 'prefs.js', 'sdl/index.js', 'sdl/audio.js', 'sdl/pointer.js', 'sdl/fullscreen.js', 'season.js', 'emupedia-logo.svg', 'emupedia-logo-xmas.svg',
 		'canvas-video.js', 'picture-size.js', 'display.js', 'effect-shaders.js', 'fsr-shader.js', 'scaler-runner.js', 'scaler-shaders.js', 'scaler-passes.js', 'hq2x-table.js', 'lq-table.js']) {
 		assert.ok(files.includes(expected), expected);
 	}
