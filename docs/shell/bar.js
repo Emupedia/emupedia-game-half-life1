@@ -1434,6 +1434,36 @@ let lastDepth = 0;
 const togglePrev = new Map();                          // the state each switch had when the panel was last drawn, so that the knob can slide to the new one
 const prefersReducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+// The sliders of a page all have the same size: the same label column (the stylesheet gives a slider row's label 7em, or --rl-w), the same icon column, so each starts and ends where
+// the others do, whatever a game calls them and whatever class it gave the row.  A label longer than 7em makes the column of the whole page that wide, up to 9em (measured in em, so
+// that the UI Scale does not change it): a name longer than that ends in an ellipsis, so that a very long one does not take the slider's room, and the bubble of the row (the mouse
+// over it, the keyboard on it) has the whole name.  A slider row without an icon, beside rows that have one, gets an empty one.  Called when the rows are in the panel: it needs their layout.
+const SLIDER_LABEL_EM = { least: 7, most: 9 };
+function alignSliders() {
+  panel.style.removeProperty('--rl-w');
+  const rows = [...panel.querySelectorAll('.prange:not(.pcolour)')];
+  if (!rows.length) return;
+  let em = SLIDER_LABEL_EM.least;
+  for (const row of rows) {
+    const label = row.querySelector('.rl'), size = label ? parseFloat(getComputedStyle(label).fontSize) : 0;
+    if (size > 0) em = Math.max(em, Math.ceil((label.scrollWidth / size) * 100) / 100);
+  }
+  em = Math.min(em, SLIDER_LABEL_EM.most);
+  if (em > SLIDER_LABEL_EM.least) panel.style.setProperty('--rl-w', `${em}em`);
+  for (const row of rows) {
+    const label = row.querySelector('.rl');
+    if (label && label.scrollWidth > label.clientWidth + 1 && !row.dataset.tip) row.dataset.tip = label.textContent;   // (cut short: the bubble says it, with the help text if the row has one)
+  }
+  if (!rows.some((row) => row.querySelector('.ico'))) return;
+  for (const row of rows) {
+    if (row.querySelector('.ico')) continue;
+    const blank = document.createElement('span');
+    blank.className = 'ico';
+    blank.setAttribute('aria-hidden', 'true');
+    row.prepend(blank);
+  }
+}
+
 // the panel shows what describe() lists; it is rebuilt only when that changed (the keyboard focus and the scroll position stay)
 function render(force) {
   if (panel.hidden) return;
@@ -1456,6 +1486,7 @@ function render(force) {
     togglePrev.set(key, it.value);
   });
   panel.replaceChildren(...nodes);
+  alignSliders();
   if (flips.length) {                                          // (a timer too: a page that is not shown gets no animation frames, and the switch must not stay as it was)
     let done = false;
     const flip = () => { if (!done) { done = true; flips.forEach(([n, on]) => n.setAttribute('aria-checked', String(on))); } };
@@ -1576,12 +1607,12 @@ function placeRowTip(row) {
 
 function showTip(row) {
   clearTimeout(tipTimer);
-  if (!row || !row.dataset.help) { bubble.classList.remove('on'); return; }
+  if (!row || !(row.dataset.help || row.dataset.tip)) { bubble.classList.remove('on'); return; }       // (a name that is cut short has the bubble with only the name)
   tipTimer = setTimeout(() => {
     const label = document.createElement('b'), help = document.createElement('span');
-    label.className = 'tip-label'; label.textContent = row.dataset.tip;
-    help.className = 'tip-help'; help.textContent = row.dataset.help;
-    bubble.replaceChildren(label, help);
+    label.className = 'tip-label'; label.textContent = row.dataset.tip || '';
+    help.className = 'tip-help'; help.textContent = row.dataset.help || '';
+    bubble.replaceChildren(...(row.dataset.help ? [label, help] : [label]));
     placeRowTip(row);
     bubble.classList.add('on');
   }, 350);

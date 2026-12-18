@@ -421,7 +421,9 @@ code, kbd {
 .pop .prow[aria-checked="true"] .ico { color: var(--accent); }
 .pop .prow[aria-checked="true"]:hover .ico, .pop .prow[aria-checked="true"]:focus-visible .ico { color: inherit; }
 .pop .prange .ico { margin-right: 0; }
-.pop .prange.mix .rl { width: 7em; }                           /* the three volumes: their sliders one under the other */
+/* Every slider row has the same label column, so that the sliders of a page start and end at the same place whatever the game calls them and whether or not it gave the row a class:
+   7em, or --rl-w, which the panel sets (alignSliders in bar.js) to the widest label of the page when one is longer than that, up to 9em: a longer name ends in an ellipsis. */
+.pop .prange:not(.pcolour) .rl { width: var(--rl-w, 7em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pop .rv { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8d97a5; }
 .pop .prow:hover .rv, .pop .prow:focus-visible .rv { color: inherit; }
 .pop .prow[aria-disabled="true"]:hover .rv { color: #8d97a5; }
