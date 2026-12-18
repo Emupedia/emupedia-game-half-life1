@@ -2,9 +2,16 @@
 // hidden real controls that the bar's settings panel is made from.  buildStage() appends it to the page; a game adds its own controls to the model and
 // changes the texts that should speak of the game (see applyTexts).
 
+import { christmasLogoSeason } from './season.js';
+
 const asset = (name) => new URL(name, import.meta.url).href;
 
-const STAGE = `<div id="frame" class="frame">
+// The Emupedia logo of the date `now`: the Christmas one from December 20 (December 19 in a leap year) to the end of the year, the standard one the rest of it (season.js).  The bar's, the minimal bar's
+// and About Emupedia's are this one.  Both files are named here with their whole names, so that a page that copies the files its modules name takes both.
+const emupediaLogo = (now) => (christmasLogoSeason(now) ? asset('emupedia-logo-xmas.svg') : asset('emupedia-logo.svg'));
+
+// The picture kind's stage (the canvas kind is made from it, canvasStage); a function of the date, for the logos of its bar.
+export const stageHtml = (now = new Date()) => `<div id="frame" class="frame">
   <canvas id="backdrop" width="64" height="40" aria-hidden="true"></canvas>
   <canvas id="screen" width="320" height="200" tabindex="0" aria-label="Game screen"></canvas>
   <canvas id="scanmask" aria-hidden="true"></canvas>
@@ -16,10 +23,10 @@ const STAGE = `<div id="frame" class="frame">
     <button id="restart" class="btn primary">Restart</button>
   </div>
   <!-- The minimal game bar (web/bar.js): this icon instead of the bar, in the corner chosen; a click opens the bar. -->
-  <button id="b-mini" type="button" class="bb mini mini-hidden" data-corner="bl" aria-label="Open the Emupedia Game Bar" hidden><img class="bar-logo" src="${asset('emupedia-logo.png')}" width="22" height="22" alt="" draggable="false"><span class="tip"><b class="tip-label">Emupedia Game Bar</b><span class="tip-help">Opens the whole bar; it hides again when you leave it.</span></span></button>
+  <button id="b-mini" type="button" class="bb mini mini-hidden" data-corner="bl" aria-label="Open the Emupedia Game Bar" hidden><img class="bar-logo" src="${emupediaLogo(now)}" width="22" height="22" alt="" draggable="false"><span class="tip"><b class="tip-label">Emupedia Game Bar</b><span class="tip-help">Opens the whole bar; it hides again when you leave it.</span></span></button>
   <!-- The bar over the picture (web/bar.js shows it when the pointer is near its edge and hides it a few seconds later; Bar position chooses the edge). -->
   <div id="bar" class="bar bar-hidden" role="toolbar" aria-label="Game controls">
-    <a id="b-logo" class="bb logo" href="https://emupedia.net/beta/emuos/" target="_blank" rel="noopener" aria-label="Emupedia Shell (EmuShell) 1.0"><img class="bar-logo" src="${asset('emupedia-logo.png')}" width="22" height="22" alt="" draggable="false"><span class="tip"><b class="tip-label">Emupedia Shell (EmuShell) 1.0</b><span class="tip-help">Opens emupedia.net</span></span></a>
+    <a id="b-logo" class="bb logo" href="https://emupedia.net/beta/emuos/" target="_blank" rel="noopener" aria-label="Emupedia Shell (EmuShell) 1.0"><img class="bar-logo" src="${emupediaLogo(now)}" width="22" height="22" alt="" draggable="false"><span class="tip"><b class="tip-label">Emupedia Shell (EmuShell) 1.0</b><span class="tip-help">Opens emupedia.net</span></span></a>
     <button id="b-capture" type="button" class="bb" aria-pressed="false" aria-label="Capture mouse"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v7.5M6 10h12"/></svg><span class="tip"><b class="tip-label">Capture mouse</b><span class="tip-help">Lock the pointer to the game; Esc releases it</span></span></button>
     <button id="b-wide" type="button" class="bb" aria-pressed="false" aria-label="Widescreen filler"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="5.5" width="20" height="13" rx="2"/><path d="M6.5 12h11M9 9.5L6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5"/></svg><span class="tip"><b class="tip-label">Widescreen filler</b><span class="tip-help">A 16:9 stage. The picture keeps its own shape in the middle and a blurred copy of it fills the sides.</span></span></button>
     <button id="b-aspect" type="button" class="bb" aria-label="Aspect ratio"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M7.5 9H11M7.5 9v3.5M16.5 15H13M16.5 15v-3.5"/></svg><span class="tip"><b class="tip-label"><span class="tip-dyn">Aspect ratio: 16:10 (square pixels)</span></b><span class="tip-help">Original monitors showed 320x200 at 4:3 (tall pixels). Click to cycle: 4:3, 16:10 square pixels, stretch to fill the window.</span></span></button>
@@ -299,12 +306,12 @@ export const CLEANEDGE_CONTROLS = CLEANEDGE;
 
 // A game that draws its own canvas (buildStage's `canvas` option) gets the same stage and model without what is only for the 320x200 picture: its canvases, the
 // buttons of the bar that are about that picture (Capture mouse, Widescreen filler, Aspect ratio), and every model control but the few that are about the page.  They are
-// made from STAGE and MODEL by line, so that the text of the picture kind stays exactly as it is.
+// made from stageHtml() and MODEL by line, so that the text of the picture kind stays exactly as it is.
 const PICTURE_ONLY_STAGE = ['backdrop', 'screen', 'scanmask', 'b-capture', 'b-wide', 'b-aspect'];
 const CANVAS_MODEL = ['fpsshow', 'barpos', 'barcorner', 'pick-import', 'b-forget'];
 // (a game with an Aspect ratio of its own, canvas-video.js, keeps the buttons of Widescreen filler and Aspect ratio: it has bars to fill and a shape to choose; a game whose mouse capture
 // the shell keeps, capture.js, keeps the Capture mouse button, and its setting, Capture mouse on click, in the model)
-const canvasStage = (aspect, capture) => STAGE.split('\n').filter((line) => !PICTURE_ONLY_STAGE.filter((id) => !((aspect && (id === 'b-wide' || id === 'b-aspect')) || (capture && id === 'b-capture'))).some((id) => line.includes(`id="${id}"`))).join('\n')
+const canvasStage = (aspect, capture, now) => stageHtml(now).split('\n').filter((line) => !PICTURE_ONLY_STAGE.filter((id) => !((aspect && (id === 'b-wide' || id === 'b-aspect')) || (capture && id === 'b-capture'))).some((id) => line.includes(`id="${id}"`))).join('\n')
   .replace('<div id="frame" class="frame">', '<div id="frame" class="frame canvas-game">');
 // the controls of the model: a <label> spans several lines, every other control is one line
 function modelBlocks(text) {
@@ -319,9 +326,9 @@ function modelBlocks(text) {
 }
 const modelCanvas = (capture) => `${modelBlocks(MODEL).filter((block) => [...CANVAS_MODEL, ...(capture ? ['b-autocapture'] : [])].some((id) => block.includes(`id="${id}"`))).join('\n')}\n`;
 
-// About Emupedia (the game gives its own block, which comes first).
-const ABOUT_EMUPEDIA = `<section class="about-block" data-about="emupedia">
-  <img class="about-logo" src="${asset('emupedia-logo.png')}" width="72" height="72" alt="Emupedia">
+// About Emupedia (the game gives its own block, which comes first).  Its logo is the one of the date, like the bar's (emupediaLogo).
+export const aboutEmupedia = (now = new Date()) => `<section class="about-block" data-about="emupedia">
+  <img class="about-logo" src="${emupediaLogo(now)}" width="72" height="72" alt="Emupedia">
   <h3>Emupedia</h3>
   <p>Emupedia (the Emulation Encyclopedia) is a nonprofit meta-resource hub and community for people interested in video game preservation and computer history. It collects, archives and preserves games and software, and makes them available online through a user-friendly interface that simulates several retro operating systems (EmuOS), for educational purposes.</p>
   <p><a href="https://emupedia.net" target="_blank" rel="noopener">emupedia.net</a></p>
@@ -357,11 +364,12 @@ export function buildStage(mount, { label, model = '', about = '', soundHint, st
   const section = document.createElement('section');
   section.id = 'stage';
   section.hidden = true;
-  section.innerHTML = `${canvas ? canvasStage(aspect, capture) : STAGE}<div id="settings-model" hidden>
+  const now = new Date();                                                  // (the logos of one stage are of the same moment)
+  section.innerHTML = `${canvas ? canvasStage(aspect, capture, now) : stageHtml(now)}<div id="settings-model" hidden>
 ${canvas ? modelCanvas(capture) : MODEL}${model}
 <div id="help-about">
 ${about}
-${ABOUT_EMUPEDIA}</div>
+${aboutEmupedia(now)}</div>
 <div id="help-sound">${soundHint || 'Sound starts after your first click or key press.'}</div>
 <div id="help-storage">${storageHint || "This browser would not keep the game's files or saved games, so they are lost when the tab closes."}</div>
 </div>`;
