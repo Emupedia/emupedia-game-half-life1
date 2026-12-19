@@ -2,7 +2,7 @@
 // A one-time check, made whenever a data file changes (and not one of the tests that run with every change, because it needs the game data): the sizes in
 // web/games.js must equal the files in it, or the page rejects the download.
 //
-//   node wasm/check-data.mjs [--data=<the game data folder>]      (default: next to this repository)
+//   node wasm/check-data.mjs --data=<the game data folder>      (or set HL_DATA)
 //
 // Exits 1 and lists what differs, or says that every file is as long as games.js says.
 
@@ -26,9 +26,13 @@ export function dataProblems(dir, games = GAMES) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	const here = path.dirname(fileURLToPath(import.meta.url));
 	const given = process.argv.slice(2).find((a) => a.startsWith('--data='));
-	const dir = path.resolve(given ? given.slice('--data='.length) : process.env.HL_DATA || path.join(here, '..', '..', 'game-data'));
+	const folder = given ? given.slice('--data='.length) : process.env.HL_DATA;
+	if (!folder) {
+		console.error('usage: node wasm/check-data.mjs --data=<the game data folder>   (or set HL_DATA)');
+		process.exit(2);
+	}
+	const dir = path.resolve(folder);
 	const problems = dataProblems(dir);
 	if (problems.length) {
 		console.error(problems.join('\n'));

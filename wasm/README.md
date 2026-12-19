@@ -264,7 +264,7 @@ None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`
 
 1. Push `wasm-port`.
 2. On GitHub: Settings, Pages, Deploy from a branch, `wasm-port`, folder `/docs`.
-3. Make sure `hc-gfx.wad` is published in the game data.
+3. Make sure `hc-gfx.wad` is published with the game data.
 
 ## Building the engine
 

@@ -2,15 +2,16 @@
 // Local server for trying the site: docs/ at /emupedia-game-half-life1/ and the game data at DATA_BASE (web/games.js), the paths
 // they have on emupedia.net. It only listens on 127.0.0.1.
 //
-//   node wasm/serve.mjs [--port=8123] [--data=<the game data folder>]
+//   node wasm/serve.mjs [--port=8123] --data=<the game data folder>
 
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DATA_BASE } from './web/games.js';
 
 const SITE = '/emupedia-game-half-life1/';
-const DATA = '/emupedia-data-halflife1/';
+const DATA = DATA_BASE;
 const TYPES = {
 	'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm',
 	'.zip': 'application/zip', '.mp4': 'video/mp4', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ttf': 'font/ttf'
@@ -61,6 +62,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 	const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 	const port = Number(option('port', 8123));
-	createServer({ docs: path.join(root, 'docs'), data: option('data', path.join(root, '..', 'game-data')) })
+	const data = option('data', process.env.HL_DATA);
+	if (!data) {
+		console.error('usage: node wasm/serve.mjs --data=<the game data folder> [--port=8123]   (or set HL_DATA)');
+		process.exit(2);
+	}
+	createServer({ docs: path.join(root, 'docs'), data })
 		.listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}${SITE}`));
 }
