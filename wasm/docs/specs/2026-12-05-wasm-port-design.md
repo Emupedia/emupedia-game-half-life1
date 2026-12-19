@@ -15,7 +15,7 @@ The old page (now `emupedia-game-half-life1-old`) runs a 2019 asm.js engine. Ren
 * `wasm/`: the web page's sources, the build recipe, the script that writes `docs/`, a local test server, the lineage page.
 * `docs/`: the published GitHub Pages site (page, engine modules, game libraries).
 * The same five-entry menu as the old page, with intro videos, a loading bar, true download sizes and fullscreen.
-* Game data keeps coming from `DATA_BASE`.
+* Game data keeps coming from `DATA_BASE` (`web/games.js`).
 * Hazard Course starts (it lacks `gfx.wad`).
 * A returning visitor is not held on the old service worker and its cached zips.
 
@@ -72,7 +72,7 @@ Git history rules:
 
 ## Publishing
 
-Each needs the owner's yes at the time: pushing `wasm-port`, turning on Pages (branch `wasm-port`, folder `/docs`), pushing `gfx.wad` to the
+Each needs the owner's yes at the time: pushing `wasm-port`, turning on Pages (branch `wasm-port`, folder `/docs`), publishing `gfx.wad` with the
 game data.
 
 ## Left to the builder
