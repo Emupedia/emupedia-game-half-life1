@@ -41,7 +41,7 @@ const entry = option('entry', 'hl1'), map = option('map', ''), view = option('vi
 const seconds = Number(option('seconds', 20)), width = Number(option('width', 1920)), height = Number(option('height', 1080));
 const mode = option('mode', 'vsync'), modes = mode === 'both' ? ['vsync', 'uncapped'] : [mode];
 const quiet = Number(option('quiet', 40)), label = option('label', ''), logFile = option('log'), keep = option('keep');
-const glStats = process.argv.includes('--gl-stats');
+const glStats = process.argv.includes('--gl-stats'), glAblate = process.argv.includes('--gl-ablate');
 if (!modes.every((m) => ['vsync', 'uncapped'].includes(m))) { console.error('--mode is vsync, uncapped or both'); process.exit(2); }
 
 // --gl-stats: every call that the page makes to WebGL is counted (and the bytes that go to buffers and textures), so that a view can be told by what it asks of the graphics process. It slows the
@@ -74,6 +74,25 @@ const GL_COUNTERS = `(() => {
 	}
 	window.__glSnap = () => JSON.parse(JSON.stringify({ calls, ms, params, bytes }));
 })()`;
+// --gl-ablate: a layer over the WebGL calls, to find which kind of call a view pays for. window.__ablate(skip, dedupe) says what it does from then on: skip lists the kinds of call that are not made at all (draw
+// stands for every drawing call; getParameter gives the last answer it gave for the same question), dedupe lists the kinds whose repeats are not made (bindBuffer of the buffer that is bound, bindVertexArray of the
+// array that is bound, enableVertexAttribArray of an attribute that is on, vertexAttribPointer of the same pointer). What is drawn then may be wrong: it is for the frame times, which show what the calls cost.
+const GL_ABLATE = `(() => {
+	let skip = new Set(), dedupe = new Set(), vao = 'none';
+	const bound = {}, lastParam = {}, pointers = new Map(), enabled = new Map();
+	window.__ablate = (s, d) => { skip = new Set(s); dedupe = new Set(d); for (const k of Object.keys(bound)) delete bound[k]; pointers.clear(); enabled.clear(); return [...skip].join('+') + ' | ' + [...dedupe].join('+'); };
+	const proto = WebGL2RenderingContext.prototype;
+	const wrap = (name, make) => { const d = Object.getOwnPropertyDescriptor(proto, name); const orig = d.value; Object.defineProperty(proto, name, { ...d, value: make(orig) }); };
+	const vaoKey = (v) => (v == null ? 'none' : (v.__id ??= 'v' + Math.random()));
+	wrap('getParameter', (orig) => function (p) { if (skip.has('getParameter') && p in lastParam) return lastParam[p]; return (lastParam[p] = orig.call(this, p)); });
+	wrap('bindVertexArray', (orig) => function (v) { if (skip.has('bindVertexArray')) return; if (dedupe.has('bindVertexArray') && vaoKey(v) === vao) return; vao = vaoKey(v); return orig.call(this, v); });
+	wrap('bindBuffer', (orig) => function (target, b) { const key = target === this.ELEMENT_ARRAY_BUFFER ? 'E' + vao : String(target); if (skip.has('bindBuffer')) return; if (dedupe.has('bindBuffer') && bound[key] === b) return; bound[key] = b; return orig.call(this, target, b); });
+	wrap('enableVertexAttribArray', (orig) => function (i) { if (skip.has('enableVertexAttribArray')) return; const set = enabled.get(vao) || enabled.set(vao, new Set()).get(vao); if (dedupe.has('enableVertexAttribArray') && set.has(i)) return; set.add(i); return orig.call(this, i); });
+	wrap('vertexAttribPointer', (orig) => function (i, size, type, norm, stride, offset) { if (skip.has('vertexAttribPointer')) return; const key = vao + '|' + i, sig = [size, type, norm, stride, offset, bound[String(this.ARRAY_BUFFER)] ? (bound[String(this.ARRAY_BUFFER)].__id ??= Math.random()) : 0].join(); if (dedupe.has('vertexAttribPointer') && pointers.get(key) === sig) return; pointers.set(key, sig); return orig.call(this, i, size, type, norm, stride, offset); });
+	wrap('bufferData', (orig) => function (...a) { if (skip.has('bufferData')) return; return orig.apply(this, a); });
+	for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) wrap(name, (orig) => function (...a) { if (skip.has('draw')) return; return orig.apply(this, a); });
+})()`;
+
 const GL_GROUPS = [
 	['draw', /^(drawArrays|drawElements|drawArraysInstanced|drawElementsInstanced|drawRangeElements)$/], ['bindTexture', /^bindTexture$/], ['uniform', /^uniform/], ['useProgram', /^useProgram$/],
 	['buffer', /^(bindBuffer|bufferData|bufferSubData|bindVertexArray)$/], ['attrib', /^(vertexAttrib|enableVertexAttribArray|disableVertexAttribArray)/], ['upload', /^(texImage|texSubImage|compressedTex)/],
@@ -116,6 +135,7 @@ async function measure(which) {
 		await chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch {}` });
 		if (glStats) await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: GL_COUNTERS });
+		if (glAblate) await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: GL_ABLATE });
 		await chrome.navigate(url);
 		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
 		await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
@@ -181,6 +201,11 @@ async function measure(which) {
 			const wait = /^wait:(\d+)$/.exec(raw), measureStep = /^measure:([^:]+)(?::(\d+))?$/.exec(raw);
 			if (wait) await sleep(Number(wait[1]));
 			else if (measureStep) { await sleep(2000); samples.push(await sample(measureStep[1], Number(measureStep[2] || 5))); }
+			else if (raw.startsWith('ablate:')) {
+				const groups = Object.fromEntries(raw.slice(7).split(',').filter((g) => g.includes('=')).map((g) => [g.split('=')[0], g.split('=')[1].split('+').filter(Boolean)]));
+				await chrome.evaluate(`window.__ablate(${JSON.stringify(groups.skip || [])}, ${JSON.stringify(groups.dedupe || [])})`);
+			}
+			else if (raw === 'show-all') { await sleep(500); console.log(chrome.logs.map((l) => `    ${l}`).join('\n')); shown = chrome.logs.length; }
 			else if (raw === 'show') { await sleep(500); console.log(chrome.logs.slice(shown).map((l) => `    ${l}`).join('\n')); shown = chrome.logs.length; }
 			else await command(raw);
 		}

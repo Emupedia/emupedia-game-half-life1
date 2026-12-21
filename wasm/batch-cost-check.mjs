@@ -2,7 +2,7 @@
 // A ONE-TIME measurement, not a routine test: what the calls that the game makes to WebGL cost on this computer, with no game in it. It needs a Chrome with a graphics card and nothing else (no game data), so it is
 // not part of `node --test`; run it on two states of the computer (before and after an update, a driver, a setting) and compare.
 //
-//   node wasm/batch-cost-check.mjs [--batches=2400] [--seconds=4] [--width=1920] [--height=1080] [--quiet=40] [--label=<text>] [--log=<file>] [--no-facts]
+//   node wasm/batch-cost-check.mjs [--batches=2400] [--seconds=4] [--width=1920] [--height=1080] [--quiet=40] [--label=<text>] [--log=<file>] [--angle=<d3d11|d3d9|gl|d3d11on12|vulkan>] [--no-facts]
 //
 // Why: what a view of the game costs follows how many small batches the engine draws for it (frame-check.mjs --gl-stats counts them: a view down a corridor is 2,400 batches a frame, a wall is 240),
 // and a batch is a handful of calls of the same few kinds (bind a vertex array and a buffer, send about a hundred bytes with bufferData, point the attributes, ask getParameter, draw). Here every
@@ -20,7 +20,7 @@ import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const batches = Number(option('batches', 2400)), seconds = Number(option('seconds', 4));
 const width = Number(option('width', 1920)), height = Number(option('height', 1080));
-const quiet = Number(option('quiet', 40)), label = option('label', ''), logFile = option('log');
+const quiet = Number(option('quiet', 40)), label = option('label', ''), logFile = option('log'), angle = option('angle', '');
 const stamp = () => new Date().toTimeString().slice(0, 8);
 
 // what runs in the page: a context, a program, and one function for each pattern; run(pattern) draws frames for `seconds` seconds and answers the frames a second
@@ -41,11 +41,20 @@ const PAGE = `(() => {
 	const attribs = () => { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); };
 	attribs();
 	const N = ${batches};
+	const big = gl.createBuffer(), bigData = new Float32Array(N * 30);              // (the buffers of the two patterns that are fixes to try: a frame's batches in one buffer)
+	for (let i = 0; i < bigData.length; i++) bigData[i] = (i * 37 % 100) - 50;
 	const patterns = {
 		'empty frame (a clear)': () => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); },
 		'like the engine: vao, buffer, bufferData, attribs, getParameter, draw': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); attribs(); gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
 		'the same without getParameter': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); attribs(); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
 		'the same with bufferSubData instead of bufferData': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts); attribs(); gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
+		'engine-like minus bufferData (the buffer is not sent again)': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); attribs(); gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
+		'engine-like minus the attribute setup': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
+		'engine-like minus the vertex array and buffer binds': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); attribs(); gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
+		'engine-like minus the draw': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); attribs(); gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING); } },
+		'only what has to change: bufferData and draw (the rest bound once)': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) { gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
+		'a fix to try: one big buffer, bufferSubData at a rising offset, draw from it': () => { gl.clear(gl.COLOR_BUFFER_BIT); gl.bindBuffer(gl.ARRAY_BUFFER, big); gl.bufferData(gl.ARRAY_BUFFER, N * 120, gl.STREAM_DRAW); for (let i = 0; i < N; i++) { gl.bufferSubData(gl.ARRAY_BUFFER, i * 120, verts); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, i * 120); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, i * 120 + 12); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
+		'a fix to try: all vertices of the frame sent once, then only pointers and draws': () => { gl.clear(gl.COLOR_BUFFER_BIT); gl.bindBuffer(gl.ARRAY_BUFFER, big); gl.bufferData(gl.ARRAY_BUFFER, bigData, gl.STREAM_DRAW); for (let i = 0; i < N; i++) { gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, i * 120); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, i * 120 + 12); gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); } },
 		'draw only (everything bound once)': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0); },
 		'bufferData only (no draw)': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STREAM_DRAW); },
 		'attribute setup only (enable and pointer, no draw)': () => { gl.clear(gl.COLOR_BUFFER_BIT); for (let i = 0; i < N; i++) attribs(); },
@@ -71,7 +80,7 @@ console.log(`${stamp()}  the computer is ${busy.toFixed(0)}% busy${busy > quiet 
 const chrome = await launchChrome({
 	port: 9500 + Math.floor(Math.random() * 90), headless: false,
 	args: ['--disable-extensions', '--disable-component-update', '--disable-background-networking', '--window-position=-32000,0', `--window-size=${width},${height + 120}`, '--force-device-scale-factor=1',
-		'--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'],
+		'--disable-features=CalculateNativeWinOcclusion', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', ...(angle ? [`--use-angle=${angle}`] : [])],
 });
 const rows = [];
 try {
