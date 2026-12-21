@@ -734,8 +734,20 @@ typedef enum connprotocol_e
 	PROTO_CURRENT = 0, // Xash3D 49
 	// RIP Xash3D 48
 	PROTO_QUAKE = 2, // Quake 15
-	PROTO_GOLDSRC, // GoldSrc 48
+	PROTO_GOLDSRC_STEAM, // GoldSrc 48
+	PROTO_GOLDSRC_WON46, // GoldSrc 46
+	PROTO_GOLDSRC_WON45, // GoldSrc 45
 } connprotocol_t;
+
+static inline qboolean COM_IsGoldSrcProtocol( connprotocol_t proto )
+{
+	return proto == PROTO_GOLDSRC_STEAM || proto == PROTO_GOLDSRC_WON46 || proto == PROTO_GOLDSRC_WON45;
+}
+
+static inline qboolean COM_IsGoldSrcWONProtocol( connprotocol_t proto )
+{
+	return proto == PROTO_GOLDSRC_WON46 || proto == PROTO_GOLDSRC_WON45;
+}
 
 // shared calls
 struct physent_s;
@@ -751,6 +763,7 @@ qboolean CL_IsIntermission( void );
 qboolean CL_DisableVisibility( void );
 qboolean CL_IsRecordDemo( void );
 qboolean CL_IsPlaybackDemo( void );
+qboolean CL_IsFileRequested( const char *filename );
 qboolean UI_CreditsActive( void );
 void *UI_GetMenuFactory( void );
 int CL_GetMaxClients( void );
@@ -762,6 +775,7 @@ static inline qboolean CL_IsIntermission( void ) { return false; }
 static inline qboolean CL_DisableVisibility( void ) { return false; }
 static inline qboolean CL_IsRecordDemo( void ) { return false; }
 static inline qboolean CL_IsPlaybackDemo( void ) { return false; }
+static inline qboolean CL_IsFileRequested( const char *filename ) { return false; }
 static inline qboolean UI_CreditsActive( void ) { return false; }
 static inline void *UI_GetMenuFactory( void ) { return NULL; }
 static inline int CL_GetMaxClients( void ) { return SV_GetMaxClients(); }
