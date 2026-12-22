@@ -4,7 +4,8 @@
 //   keys = {
 //     actions: [{ id, label, group, help? }],       what a key can do; the array may be filled in later (see available)
 //     slots: 2,                                     how many keys an action shows (1: the game keeps one key an action, and no empty row to add another is shown)
-//     mouse?: { buttons: [{ key, label }] },        the game's mouse keys, each of which takes one action
+//     mouse?: { buttons: [{ key, label, paints? }] },   the game's mouse keys, each of which takes one action; paints: which button of the picture of the mouse in How to play it
+//                                                   colours, 'left', 'right', 'middle' or 'wheel' (Half-Life's names, MOUSE1 to MOUSE3 and MWHEELUP and MWHEELDOWN, need none)
 //     live: true,                                   a change applies at once (no restart)
 //     available?(),                                 false until the game has its actions (default: true)
 //     fromEvent(event),                             { key } for a key press, or { refused: 'why' }
@@ -65,4 +66,5 @@ export function checkKeysProvider(keys) {
   if (keys.available !== undefined && typeof keys.available !== 'function') fail('available', 'a function is needed');
   if (keys.code !== undefined && typeof keys.code !== 'function') fail('code', 'a function is needed');
   if (keys.mouse !== undefined && !Array.isArray(keys.mouse?.buttons)) fail('mouse.buttons', 'an array is needed');
+  for (const b of keys.mouse?.buttons ?? []) if (b?.paints !== undefined && !['left', 'right', 'middle', 'wheel'].includes(b.paints)) fail('mouse.buttons', `paints is left, right, middle or wheel, not ${JSON.stringify(b.paints)}`);
 }
