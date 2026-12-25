@@ -72,17 +72,21 @@ test('neither the lineage page nor the published list mentions the Raptor port',
 	assert.doesNotMatch(fs.readFileSync(path.join(wasm, 'docs', 'half-life-family.html'), 'utf8'), /raptor/i);
 });
 
-test('raw.js, xash.wasm and libmenu.wasm come from the rebuilt engine, the other engine files from the verified build', () => {
+test('raw.js, xash.wasm, libmenu.wasm and the renderer come from the rebuilt engine, the other engine files from the verified build', () => {
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
 	pack({ ...build(), out, report });
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/xash.wasm'), 'utf8'), 'rebuilt xash.wasm');
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/raw.js'), 'utf8'), 'rebuilt raw.js');
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libmenu.wasm'), 'utf8'), 'rebuilt libmenu.wasm');
-	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libref_webgl2.wasm'), 'utf8'), 'content of xash3d/libref_webgl2.wasm');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libref_webgl2.wasm'), 'utf8'), 'rebuilt libref_webgl2.wasm');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/filesystem_stdio.wasm'), 'utf8'), 'content of xash3d/filesystem_stdio.wasm');
 	const rows = fs.readFileSync(report, 'utf8').split('\n');
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /functions to read a cvar and its text/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-glconfig-write\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_webgl2.wasm` |')), /ref-webgl-vbo-overbright\.patch/);
 	const menu = rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |'));
+	assert.match(menu, /mainui-video-options-webgl\.patch/);
 	assert.match(menu, /mainui-font-blur\.patch/);
 	assert.match(menu, /mainui-button-art\.patch/);
 	assert.match(menu, /mainui-menu-text\.patch/);
