@@ -31,7 +31,7 @@ const rebuiltMenu = {
 	tools: rebuiltEngine.tools
 };
 const rebuiltRenderer = {
-	source: 'this repository at f85aa0c8, renderer from ref/gl with overbrights off while VBO draws the world, which WebGL cannot brighten (wasm/recipe/patches/ref-webgl-vbo-overbright.patch)',
+	source: 'this repository at f85aa0c8, renderer from ref/gl with the texture combiner of the VBO overbrights drawn by its shaders (wasm/recipe/patches/ref-webgl-vbo-overbright.patch)',
 	tools: rebuiltEngine.tools
 };
 const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };

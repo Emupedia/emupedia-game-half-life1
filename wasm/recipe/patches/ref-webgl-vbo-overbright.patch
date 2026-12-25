@@ -1,9 +1,115 @@
-With the VBO path (gl_vbo 1, the Use VBO box) the lightmaps are brightened by fixed function texture combiners (GL_COMBINE with GL_RGB_SCALE 2), which the WebGL 2 renderer does not have: the picture came out about half
-as bright, and gl_vbo_overbrightmode 1 stopped the game ("null function": glTexEnvfv). In WebGL builds overbrights are now off while VBO draws the world, in every place of gl_rsurf.c that asks, so that all surfaces are
-lit and blended alike; the gl_overbright setting itself is left as the player set it and works again when VBO is off. Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+The VBO path (gl_vbo 1, the Use VBO box) doubles the lightmaps with a texture combiner on the second unit (GL_COMBINE with GL_RGB_SCALE 2). The shader layer of the web renderer (ref/gl/gl2_shim) took no
+notice of glTexEnv, so the picture came out about half as bright. It now keeps the combiner of the second unit and draws with a shader that doubles (one more state among those it makes shaders for). The second
+overbright mode, gl_vbo_overbrightmode 1, builds the lightmaps whole and multiplies the texture by a constant two thirds in a combiner (it called glTexEnvfv, which is not there: "null function"). It draws what the path
+without VBO draws, which the first mode does not (its lightmaps' gamma is applied after the scale: brighter), so WebGL draws the second, with the constant as the current colour. Apply it to the engine source
+(packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
 
+diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
+index 803bc2b..5b82f1f 100644
+--- a/ref/gl/gl2_shim/fragment.glsl.inc
++++ b/ref/gl/gl2_shim/fragment.glsl.inc
+@@ -57,6 +57,9 @@
+ "#if ATTR_TEXCOORD1\n"
+ "c = c * texture(uTex1, vTexCoord1);\n"
+ "#endif\n"
++"#if FEAT_SCALE2\n"
++"c.rgb = min(c.rgb * 2.0, 1.0);\n"
++"#endif\n"
+ "#if FEAT_ALPHA_TEST\n"
+ "if(c.a <= uAlphaTest)\n"
+ "discard;\n"
+diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
+index 4cf0081..a1e4a03 100644
+--- a/ref/gl/gl2_shim/gl2_shim.c
++++ b/ref/gl/gl2_shim/gl2_shim.c
+@@ -23,7 +23,7 @@ It just allows to draw similar way as in native legacy context, but in es/core c
+ 
+ Limitations:
+ 1. Matrix support is very limited, only combined MVP
+-2. No TexEnv support, multitexture always works in MODULATE mode
++2. TexEnv: multitexture works in MODULATE mode; of the combiners only GL_RGB_SCALE 2 on the second unit is drawn
+ 3. DrawElements with client pointers will not work on CORE/WEBGL contexts, DrawRangeElements will
+ 4. No quads in arrays drawing (simple DrawArrays(GL_QUADS) may be implemented, but DrawElements not)
+ 5. Textures are enabled with texcoord attribs, not glEnable (can be changed, but who cares?)
+@@ -56,6 +56,7 @@ enum gl2wrap_flag_e
+ 	GL2_FLAG_ALPHA_TEST = GL2_ATTR_MAX, // 16
+ 	GL2_FLAG_FOG,                       // 32
+ 	GL2_FLAG_NORMAL,                    // 64
++	GL2_FLAG_SCALE2,                    // 128
+ 	GL2_FLAG_MAX
+ };
+ 
+@@ -130,8 +131,18 @@ static struct
+ 	qboolean fog;
+ 	GLuint vbo;
+ 	GLuint tmu;
++	qboolean combine1; // the second unit is in GL_COMBINE mode
++	int rgb_scale1;    // and its GL_RGB_SCALE
+ } gl2wrap_state;
+ 
++// The one combiner that the renderer needs: the lightmaps on the second unit, previous x texture x 2 (the overbrights of VBO)
++static GLuint GL2_CombinerFlags( GLuint flags )
++{
++	if( gl2wrap_state.combine1 && gl2wrap_state.rgb_scale1 == 2 && FBitSet( flags, BIT( GL2_ATTR_TEXCOORD1 )))
++		SetBits( flags, BIT( GL2_FLAG_SCALE2 ));
++	return flags;
++}
++
+ //#define QUAD_BATCH
+ 
+ #ifdef QUAD_BATCH
+@@ -154,6 +165,7 @@ static const char *gl2wrap_flag_name[GL2_FLAG_MAX] =
+ 	"FEAT_ALPHA_TEST",
+ 	"FEAT_FOG",
+ 	"ATTR_NORMAL",
++	"FEAT_SCALE2",
+ };
+ 
+ static const char *gl2wrap_attr_name[GL2_ATTR_MAX] =
+@@ -857,6 +869,7 @@ static void GL2_FlushPrims( void )
+ 		SetBits( flags, BIT( GL2_FLAG_ALPHA_TEST ));
+ 	if( gl2wrap_state.fog )
+ 		SetBits( flags, BIT( GL2_FLAG_FOG ));
++	flags = GL2_CombinerFlags( flags );
+ 
+ 	// disable all vertex attrib pointers
+ 	if( !gl2wrap_config.vao_mandatory )
+@@ -1573,6 +1586,7 @@ static void GL2_SetupArrays( GLuint start, GLuint end )
+ 		SetBits( flags, BIT( GL2_FLAG_ALPHA_TEST ));
+ 	if( gl2wrap_state.fog )
+ 		SetBits( flags, BIT( GL2_FLAG_FOG ));
++	flags = GL2_CombinerFlags( flags );
+ 	prog = GL2_SetProg( flags );// | GL2_ATTR_TEXCOORD0 );
+ 	if( !prog )
+ 		return;
+@@ -1724,12 +1738,25 @@ static void APIENTRY GL2_Translatef(GLfloat x, GLfloat y, GLfloat z)
+ {
+ }
+ 
++static void GL2_TexEnv( GLenum target, GLenum pname, int param )
++{
++	if( target != GL_TEXTURE_ENV || glState.activeTMU != XASH_TEXTURE1 )
++		return;
++
++	if( pname == GL_TEXTURE_ENV_MODE )
++		gl2wrap_state.combine1 = param == GL_COMBINE_ARB;
++	else if( pname == GL_RGB_SCALE_ARB )
++		gl2wrap_state.rgb_scale1 = param;
++}
++
+ static void APIENTRY GL2_TexEnvi(GLenum target, GLenum pname, GLint param)
+ {
++	GL2_TexEnv( target, pname, param );
+ }
+ 
+ static void APIENTRY GL2_TexEnvf(GLenum target, GLenum pname, GLfloat param)
+ {
++	GL2_TexEnv( target, pname, (int)param );
+ }
+ 
+ static void APIENTRY GL2_Fogi(GLenum pname, GLint param)
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 66a9064..2e9dc84 100644
+index 66a9064..948f95f 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -254,6 +254,24 @@ static void SubdividePolygon_r( model_t *loadmodel, msurface_t *warpface, int nu
@@ -12,58 +118,71 @@ index 66a9064..2e9dc84 100644
  
 +/*
 +===============================
-+R_Overbright
++R_VBOOverbrightMode
 +
-+Overbrights as they can be drawn now. The VBO path brightens the lightmaps with fixed function texture combiners, which
-+WebGL does not have: the picture came out half as bright there, and gl_vbo_overbrightmode 1 calls a function that is not
-+there. So while VBO draws the world in WebGL overbrights are off, for every surface to be lit and blended alike.
++The two ways that VBO draws overbrights. The first (0) builds the lightmaps at two thirds and doubles them; their gamma is applied after that scale, so
++it comes out brighter than the picture without VBO. The second (1) builds them whole, multiplies the texture by a constant two thirds and doubles: the
++picture without VBO. WebGL draws the second, with the constant as the current colour (its shaders have no constant of a combiner, nor glTexEnvfv).
 +===============================
 +*/
-+static qboolean R_Overbright( void )
++static qboolean R_VBOOverbrightMode( void )
 +{
 +#if XASH_WEBGL
-+	if( R_HasEnabledVBO( ))
-+		return false;
++	return true;
++#else
++	return r_vbo_overbrightmode.value != 0.0f;
 +#endif
-+	return gl_overbright.value != 0.0f;
 +}
 +
  /*
  ===============================
  GL_SetupFogColorForSurfaces
-@@ -285,7 +303,7 @@ static void GL_SetupFogColorForSurfacesEx( int passes, float density, qboolean b
- 
- 	// because of enabled blending in R_BlendLightmaps, need to scale down fog color
- 	// but only during lightmap blending & without VBO (it takes another route)
--	if( blend_lightmaps && gl_overbright.value )
-+	if( blend_lightmaps && R_Overbright() )
- 		VectorScale( fogColor, 0.5f, fogColor );
- 
- 	pglFogfv( GL_FOG_COLOR, fogColor );
-@@ -753,7 +771,7 @@ static void R_BuildLightMap( const msurface_t *surf, byte *dest, int stride, qbo
- 	const int tmax = ( info->lightextents[1] / sample_size ) + 1;
+@@ -754,7 +772,7 @@ static void R_BuildLightMap( const msurface_t *surf, byte *dest, int stride, qbo
  	const int size = smax * tmax;
  
--	if( gl_overbright.value )
-+	if( R_Overbright() )
- 		lightscale = ( R_HasEnabledVBO() && !r_vbo_overbrightmode.value) ? 171 : 256;
+ 	if( gl_overbright.value )
+-		lightscale = ( R_HasEnabledVBO() && !r_vbo_overbrightmode.value) ? 171 : 256;
++		lightscale = ( R_HasEnabledVBO() && !R_VBOOverbrightMode()) ? 171 : 256;
  	else lightscale = ( pow( 2.0f, 1.0f / v_lightgamma->value ) * 256 ) + 0.5;
  
-@@ -1020,7 +1038,7 @@ static void R_BlendLightmaps( void )
- 	pglDepthFunc( GL_EQUAL );
- 
- 	pglDisable( GL_ALPHA_TEST );
--	if( gl_overbright.value )
-+	if( R_Overbright() )
+ 	memset( r_blocklights, 0, sizeof( uint ) * size * 3 );
+@@ -1023,7 +1041,7 @@ static void R_BlendLightmaps( void )
+ 	if( gl_overbright.value )
  	{
  		pglBlendFunc( GL_DST_COLOR, GL_SRC_COLOR );
- 		if(!( R_HasEnabledVBO() && !r_vbo_overbrightmode.value ))
-@@ -2371,7 +2389,7 @@ static void R_SetLightmap( void )
- 	if( mtst.skiptexture )
- 		return;
+-		if(!( R_HasEnabledVBO() && !r_vbo_overbrightmode.value ))
++		if(!( R_HasEnabledVBO() && !R_VBOOverbrightMode() ))
+ 			pglColor4f( 128.0f / 192.0f, 128.0f / 192.0f, 128.0f / 192.0f, 1.0f );
+ 	}
+ 	else
+@@ -2373,6 +2391,10 @@ static void R_SetLightmap( void )
  
--	if( gl_overbright.value )
-+	if( R_Overbright() )
+ 	if( gl_overbright.value )
  	{
++#if XASH_WEBGL
++		// the constant colour of the second mode's first unit, as the current colour: it multiplies the texture the same
++		pglColor4f( 128.0f / 192.0f, 128.0f / 192.0f, 128.0f / 192.0f, 1.0f );
++#else
  		if( r_vbo_overbrightmode.value == 1 )
  		{
+ 			GLfloat color[4] = { 128.0f / 192.0f, 128.0f / 192.0f, 128.0f / 192.0f, 1.0f };
+@@ -2389,6 +2411,7 @@ static void R_SetLightmap( void )
+ 			pglTexEnvfv( GL_TEXTURE_ENV, GL_TEXTURE_ENV_COLOR, color );
+ 			GL_SelectTexture( tmu );
+ 		}
++#endif
+ 
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_ARB );
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_ARB, GL_MODULATE );
+@@ -3161,6 +3184,11 @@ static void R_ClearVBOState( qboolean drawlightmap, qboolean drawtextures )
+ 	{
+ 		// reset states
+ 		GL_Bind( XASH_TEXTURE1, tr.defaultTexture ); // force reset tmu in case we have only one lightmap
++#if XASH_WEBGL
++		// the overbright colour and the doubling of this unit are not left on for what is drawn next
++		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
++		pglColor4ub( 255, 255, 255, 255 );
++#endif
+ 		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
+ 		pglDisable( GL_TEXTURE_2D );
+ 		if( drawtextures )

@@ -5,8 +5,8 @@
 //   node wasm/video-options-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entry=hc] [--keep=<folder for the pictures>]
 //
 // The menu draws the boxes greyed, and does not take clicks on them, when it does not count the renderer as GL; so each box is clicked and the setting it stands for (read from the engine) has to change, and change
-// back. Then what the boxes switch on has to draw: with VBO on the view has to be as bright as without it (the VBO path used to come out half as bright in WebGL), and nothing may stop the game, not the lighting mode
-// that only the console can set (gl_vbo_overbrightmode 1) and not a map loaded with VBO already on. Exit code 1 on a MISS.
+// back. Then what the boxes switch on has to draw: with VBO on the picture has to be the one without it, with overbrights and without (the VBO path doubles the lightmaps with a texture combiner, which the shader layer
+// used to drop: half as bright), and nothing may stop the game, not the lighting mode that only the console can set (gl_vbo_overbrightmode 1) and not a map loaded with VBO already on. Exit code 1 on a MISS.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,19 +48,33 @@ let failed = false;
 const check = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}${detail ? `  (${detail})` : ''}`); };
 const command = async (text, wait = 400) => { await chrome.evaluate(`__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`); await sleep(wait); };
 const cvar = (name) => chrome.evaluate(`__mod.ccall('Wasm_CvarValue', 'number', ['string'], [${JSON.stringify(name)}])`);
+const last = new Map();
 const shot = async (name) => {
 	const png = (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
+	last.set(name, png);
 	if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `${name}.png`), Buffer.from(png, 'base64')); }
 	return png;
 };
 /** The mean brightness of the picture above the game bar. */
-const brightness = async (name) => chrome.evaluate(`(async () => {
-	const i = new Image(); i.src = 'data:image/png;base64,${await shot(name)}'; await i.decode();
+const brightness = async (name) => mean(await shot(name));
+const brightnessOf = async (name) => mean(last.get(name));
+const mean = async (png) => chrome.evaluate(`(async () => {
+	const i = new Image(); i.src = 'data:image/png;base64,${png}'; await i.decode();
 	const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0);
 	const d = g.getImageData(0, 0, i.width, i.height - 120).data;
 	let sum = 0; for (let p = 0; p < d.length; p += 16) sum += 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
 	return sum / (d.length / 16);
 })()`);
+/** How two pictures differ above the game bar: the mean difference of their pixels' brightness, from 0 to 255. */
+const difference = async (a, b) => chrome.evaluate(`(async () => {
+	const read = async (png) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height - 120).data; };
+	const x = await read('${a}'), y = await read('${b}');
+	let sum = 0; for (let p = 0; p < x.length; p += 4) sum += Math.abs(0.299 * (x[p] - y[p]) + 0.587 * (x[p + 1] - y[p + 1]) + 0.114 * (x[p + 2] - y[p + 2]));
+	return sum / (x.length / 4);
+})()`);
+/** The picture as it is, with its brightness. */
+const look = async (name) => ({ png: await shot(name), light: await brightnessOf(name) });
+const same = (name, got, want) => difference(got.png, want.png).then((d) => check(name, d < 1.5 && Math.abs(got.light - want.light) < want.light * 0.02, `brightness ${got.light.toFixed(1)} against ${want.light.toFixed(1)}, pixels differ by ${d.toFixed(2)}`));
 const errors = () => chrome.logs.filter((l) => /^exception/.test(l));
 const stillDrawing = async () => (await chrome.evaluate(`document.getElementById('fps')?.textContent || ''`)).match(/^[1-9]\d* fps$/) !== null;
 const click = async (x, y) => {
@@ -82,13 +96,18 @@ try {
 		await chrome.waitFor(`window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${entry} running`);
 		await sleep(6000);
 
-		// what the view looks like with no VBO and no overbrights: what VBO has to match
+		// what the view looks like without VBO, with overbrights (as the game starts) and without: what VBO has to draw too
+		await command('gl_vbo 0'); await command('gl_overbright 1', 3000);
+		const bright = await look('view-overbright');
+		await command('gl_vbo 1', 4000);
+		await same('with VBO on the picture is the one without it, overbrights on', await look('view-overbright-vbo'), bright);
 		await command('gl_vbo 0'); await command('gl_overbright 0', 3000);
-		const plain = await brightness('view-plain');
-		await command('gl_overbright 1'); await command('gl_vbo 1', 4000);
-		const vbo = await brightness('view-vbo');
-		check('with VBO on the view is as bright as without it', vbo > plain * 0.92, `${vbo.toFixed(1)} against ${plain.toFixed(1)}`);
-		await command('gl_vbo 0', 2000);
+		const flat = await look('view-flat');
+		await command('gl_vbo 1', 4000);
+		await same('and with overbrights off', await look('view-flat-vbo'), flat);
+		check('overbrights light the view (so the two above are two different pictures)', bright.light > flat.light * 1.03, `${bright.light.toFixed(1)} against ${flat.light.toFixed(1)}`);
+		await command('gl_vbo 0'); await command('gl_overbright 1', 2000);
+		const plain = flat.light;
 
 		// the screen: every box takes a click, both ways.  The screen writes its settings when Ok is pressed, so each click is followed by Ok, and the screen is opened again for the next
 		const tick = async (y) => { await command('menu_vidoptions', 2500); await click(123, y); await click(OK.x, OK.y); };
@@ -115,11 +134,12 @@ try {
 		await command('map t0a0', 12000);
 		check('a map loaded with VBO on draws', await stillDrawing() && !errors().length, errors()[0]?.slice(0, 80) || '');
 		const loaded = await brightness('view-map-loaded-vbo');
-		check('and is not darker than without VBO', loaded > plain * 0.92, `${loaded.toFixed(1)} against ${plain.toFixed(1)}`);
+		check('and is as bright as without VBO', Math.abs(loaded - bright.light) < bright.light * 0.02, `${loaded.toFixed(1)} against ${bright.light.toFixed(1)}`);
 
 		// the lighting mode that only the console sets, last: it used to stop the game
 		await command('gl_vbo_overbrightmode 1', 4000);
-		check('gl_vbo_overbrightmode 1 does not stop the game', await stillDrawing() && !errors().length, errors()[0]?.slice(0, 80) || '');
+		const mode1 = await brightness('view-mode-1');
+		check('gl_vbo_overbrightmode 1 does not stop the game, and lights the view the same', await stillDrawing() && !errors().length && Math.abs(mode1 - bright.light) < bright.light * 0.02, errors()[0]?.slice(0, 80) || `${mode1.toFixed(1)} against ${bright.light.toFixed(1)}`);
 
 		// a ticked box is kept: tick Use VBO on the screen (it is off again after this, so set it off first), then load the page again and start the game
 		await command('gl_vbo_overbrightmode 0'); await command('gl_vbo 0', 2000);
