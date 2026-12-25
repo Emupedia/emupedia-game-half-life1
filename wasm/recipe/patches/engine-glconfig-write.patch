@@ -1,0 +1,21 @@
+The graphics settings of the engine (opengl.cfg: texture filtering, detail textures, VBO, water ripples, overbrights) are written only when a game is disconnected or the engine shuts down. A browser tab is closed with
+neither, so what a player set on the Video options screen was forgotten on the next visit. In WebAssembly builds Host_WriteConfig, which the page runs (host_writeconfig) when it is hidden or left, now writes opengl.cfg
+too. Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+
+diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
+index cc7f42e..58d8fe3 100644
+--- a/engine/common/con_utils.c
++++ b/engine/common/con_utils.c
+@@ -1503,6 +1503,12 @@ void Host_WriteConfig( void )
+ 	}
+ 	else Con_DPrintf( S_ERROR "Couldn't write config.cfg.\n" );
+ 
++#if XASH_EMSCRIPTEN
++	// a browser tab is closed with no shutdown: the graphics settings (opengl.cfg), which are otherwise written only when a
++	// game is left, go with the settings that the page asks for (host_writeconfig)
++	Host_WriteOpenGLConfig();
++#endif
++
+ 	NET_SaveMasters();
+ 
+ 	FS_SaveVFSConfig();

@@ -1,0 +1,69 @@
+With the VBO path (gl_vbo 1, the Use VBO box) the lightmaps are brightened by fixed function texture combiners (GL_COMBINE with GL_RGB_SCALE 2), which the WebGL 2 renderer does not have: the picture came out about half
+as bright, and gl_vbo_overbrightmode 1 stopped the game ("null function": glTexEnvfv). In WebGL builds overbrights are now off while VBO draws the world, in every place of gl_rsurf.c that asks, so that all surfaces are
+lit and blended alike; the gl_overbright setting itself is left as the player set it and works again when VBO is off. Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+index 66a9064..2e9dc84 100644
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -254,6 +254,24 @@ static void SubdividePolygon_r( model_t *loadmodel, msurface_t *warpface, int nu
+ 	}
+ }
+ 
++/*
++===============================
++R_Overbright
++
++Overbrights as they can be drawn now. The VBO path brightens the lightmaps with fixed function texture combiners, which
++WebGL does not have: the picture came out half as bright there, and gl_vbo_overbrightmode 1 calls a function that is not
++there. So while VBO draws the world in WebGL overbrights are off, for every surface to be lit and blended alike.
++===============================
++*/
++static qboolean R_Overbright( void )
++{
++#if XASH_WEBGL
++	if( R_HasEnabledVBO( ))
++		return false;
++#endif
++	return gl_overbright.value != 0.0f;
++}
++
+ /*
+ ===============================
+ GL_SetupFogColorForSurfaces
+@@ -285,7 +303,7 @@ static void GL_SetupFogColorForSurfacesEx( int passes, float density, qboolean b
+ 
+ 	// because of enabled blending in R_BlendLightmaps, need to scale down fog color
+ 	// but only during lightmap blending & without VBO (it takes another route)
+-	if( blend_lightmaps && gl_overbright.value )
++	if( blend_lightmaps && R_Overbright() )
+ 		VectorScale( fogColor, 0.5f, fogColor );
+ 
+ 	pglFogfv( GL_FOG_COLOR, fogColor );
+@@ -753,7 +771,7 @@ static void R_BuildLightMap( const msurface_t *surf, byte *dest, int stride, qbo
+ 	const int tmax = ( info->lightextents[1] / sample_size ) + 1;
+ 	const int size = smax * tmax;
+ 
+-	if( gl_overbright.value )
++	if( R_Overbright() )
+ 		lightscale = ( R_HasEnabledVBO() && !r_vbo_overbrightmode.value) ? 171 : 256;
+ 	else lightscale = ( pow( 2.0f, 1.0f / v_lightgamma->value ) * 256 ) + 0.5;
+ 
+@@ -1020,7 +1038,7 @@ static void R_BlendLightmaps( void )
+ 	pglDepthFunc( GL_EQUAL );
+ 
+ 	pglDisable( GL_ALPHA_TEST );
+-	if( gl_overbright.value )
++	if( R_Overbright() )
+ 	{
+ 		pglBlendFunc( GL_DST_COLOR, GL_SRC_COLOR );
+ 		if(!( R_HasEnabledVBO() && !r_vbo_overbrightmode.value ))
+@@ -2371,7 +2389,7 @@ static void R_SetLightmap( void )
+ 	if( mtst.skiptexture )
+ 		return;
+ 
+-	if( gl_overbright.value )
++	if( R_Overbright() )
+ 	{
+ 		if( r_vbo_overbrightmode.value == 1 )
+ 		{

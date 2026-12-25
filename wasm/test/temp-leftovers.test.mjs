@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 // the test files that make folders in the temp folder; each runs on its own with a temp folder of its own, which has to be empty when the run ends
 // (a run of the suite used to leave hundreds of hl-pack-*, hl-shell-* and hl-data-* folders behind)
-const MAKE_TEMP_FOLDERS = ['check-data', 'pack-shell', 'pack', 'auto-pause'];
+const MAKE_TEMP_FOLDERS = ['check-data', 'pack-shell', 'pack', 'auto-pause', 'video-options'];
 
 // A Chrome that starts with a new profile begins to install the extensions that are registered for the user (Acrobat, Docs Offline ...) and, when the check ends it a few seconds later,
 // leaves the downloads and their scoped_dir* folders in the temp folder: 20 to 50 MB for each start (864 folders and 22 GB were found there). A Chrome of ours loads no extensions.

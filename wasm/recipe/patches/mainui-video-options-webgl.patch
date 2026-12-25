@@ -1,0 +1,18 @@
+The Video options screen greys Detail textures, Use VBO, Water ripples, Overbrights and Texture filtering, and takes no clicks on them, unless the renderer's name begins with "gl". The web renderer is called "webgl2".
+Names that begin with "webgl" now count as GL too. Apply it to the engine source after mainui-video-options-live.patch, which edits the same file.
+
+diff --git a/3rdparty/mainui/menus/VideoOptions.cpp b/3rdparty/mainui/menus/VideoOptions.cpp
+index 3bf5e17..af57b66 100644
+--- a/3rdparty/mainui/menus/VideoOptions.cpp
++++ b/3rdparty/mainui/menus/VideoOptions.cpp
+@@ -332,7 +332,9 @@ void CMenuVidOptions::_VidInit()
+ void CMenuVidOptions::Reload()
+ {
+ 	CMenuFramework::Reload();
+-	bool gl_active = !strnicmp( EngFuncs::GetCvarString( "r_refdll_loaded" ), "gl", 2 );
++	// the web renderers are GL too, and their names begin with "webgl" ("webgl2")
++	const char *renderer = EngFuncs::GetCvarString( "r_refdll_loaded" );
++	bool gl_active = !strnicmp( renderer, "gl", 2 ) || !strnicmp( renderer, "webgl", 5 );
+ 	bool soft_active = !stricmp( EngFuncs::GetCvarString( "r_refdll_loaded" ), "soft" );
+ 
+ 	detailtex.SetGrayed( !gl_active );
