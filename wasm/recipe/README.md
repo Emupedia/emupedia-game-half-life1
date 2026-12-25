@@ -142,9 +142,12 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   neither; `host_writeconfig`, which the page runs when it is hidden or left, writes it as well now.
 - `mainui-video-options-webgl.patch` lets the boxes of Video options be used (`menus/VideoOptions.cpp`): Detail textures, Use VBO, Water ripples, Overbrights and Texture filtering were greyed, and took no clicks,
   unless the renderer's name began with "gl", and the web renderer is "webgl2". Names that begin with "webgl" count as GL now. `node wasm/video-options-check.mjs` clicks every box on the real engine.
-- `ref-webgl-vbo-overbright.patch` turns overbrights off while VBO draws the world in WebGL (`ref/gl/gl_rsurf.c`). The VBO path brightens lightmaps with fixed function texture combiners, which WebGL 2 does not have:
-  the picture came out about half as bright, and `gl_vbo_overbrightmode 1` stopped the game ("null function"). The `gl_overbright` setting is left as it is and works again with VBO off. What VBO is for: a view down a
-  corridor of Hazard Course is about 1,200 draws of a few triangles each without it and about 130 with it, and the frame rate there follows the number of draws. VBO stays off unless the player ticks Use VBO.
+- `ref-webgl-vbo-overbright.patch` draws the overbrights of VBO in WebGL. The VBO path doubles the lightmaps with a texture combiner on the second unit (`GL_COMBINE` with `GL_RGB_SCALE` 2); the renderer's shader layer
+  (`ref/gl/gl2_shim`) stands in for the fixed pipeline with GLSL but took no notice of `glTexEnv`, so the picture came out about half as bright. It now keeps that combiner and draws with a shader that doubles. The second
+  overbright mode, `gl_vbo_overbrightmode 1`, also multiplies the texture by a constant two thirds in a combiner, and stopped the game ("null function"). It is the one that draws what the path without VBO draws (the
+  first mode's lightmaps have their gamma applied after the scale: brighter), so WebGL draws it, with the constant as the current colour. `node wasm/video-options-check.mjs`
+  compares the picture with VBO and without, pixel for pixel. What VBO is for: a view down a corridor of Hazard Course is about 1,200 draws of a few triangles each without it and about 130 with it, and the frame rate
+  there follows the number of draws. VBO stays off unless the player ticks Use VBO.
 - `mainui-no-previews.patch` takes the Previews button out of the main menu (`menus/Main.cpp`). On a desktop it opens the address that the game's strings give for it (`IDS_MEDIA_PREVIEWURL`, "Find more about
   Valve's product lineup") with `ShellExecute`; in this build that cannot open anything (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so a click did
   nothing at all (the game ran on, and no page opened: tried on the real engine with the library from before this patch). The button is not made, not added to the menu and not drawn, and Quit takes the row that
