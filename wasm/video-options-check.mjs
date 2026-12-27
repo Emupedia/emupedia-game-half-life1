@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
 import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
+import { KEEP_ENGINE } from './engine-hook.mjs';
 
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
@@ -88,7 +89,7 @@ const click = async (x, y) => {
 const start = async (game) => {
 	await chrome.navigate(url);
 	await chrome.waitFor(`document.querySelector('.menu button[data-id="${game}"]')`, 30000, 'the menu');
-	await chrome.evaluate(`(() => { window.__mod = null; const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+	await chrome.evaluate(KEEP_ENGINE);
 	await chrome.evaluate(`document.querySelector('.menu button[data-id="${game}"]').click()`, { userGesture: true });
 	await chrome.waitFor(`window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${game} running`);
 	await sleep(6000);
