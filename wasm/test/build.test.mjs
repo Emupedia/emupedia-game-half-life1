@@ -1,0 +1,76 @@
+// wasm/build.mjs and wasm/emsdk.mjs: the parts that can be tried without compiling. The build itself needs the Emscripten SDK and takes minutes: `node wasm/build.mjs`.
+//
+//   node --test wasm/test/build.test.mjs
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildEnv, dateHeader, nameCompilers, readVersions, writeSums } from '../build.mjs';
+import { sdk } from '../emsdk.mjs';
+import { tempFolder } from './temp-fixture.mjs';
+
+const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// the lines of scripts/waifulib/xcompile.py in the engine's and hlsdk-portable's trees
+const XCOMPILE = ["	elif conf.options.EMSCRIPTEN:", "		conf.environ['CC'] = 'emcc'", "		conf.environ['CXX'] = 'em++'", "		conf.environ['AR'] = 'emar'", "		conf.environ['STRIP'] = 'emstrip'", "		conf.environ['OBJCOPY'] = 'llvm-objcopy'", ''].join('\n');
+
+test('waf is given the compiler\'s whole file name, which on Windows has .exe that it does not add itself', () => {
+	const out = nameCompilers(XCOMPILE);
+	for (const [name, tool] of [['CC', 'emcc'], ['CXX', 'em++'], ['AR', 'emar'], ['STRIP', 'emstrip']]) assert.ok(out.includes(`conf.environ['${name}'] = __import__('shutil').which('${tool}')`), name);
+	assert.ok(out.includes("conf.environ['OBJCOPY'] = 'llvm-objcopy'"));
+	assert.equal(nameCompilers(XCOMPILE.replace(/\n/g, '\r\n')).split('\r\n').length, XCOMPILE.split('\n').length, 'the line ends stay');
+});
+
+test('a source that names its compiler another way stops the build, rather than leaving waf to fail later', () => {
+	assert.throws(() => nameCompilers('nothing to see'), /xcompile\.py/);
+});
+
+test('the pinned date is written as the compiler writes __DATE__ and __TIME__, and the engine is given its commit\'s date too', () => {
+	const plain = dateHeader(Date.UTC(2026, 0, 6, 9, 5, 3) / 1000);
+	assert.ok(plain.includes('#define __DATE__ "Jan  6 2026"'), plain);
+	assert.ok(plain.includes('#define __TIME__ "09:05:03"'), plain);
+	assert.doesNotMatch(plain, /XASH_BUILD_COMMIT_DATE/);
+	assert.match(dateHeader(0, '2026-01-19'), /#undef XASH_BUILD_COMMIT_DATE\n#define XASH_BUILD_COMMIT_DATE "2026-01-19"\n/);
+});
+
+test('the versions file is read as the shell reads it, and names the compiler the builds were tried with', () => {
+	assert.deepEqual(readVersions('# a comment\nA=1\n\nB=two words # not part\r\n', {}), { A: '1', B: 'two words' });
+	// a value with a default, as the shell takes it: one set in the environment wins
+	assert.deepEqual(readVersions('C=${C:-5}\n', {}), { C: '5' });
+	assert.deepEqual(readVersions('C=${C:-5}\n', { C: '9' }), { C: '9' });
+	const versions = readVersions(fs.readFileSync(path.join(wasm, 'recipe', 'versions.env'), 'utf8'));
+	assert.match(versions.EMCC_VERSION, /^\d+\.\d+\.\d+$/);
+	assert.match(versions.HLSDK_OPFOR_COMMIT, /^[0-9a-f]{40}$/);
+	assert.match(versions.ENGINE_COMMIT_DATE, /^\d{4}-\d\d-\d\d$/);
+	assert.match(versions.SOURCE_DATE_EPOCH, /^\d+$/);
+});
+
+// the engine zips its fonts and pictures (extras.pk3) with the files' times, which a zip holds as local time
+test('the build runs in UTC, so that what it zips does not depend on where it is built, and gives the compiler the date header', () => {
+	const env = buildEnv({ env: { PATH: 'x' } }, { tree: '/work/tree', header: 'C:\\work\\build-date.h', flags: '-s USE_SDL=2' });
+	assert.equal(env.TZ, 'UTC0');
+	assert.equal(env.EMCC_CFLAGS, '-s USE_SDL=2 -Wno-builtin-macro-redefined -include "C:/work/build-date.h"');
+	assert.equal(env.PATH, 'x');
+});
+
+test('the sums of a built folder are lines that pack-web.mjs reads', () => {
+	const dir = tempFolder('hl-sums-');
+	fs.mkdirSync(path.join(dir, 'valve'));
+	fs.writeFileSync(path.join(dir, 'raw.js'), 'a');
+	fs.writeFileSync(path.join(dir, 'valve', 'b.pk3'), 'b');
+	writeSums(dir);
+	const lines = fs.readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8').split('\n').filter(Boolean);
+	assert.deepEqual(lines.map((line) => line.slice(66)), ['raw.js', 'valve/b.pk3']);
+	for (const line of lines) assert.match(line, /^[0-9a-f]{64}  [^ ]+$/);
+});
+
+test('the SDK is the folder EMSDK names, its tools go first on PATH, and a folder with no SDK in it is said', () => {
+	const found = sdk({ env: { EMSDK: '/opt/emsdk', PATH: '/usr/bin' }, platform: 'linux', exists: () => true, list: () => ['3.13'], read: () => '"6.0.12"' });
+	const parts = found.env.PATH.split(path.delimiter);
+	assert.ok(parts[0].includes('emsdk') && parts.includes(path.join('/opt/emsdk', 'upstream', 'emscripten')) && parts.at(-1) === '/usr/bin', found.env.PATH);
+	assert.equal(found.env.EM_CONFIG, path.join('/opt/emsdk', '.emscripten'));
+	assert.equal(found.version, '6.0.12');
+	assert.throws(() => sdk({ env: { EMSDK: '/nowhere' }, platform: 'linux', exists: () => false }), /EMSDK/);
+});
