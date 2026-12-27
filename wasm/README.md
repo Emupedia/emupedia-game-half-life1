@@ -279,8 +279,11 @@ None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`
 
 ## Publishing
 
-1. Push `wasm-port`.
-2. On GitHub: Settings, Pages, Deploy from a branch, `wasm-port`, folder `/docs`.
+Push `wasm-port`. The workflow `.github/workflows/pages.yml` deploys `docs/` when the push changes it, and not otherwise: a deployment gives every file a new `ETag`, and a browser then downloads even the unchanged ones again. To deploy by hand:
+Actions, Pages, Run workflow. Do not put `[skip ci]` on a commit that changes `docs/`: it would not be published.
+
+This needs two settings of the repository, which a push cannot make: Settings, Pages, Source is GitHub Actions; and in Actions the workflow Build & Deploy Engine (`c-cpp.yml`, inherited from upstream) is disabled, as it runs on every push and replaces
+releases. In a new fork it starts by itself with the first push that adds a workflow: cancel that run and disable it at once.
 
 ## Building the engine and the game libraries
 
