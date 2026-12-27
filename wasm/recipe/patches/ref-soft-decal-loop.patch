@@ -1,5 +1,7 @@
-The software renderer froze the page when the map that is running was loaded again (map, restart): a decal's pnext pointed back at itself, and the walks of a surface's decals never ended.
-This is upstream's FWGS/xash3d-fwgs f2166a2c (2026-07-21, "ref: soft: Try to stop decal->pnext loops from recursing infinitely"), which stops each walk at such a decal and does not cure why it appears.
+The software renderer froze the page, or broke the memory behind it, when a map that had been shot at was loaded again (map, restart, a saved game) and shot at again: a map that is not
+read again keeps its surfaces' lists of decals, which R_NewMap had just emptied, so a new decal closed a list on itself or painted another surface's decals past the surface cache.
+R_NewMap now forgets those lists, as ref/gl does. The guards in r_decals.c are upstream's FWGS/xash3d-fwgs f2166a2c (2026-07-21, "ref: soft: Try to stop decal->pnext loops from
+recursing infinitely"), which stops some of the walks at a decal that points at itself and does not cure why it appears.
 
 diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
 --- a/ref/soft/r_decals.c
@@ -37,3 +39,27 @@ diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
  			if( VectorCompare( decal->position, decalinfo->m_Position ) && decal->texture == decalinfo->m_iTexture )
  				return; // decal already exists, don't place it again
  			decal = decal->pnext;
+diff --git a/ref/soft/r_main.c b/ref/soft/r_main.c
+--- a/ref/soft/r_main.c
++++ b/ref/soft/r_main.c
+@@ -1391,6 +1391,20 @@ void GAME_EXPORT R_NewMap( void )
+ 	tr.draw_list->num_edge_entities = 0;
+ 
+ 	R_ClearDecals(); // clear all level decals
++
++	// a map that is loaded again need not have been read again: its surfaces would keep their lists of decals, which are all gone now, and a new decal
++	// would tie such a list in a knot (a loop, or decals of other surfaces painted over the memory behind the cache). ref/gl does this with its lightmaps.
++	for( i = 0; i < gp_cl->nummodels; i++ )
++	{
++		model_t *m = CL_ModelHandle( i + 1 );
++		int     j;
++
++		if( !m || m->name[0] == '*' || m->type != mod_brush )
++			continue;
++
++		for( j = 0; j < m->numsurfaces; j++ )
++			m->surfaces[j].pdecals = NULL;
++	}
+ 	R_StudioResetPlayerModels();
+ 
+ 	if( FBitSet( world->flags, MODEL_QBSP2 ))

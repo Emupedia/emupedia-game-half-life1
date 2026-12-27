@@ -1,5 +1,5 @@
 // A ONE-TIME check, not a routine test: the two renderers on the real engine, switched as a player switches them: from the game bar's Video, and from Apply of the game's own Video modes
-// screen. The game must come back where it was, with the other renderer; with the software one, loading the map that is running again must not freeze the page (ref-soft-decal-loop.patch).
+// screen. The game must come back where it was, with the other renderer; with the software one, loading the map that is running again, with shots at a wall before and after, must not freeze the page (ref-soft-decal-loop.patch).
 // Run it when web/renderer.js, the shell's Renderer row, the renderer patches or the engine change.
 //
 //   node wasm/renderer-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entries=hc,hl1] [--keep=<folder for the pictures>]
@@ -48,7 +48,8 @@ const position = async () => {
 const near = (a, b) => a.length === 3 && b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 16);
 // the game is up and drawing, on a map, with this renderer
 const playing = async (renderer, limit = 180) => {
-	for (let i = 0; i < limit * 2; i++) {
+	// (by the clock: a frozen page takes each question's whole wait)
+	for (const end = Date.now() + limit * 1000; Date.now() < end;) {
 		await sleep(500);
 		try {
 			if (await answer(`!!window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`) && Number(await cvar('host_serverstate')) === 2 && await cvar('r_refdll_loaded') === renderer) { await sleep(2500); return true; }
@@ -93,9 +94,13 @@ try {
 		await sleep(500);
 		await chrome.navigate(url);
 		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 60000, 'the menu');
-		await answer(`localStorage.removeItem('half-life.renderer'); sessionStorage.clear()`);
+		// (a choice that the page keeps, as a player's: the engine is told of it as it starts, and nothing that follows may be lost to it)
+		await answer(`localStorage.removeItem('half-life.renderer'); localStorage.setItem('half-life.rawinput', '0'); sessionStorage.clear()`);
 		await answer(`document.querySelector('.menu button[data-id="${entry}"]').click()`);
 		check(`${entry}: the game starts with WebGL 2`, await playing('webgl2'));
+		check(`${entry}: the engine has the kept Raw input choice`, Number(await cvar('m_rawinput')) === 0, `(m_rawinput ${await cvar('m_rawinput')})`);
+		const said = await answer(`(() => { const e = document.querySelector('.error'); return e.hidden ? '' : e.textContent; })()`);
+		check(`${entry}: the page says no error`, said === '', said);
 		check(`${entry}: only the WebGL renderer was fetched`, JSON.stringify(await fetched()) === '["libref_webgl2"]', JSON.stringify(await fetched()));
 		// a map on which one stands still: the full game's own first is a ride on a tram, which moves whatever the renderer
 		const map = { hc: 't0a0', hl1: 'c1a0' }[entry];
@@ -116,12 +121,42 @@ try {
 		check(`${entry}: the restart's save is not left among the player's`, await answer(`!window.__mod.FS.readdir('/rodir/valve/save').some((n) => n.startsWith('_restart'))`));
 		await picture(`${entry}-2-software`);
 
+		// a few shots at what the player faces: decals on the walls
+		const shoot = async () => {
+			await command('god');
+			for (const text of ['impulse 101', 'weapon_shotgun']) { await command(text); await sleep(800); }
+			await command('+attack'); await sleep(1500); await command('-attack'); await sleep(1000);
+		};
 		step(`${entry}: the same map again, a restart and a quick load, with the software renderer`);
+		await shoot();
 		for (const text of [`map ${map}`, `map ${map}`, 'restart', 'save quick', 'load quick']) {
 			await command(text);
 			await sleep(4000);
 		}
 		check(`${entry}: loading the running map again does not freeze the page`, await playing('soft', 30));
+		// (a map that is not read from the disk again keeps its surfaces: a shot at the same wall must not find the decals of before)
+		await command(`map ${map}`);
+		await sleep(6000);
+		await shoot();
+		await shoot();
+		check(`${entry}: nor does a shot at a wall that was shot at before the map was loaded again`, await playing('soft', 30));
+		// (a trap in the engine's frames leaves the last figure on the screen and answers to questions: only the error itself shows it)
+		const thrown = chrome.logs.filter((line) => /^exception|Aborted\(|RuntimeError/.test(line));
+		check(`${entry}: the engine threw no error doing it`, thrown.length === 0, (thrown[0] ?? '').slice(0, 1200));
+
+		// and back, mid-game, from the same row
+		step(`${entry}: pick WebGL 2 in the game bar`);
+		const left = await position();
+		const back = await answer(PICK('WebGL 2'));
+		check(`${entry}: the bar's Renderer says Software and offers both`, back.shown === 'Software' && JSON.stringify(back.labels) === '["WebGL 2","✓Software"]', JSON.stringify(back));
+		await sleep(1500);
+		check(`${entry}: the game comes back with WebGL 2 from the bar`, await playing('webgl2'));
+		const here = await position();
+		check(`${entry}: still where it was`, near(left, here), `${left} -> ${here}`);
+		// (software once more, for the game's own screen to switch from)
+		await answer(PICK('Software'));
+		await sleep(1500);
+		check(`${entry}: and software again`, await playing('soft'));
 
 		step(`${entry}: pick WebGL in the game's own Video modes`);
 		await command('menu_vidmodes');
@@ -140,7 +175,7 @@ try {
 	check('the check ran to its end', false, error.message);
 	await picture('failed').catch(() => {});
 } finally {
-	await answer(`localStorage.removeItem('half-life.renderer')`, 5000).catch(() => {});
+	await answer(`localStorage.removeItem('half-life.renderer'); localStorage.removeItem('half-life.rawinput')`, 5000).catch(() => {});
 	await chrome.close();
 	site.close();
 }
