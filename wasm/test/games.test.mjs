@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA_BASE, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from '../web/games.js';
+import { DATA_BASE, ENGINE_EXTRAS, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from '../web/games.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
 
@@ -29,6 +29,16 @@ test('every entry has the zips of the menu\'s title and HD background, and has t
 test('the HD background of the page\'s menu is the zip that every entry lists', () => {
 	for (const g of GAMES) assert.equal(g.files[1], HD_BACKGROUND, g.id);
 	assert.deepEqual([HD_BACKGROUND.url, HD_BACKGROUND.bytes], ['hd-background.zip', 3835465]);
+});
+
+test('every archive the page loads says its length and its SHA-256, which the loader checks', () => {
+	const files = [ENGINE_EXTRAS, ...GAMES.flatMap((g) => g.files)];
+	for (const f of files) {
+		assert.ok(f.bytes > 0, f.url);
+		assert.match(f.sha256 ?? '', /^[0-9a-f]{64}$/, f.url);
+	}
+	// one file, one hash: an archive that two entries share is said the same way in both
+	for (const f of files) assert.equal(f.sha256, files.find((other) => other.url === f.url).sha256, f.url);
 });
 
 test('size labels are decimal megabytes', () => {

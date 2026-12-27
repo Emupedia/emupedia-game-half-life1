@@ -120,7 +120,7 @@ function showFilmLogo() {
 async function showLogo() {
 	if (shell.prefs.get('animatedtitle', 'on') === 'off') return;
 	try {
-		const files = new Map((await readZip(await loadFile(DATA_BASE + ANIMATED_TITLE.url, ANIMATED_TITLE.bytes, () => {}))).map(({ path, bytes }) => [path, bytes]));
+		const files = new Map((await readZip(await loadFile(DATA_BASE + ANIMATED_TITLE.url, ANIMATED_TITLE, () => {}))).map(({ path, bytes }) => [path, bytes]));
 		const images = await loadTitleImages(files);
 		if (!landing) return;                                                      // (a game started while the pictures came)
 		title = startTitle({ canvas: titleCanvas, images, size: windowSize });
@@ -196,7 +196,7 @@ const backdrop = $('.container .backdrop');
 let landing = true; // false once a game has the screen
 showBackdrop({
 	canvas: backdrop, prefs: shell.prefs, unzip: readZip,
-	load: () => loadFile(DATA_BASE + HD_BACKGROUND.url, HD_BACKGROUND.bytes, () => {})
+	load: () => loadFile(DATA_BASE + HD_BACKGROUND.url, HD_BACKGROUND, () => {})
 }).then(() => { if (!landing) releaseBackdrop(backdrop); }, () => { /* the older picture stays */ });
 
 // ---- starting a game
@@ -205,9 +205,9 @@ const forgotten = forgetOldPage(); // done before anything is downloaded
 
 const launcher = createLauncher({
 	games: GAMES,
-	load: async (url, bytes, onProgress) => {
+	load: async (url, file, onProgress) => {
 		await forgotten;
-		return loadFile(url, bytes, onProgress);
+		return loadFile(url, file, onProgress);
 	},
 	unzip: readZip,
 	forget: forgetFile,
