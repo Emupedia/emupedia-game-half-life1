@@ -285,7 +285,7 @@ None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`
 
 ```bash
 node wasm/build.mjs                 # all three: engine, hlsdk (Half-Life's game libraries), opfor
-node wasm/build.mjs engine          # or one of them; --jobs=<n> (half of the processors), --work=<folder>, --engine-source=<folder>
+node wasm/build.mjs engine          # or one of them; --jobs=<n> (half of the processors, for compiling and linking), --work=<folder>, --engine-source=<folder>
 node wasm/pack-web.mjs
 ```
 
