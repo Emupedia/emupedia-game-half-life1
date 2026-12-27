@@ -8,8 +8,8 @@
 // A faint line was drawn in the gap under a button while the cursor was on it (Load game of Save/load game: a line of one row, about a sixth as bright as the lettering, under its `a`, `d` and `g`,
 // 33 pixels under the middle of the lettering at a scale of 1.19): the last row of nine cells of the glyph atlas of the heavily blurred font, which the lit button draws and the others do not,
 // is the first row of the line of cells below it. For the main menu (Escape in the game) and Save/load game, and each of their buttons in turn, the picture with the cursor parked where there is
-// nothing and the picture with the cursor on the button are compared, row by row, in the column of the buttons (the main menu has an animated title above its first buttons, which differs from one
-// picture to the next, so only the rows under the lettering are looked at):
+// nothing and the picture with the cursor on the button are compared, row by row, in the column of the buttons. The animated title of the main menu is turned off for it: its glows drift as far
+// down as the first button, Console, and differ from one picture to the next, wherever the cursor is. Only the rows under the lettering are looked at:
 //   - the gap: the rows from a little under the lettering of the hovered button (where its glow has faded) to the lettering of the next one do not differ (more than a faint amount in the sum of the
 //     row): the button lights as one glow, with no line apart from it.
 // Exit code 1 on a MISS.
@@ -112,11 +112,12 @@ async function hoverAll(screen, entry) {
 		check(`${entry} ${screen}: button ${n} of ${found.buttons.length} lights as one glow, with no line under it`, diff.lit.length === 0, `(rows ${lo}..${hi} under the lettering ${b.top}..${b.bottom}: ${diff.lit.length ? 'differ at ' + JSON.stringify(diff.lit) : 'the same'}, peak ${diff.peak})`);
 	}
 	await park();
+	return found.buttons.length;
 }
 
 try {
 	for (const entry of entries) {
-		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch {}` });
+		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); localStorage.setItem('half-life.animatedtitle', 'off'); } catch {}` });
 		await chrome.navigate(url);
 		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
 		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
@@ -129,12 +130,13 @@ try {
 		for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
 		await sleep(3000);
 		await hoverAll('main-menu', entry);
-		// Save/load game: the fifth button of the in-game menu (its lettering is at 508 units), opened with a click as a player does
+		// Save/load game: the fourth button from the bottom of the in-game menu (its lettering is at 517 units), opened with a click as a player does
 		const [W, H] = await chrome.evaluate(`[innerWidth, innerHeight]`);
 		const s = Math.min(H / 768, W / 1024), yoff = (H - 768 * s) / 2;
 		await click(Math.round(180 * s), Math.round(yoff + 520 * s));
 		await sleep(2500);
-		await hoverAll('save-load', entry);
+		const offered = await hoverAll('save-load', entry);
+		check(`${entry} save-load: the click opened that screen`, offered === 3, `(${offered} buttons: Load game, Save game, Done)`);
 	}
 } catch (error) {
 	console.error(`check failed: ${error.message}`);
