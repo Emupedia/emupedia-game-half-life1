@@ -143,8 +143,8 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc-gfx.wad', 86608], ['/emupedia-data-halflife1/hc-extras.zip', 5943740], ['/emupedia-data-halflife1/hc.zip', 23391374]]);
-	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', 'valve/gfx.wad', ...ADDED]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29344395]]);
+	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', ...ADDED]);
 });
 
 test('a second start while one is loading does nothing', async () => {
@@ -442,7 +442,7 @@ test('the bar sweeps while a big file is unpacked and while the game starts', as
 		return show.log.filter(([what, text]) => ['load', 'status', 'waiting', 'start'].includes(what) && text !== 'Downloading…').map(([what, text]) => text ?? what);
 	};
 	const art = ['extras.pk3', 'animated-title.zip', 'Unpacking…', 'hd-background.zip', 'Unpacking…'];
-	assert.deepEqual(await said('hc'), [...art, 'hc-gfx.wad', 'hc-extras.zip', 'Unpacking…', 'hc.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
+	assert.deepEqual(await said('hc'), [...art, 'hc.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
 	assert.deepEqual(await said('hl1'), [...art, 'hl1.zip', 'Unpacking…', 'waiting', 'hl1maps.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
 	for (const id of ['uplink', 'dayone']) assert.deepEqual((await said(id)).slice(-5), ['Unpacking…', 'waiting', 'Starting…', 'waiting', 'start'], id);
 });
