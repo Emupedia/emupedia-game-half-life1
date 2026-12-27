@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { removeRestartSave, rendererOf, RENDERERS, RESTART_SAVE, restartGame, takeRestart } from '../web/renderer.js';
+import { removeRestartSave, rendererOf, RENDERERS, RESTART_SAVE, restartForUpdate, restartGame, takeRestart } from '../web/renderer.js';
 
 const store = () => {
 	const kept = new Map();
@@ -83,4 +83,21 @@ test('the save of a restart is removed with its picture, whether or not they are
 	removeRestartSave(engine.FS, 'gearbox');
 	removeRestartSave(engine.FS, 'gearbox');
 	assert.deepEqual([...engine.fs.keys()], ['/rodir/gearbox/save/quick.sav']);
+});
+
+test('after a publish the page is loaded anew and takes up the same entry, once for each published version', () => {
+	const kept = store(), log = [];
+	const update = (version, save) => restartForUpdate({ entry: 'hc', save, version, store: kept, reload: () => log.push('reload') });
+	assert.equal(update('bbb'), true);
+	assert.deepEqual(takeRestart(kept), { entry: 'hc', save: null });
+	assert.equal(update('bbb'), false, 'still the old page after the reload: it starts as it is, it does not go round');
+	assert.equal(takeRestart(kept), null);
+	assert.equal(update('ccc', new Uint8Array([1, 2, 250])), true);
+	assert.deepEqual(takeRestart(kept), { entry: 'hc', save: new Uint8Array([1, 2, 250]) }, 'the save of a change of renderer goes over the reload too');
+	assert.deepEqual(log, ['reload', 'reload']);
+});
+
+test('where the browser keeps nothing the page is not loaded anew: it could not tell afterwards that it had been', () => {
+	const refuses = { getItem: () => null, setItem: () => { throw new Error('blocked'); }, removeItem() {} };
+	assert.equal(restartForUpdate({ entry: 'hc', version: 'bbb', store: refuses, reload: () => assert.fail('reloaded') }), false);
 });
