@@ -1,0 +1,36 @@
+# The site: GitHub Pages serves docs/. It is deployed by this workflow, not
+# from the branch, so that a push that does not change docs/ does not deploy
+# it again (a deployment gives every file a new Last-Modified and ETag, and a
+# browser that asks about its copy then downloads the same file again).
+# A push that changes only this file does not deploy either: run it by hand.
+name: Pages
+
+on:
+  push:
+    branches: [wasm-port]
+    paths:
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v5
