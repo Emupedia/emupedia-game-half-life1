@@ -14,7 +14,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `data-files.js` | wasm/web/data-files.js | copied | b66be30734f8e1bc811246c02bbccd8dc502fcb70678f1ebcc253431b49b2e1f |
 | `data.js` | wasm/web/data.js | copied | ae6267a5c49a831bdc87b41c052911defab025077568f2dbd1dd1795c6acd8dc |
 | `engine-keys.js` | wasm/web/engine-keys.js | copied | 1069ce8f020c69b7e7d428e76fde722e2b40bb3186ab39b7a769cf7c43bd62c8 |
-| `engine.js` | wasm/web/engine.js | copied | 3c9a6d6b088e76ff30b47426e5c4e27ea812106e4a3a9f6f201549443065bc07 |
+| `engine.js` | wasm/web/engine.js | copied | eee47e4bbf5a367b300b6b75c20f4a56e8b421948ac5b5bd08555d3908971e53 |
 | `fonts/.gitattributes` | wasm/web/fonts/.gitattributes | copied | 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da |
 | `fonts/FiraSans-OFL.txt` | wasm/web/fonts/FiraSans-OFL.txt | copied | 35ec788cc2563811b2c6547847233f64cf48a8af86f05de6316f431d74937300 |
 | `fonts/FiraSans-Regular.ttf` | wasm/web/fonts/FiraSans-Regular.ttf | copied | 3dabf3d48bf4599f95cffd92f99ea426a014d5311f52a5eb5ec3af265e97cd97 |
