@@ -1,0 +1,59 @@
+The page starts the engine with -console, so that the ` key opens its console.  An allowed console also became the loading screen, its text over its own picture in place of the Loading picture, and every new
+line was printed over the game for three seconds, errors among them.  Both are now for developer mode only (the -dev argument), as GoldSrc has them: without it the screens are those of a page with no console.
+Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+
+diff --git a/engine/client/console.c b/engine/client/console.c
+index 6b981d6..a824ee0 100644
+--- a/engine/client/console.c
++++ b/engine/client/console.c
+@@ -124,6 +124,8 @@ typedef struct
+ 
+ 	// console images
+ 	int		background;	// console background
++	int		loading;		// the loading picture, where the console is allowed and the background is its own
++	qboolean		load_screen;	// what is pulled down is the loading screen, not the console that the player opened
+ 
+ 	// console fonts
+ 	cl_font_t		chars[CON_NUMFONTS];// fonts.wad/font1.fnt
+@@ -1821,7 +1823,7 @@ static void Con_DrawNotify( void )
+ 
+ 	x = con.curFont->charWidths[' ']; // offset one space at left screen side
+ 
+-	if( host.allow_console && ( !Cvar_VariableInteger( "cl_background" ) && !Cvar_VariableInteger( "sv_background" )))
++	if( host.allow_console && host_developer.value && ( !Cvar_VariableInteger( "cl_background" ) && !Cvar_VariableInteger( "sv_background" )))
+ 	{
+ 		for( i = Q_max( 0, CON_LINES_COUNT - con.num_times ); i < CON_LINES_COUNT; i++ )
+ 		{
+@@ -1930,14 +1932,22 @@ static void Con_DrawSolidConsole( int lines )
+ 
+ 	if( lines <= 0 ) return;
+ 
++	// while a map loads this is the loading screen, and it stays that while it slides away: its picture and no console text, unless in developer mode
++	if( cls.state == ca_connecting || cls.state == ca_connected || cls.state == ca_validate )
++		con.load_screen = true;
++	else if( cls.key_dest == key_console )
++		con.load_screen = false;
++
++	const qboolean loading = !host_developer.value && con.load_screen;
++
+ 	// draw the background
+ 	ref.dllFuncs.GL_SetRenderMode( kRenderNormal );
+ 	ref.dllFuncs.Color4ub( 255, 255, 255, 255 ); // to prevent grab color from screenfade
+ 	if( refState.width * 3 / 4 < refState.height && lines >= refState.height )
+ 		ref.dllFuncs.R_DrawStretchPic( 0, lines - refState.height, refState.width, refState.height - refState.width * 3 / 4, 0, 0, 1, 1, R_GetBuiltinTexture( REF_BLACK_TEXTURE ));
+-	ref.dllFuncs.R_DrawStretchPic( 0, lines - refState.width * 3 / 4, refState.width, refState.width * 3 / 4, 0, 0, 1, 1, con.background );
++	ref.dllFuncs.R_DrawStretchPic( 0, lines - refState.width * 3 / 4, refState.width, refState.width * 3 / 4, 0, 0, 1, 1, loading && con.loading ? con.loading : con.background );
+ 
+-	if( !con.curFont || !host.allow_console )
++	if( !con.curFont || !host.allow_console || loading )
+ 		return; // nothing to draw
+ 
+ 	// draw current version
+@@ -2271,6 +2281,7 @@ void Con_VidInit( void )
+ #else
+ 	// loading console image
+ 	con.background = Con_LoadSimpleConback( host.allow_console ? "conback" : "loading", flags );
++	con.loading = host.allow_console ? Con_LoadSimpleConback( "loading", flags ) : 0;
+ 
+ 	if( !con.background ) // last chance - quake conback image
+ 	{
