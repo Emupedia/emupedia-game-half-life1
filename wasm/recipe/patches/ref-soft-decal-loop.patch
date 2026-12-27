@@ -1,0 +1,39 @@
+The software renderer froze the page when the map that is running was loaded again (map, restart): a decal's pnext pointed back at itself, and the walks of a surface's decals never ended.
+This is upstream's FWGS/xash3d-fwgs f2166a2c (2026-07-21, "ref: soft: Try to stop decal->pnext loops from recursing infinitely"), which stops each walk at such a decal and does not cure why it appears.
+
+diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
+--- a/ref/soft/r_decals.c
++++ b/ref/soft/r_decals.c
+@@ -483,6 +483,8 @@
+ 				}
+ 			}
+ 		}
++
++		if( pDecal == pDecal->pnext ) break;
+ 		pDecal = pDecal->pnext;
+ 	}
+ 	return plast;
+@@ -541,7 +543,10 @@
+ 	if( pold )
+ 	{
+ 		while( pold->pnext )
++		{
++			if( pold == pold->pnext ) break;
+ 			pold = pold->pnext;
++		}
+ 		pold->pnext = pdecal;
+ 	}
+ 	else
+@@ -620,8 +625,10 @@
+ 	{
+ 		// NOTE: we may have the decal on this surface that come from another level.
+ 		// check duplicate with same position and texture
+-		while( decal != NULL && decal != decal->pnext )
+-		{
++		while( decal != NULL )
++		{
++			if( decal == decal->pnext ) break;
++
+ 			if( VectorCompare( decal->position, decalinfo->m_Position ) && decal->texture == decalinfo->m_iTexture )
+ 				return; // decal already exists, don't place it again
+ 			decal = decal->pnext;

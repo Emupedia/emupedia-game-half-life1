@@ -100,6 +100,7 @@ const BRIGHTNESS_TITLE = 'How bright the picture is, from 50% to 200%. 100% leav
 
 const ASPECT_TITLE = 'The shape of the picture in the window: Stretch to fill takes all of it, the others keep their shape in the middle with bars at the sides or above and below, and the game draws only what is seen. The Aspect ratio button of the bar goes through them.';
 const RENDERER_TITLE = 'What draws the picture. The game chose it when it started; it cannot be changed here.';
+const RENDERER_CHOICE_TITLE = 'What draws the picture of the game.';
 const FRAME_RATE_TITLE = 'How many pictures the game makes in a second at most. A game that waits for your screen makes as many as your screen shows; a lower number is easier on the processor and the graphics card, and what moves is less smooth.';
 const BRIGHTNESS_ENGINE_TITLE = 'How bright the game draws the picture, as in the Video options of its own menu. Double-click the slider to go back to the default.';
 const GAMMA_TITLE = 'The gamma of the game\'s picture, as in the Video options of its own menu: higher is a lighter picture in the dark parts. Double-click the slider to go back to the default.';
@@ -119,7 +120,7 @@ const SLOW_TOAST = 'This device is slow with the screen effect, the Scaler or th
  * The controls of the settings model, as HTML for options.stage.model: Scale and Scaler (only for a game that can take a size: `picture`), Screen effect and Brightness; and what a game
  * asks for besides:
  *   aspect      the Aspect ratio select (the choices of aspect.js; the bar's button and Widescreen filler come with it, dom.js)
- *   renderer    the name of what draws, as a select that cannot be changed
+ *   renderer    the name of what draws, as a select that cannot be changed; or { choices: [{ value, label, help }], dflt, set(value) }: a select of the renderers the game has
  *   frameRate   { choices: [{ value, label, help, display? }], dflt }: the Frame rate select (the slowest choice first and the display rate last, as Raptor's list has them; display: the choice
  *               that follows the screen: its name says the rate of the screen once the game runs, "Display rate (144 fps)", read from the animation frames, display-rate.js)
  *   light       { brightness: { dflt }, gamma?: { dflt } }: sliders from 0 to 100 that the game itself acts on (its own Brightness and Gamma), instead of the filter of 50 to 200; a game that has
@@ -151,13 +152,20 @@ ${ASPECT_CHOICES.map((c) => `    <option value="${c.id}" data-help="${escape(c.h
   </select>
 </label>
 ` : '';
-  const drawn = renderer ? `<label class="pick" title="${escape(RENDERER_TITLE)}">
+  // a game with one renderer names it in a row that cannot be opened; one that can use another gives its choices
+  const drawn = !renderer ? '' : typeof renderer === 'string' ? `<label class="pick" title="${escape(RENDERER_TITLE)}">
   <span>Renderer</span>
   <select id="renderer" aria-label="Renderer" disabled data-readonly="true">
     <option value="renderer" data-help="${escape(RENDERER_TITLE)}">${escape(renderer)}</option>
   </select>
 </label>
-` : '';
+` : `<label class="pick" title="${escape(RENDERER_CHOICE_TITLE)}">
+  <span>Renderer</span>
+  <select id="renderer" aria-label="Renderer">
+${renderer.choices.map((c) => `    <option value="${escape(c.value)}" data-help="${escape(c.help)}">${escape(c.label)}</option>`).join('\n')}
+  </select>
+</label>
+`;
   const rate = frameRate ? `<label class="pick" title="${escape(FRAME_RATE_TITLE)}">
   <span>Frame rate</span>
   <select id="smooth" aria-label="Frame rate" data-default="${escape(frameRate.dflt)}">
@@ -321,6 +329,19 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, effects 
     el.brightness.addEventListener('input', () => {
       prefs.set('brightness', String(brightnessOf(el.brightness.value)));
       shine();
+    });
+  }
+
+  // ---- Renderer: the choice of a game that has more than one, kept here; the game is told when the player picks another, and reads what is kept (prefs 'renderer') as it starts
+  const drawer = typeof picture?.renderer === 'object' ? picture.renderer : null;
+  const drawerOf = (value) => (drawer.choices.some((c) => c.value === value) ? value : drawer.dflt);
+  if (drawer && el.renderer) {
+    el.renderer.value = drawerOf(prefs.get('renderer', drawer.dflt));
+    el.renderer.addEventListener('change', () => {
+      const value = drawerOf(el.renderer.value);
+      el.renderer.value = value;
+      prefs.set('renderer', value);
+      drawer.set(value);
     });
   }
 

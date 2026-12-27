@@ -20,7 +20,7 @@ export const ANIMATED_TITLE = TITLE;
 
 export const GAMES = [
 	// hc.zip is the tutorial's own data with what it lacks added: gfx.wad (the one of uplink.zip), which the engine will not start without, and the sounds, models and pictures that the tutorial and impulse 101 ask for
-	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', series: 'Half-Life', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 29344395, '377bd3ff16fdb86007bee9c26b5fb4542886f95098dcc1c212f9cafb45056119')] },
+	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', series: 'Half-Life', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 29384945, '1be944e869aac1b3c1226efd3a1a068d997b6da30a7c81fdb44496155d0c566a')] },
 	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', name: 'Uplink', about: 'The demo', series: 'Half-Life', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171, '3ac735117a99b9a17d3d3a133b86a9f7b48b5ca82ff96ad6f7f764fa327d1088')] },
 	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', name: 'Day One', about: 'The extended demo', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629, '777f69160dc1de413e5c95f6dfe25b49592062fdb55fbad7e6c2c07bc047d67d')] },
 	{ id: 'hl1', title: 'Half-Life: Retail', name: 'Retail', about: 'The full game', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457, 'cb2b97985f602609c66d504207f87d59545c7d2a849efb8a459be6af0190c19b'), zip('hl1maps.zip', 72994264, '1271685be49a5a13f9089704dce6617942e8a40827f5192c82a3e020ba57b450', 'valve/maps/')] },

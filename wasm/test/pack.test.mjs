@@ -232,6 +232,8 @@ test('the pack writes the version of the engine and of the whole site, and anoth
 	const first = readJson(path.join(packed(builds), 'version.json'));
 	assert.match(first.engine, /^[0-9a-f]{12}$/);
 	assert.match(first.site, /^[0-9a-f]{12}$/);
+	// the sizes of the engine's files, for the page's bar: it knows the whole before it fetches any of them
+	assert.deepEqual(first.files, Object.fromEntries(ENGINE_FILES.map((f) => [f.to, fs.statSync(path.join(packed(builds), f.to)).size])));
 	assert.deepEqual(readJson(path.join(packed(builds), 'version.json')), first, 'the same sources publish the same versions');
 
 	fs.appendFileSync(path.join(builds.shell, 'canvas-shell.js'), '// changed\n');

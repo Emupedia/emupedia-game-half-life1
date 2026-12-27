@@ -2,6 +2,7 @@
 // sliders of the settings panel, the About text, what Forget data deletes, the keys to ask the browser for in fullscreen, the key bindings, and how to ask the engine
 // for a smaller picture (Scale).
 
+import { RENDERERS } from './renderer.js';
 import { GAMES } from './games.js';
 import { saveStore } from './saves.js';
 import { settingsKey } from './settings.js';
@@ -154,7 +155,7 @@ const howToMore = (kit) => `<section class="how-sec"><h3>The game</h3><ul class=
  * settingsText(): the config of the entry that starts, as the page kept it, or null; halt(): called before Forget deletes anything, so that the running game
  * cannot write its settings back as the page closes; keys: the key provider of the game bar (engine-keys.js); data: Export data and Import data (data-files.js; without it the
  * game bar has no Game section). storage and indexedDB are the browser's, replaceable for tests. */
-export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys, data }) {
+export function halfLifeShell({ canvas, engine, settingsText, halt, storage, indexedDB, keys, data, onRenderer }) {
 	// the games the running engine has saved ({ name, size } each): none while the page's engine object has no engine up (or no such function)
 	const savedGames = () => engine.savedGames?.() ?? [];
 	// (Crosshair and Auto-aim, at the top of the Game section: the cvar as the engine has it now, or as the saved config.cfg has it until it is up)
@@ -270,8 +271,8 @@ export function halfLifeShell({ canvas, engine, settingsText, halt, storage, ind
 				engine.command(`width ${width}`);
 				engine.command(`height ${height}`);
 			},
-			// what draws the picture: the engine is started with -ref webgl2 (engine.js)
-			renderer: 'WebGL 2',
+			// what draws the picture: the engine takes its renderer as it starts, so the page starts the game again with the one picked here (renderer.js)
+			renderer: { ...RENDERERS, set: (value) => onRenderer?.(value) },
 			// the engine waits for the screen (gl_vsync 1), or draws at most so many pictures a second (fps_max, with gl_vsync off)
 			frameRate: {
 				choices: FRAME_RATES, dflt: '0',

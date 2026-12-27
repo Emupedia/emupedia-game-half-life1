@@ -1,0 +1,52 @@
+The renderer that the page offers beside WebGL 2 is the software one, and the game's own Video modes screen chooses between them.
+
+  - the WebGL renderer was listed as "webgl", but its library is libref_webgl2: choosing it by that name loads nothing;
+  - a command, page_renderer <name>, says to the page that the player chose a renderer (the screen runs it on Apply: mainui-renderer-apply.patch). The engine takes its renderer only as it starts,
+    so the page keeps the choice and starts the game again with it. The command is restricted: a server or a map cannot run it.
+
+diff --git a/engine/client/ref_common.c b/engine/client/ref_common.c
+--- a/engine/client/ref_common.c
++++ b/engine/client/ref_common.c
+@@ -20,6 +20,14 @@
+ #include "platform/platform.h"
+ #include "vid_common.h"
+ #include "imagelib.h"
++#if XASH_EMSCRIPTEN
++#include <emscripten.h>
++
++static void R_PageRenderer_f( void )
++{
++	EM_ASM( { Module.callbacks?.rendererChosen?.( UTF8ToString( $0 )) }, Cmd_Argv( 1 ));
++}
++#endif
+ 
+ struct ref_state_s ref;
+ 
+@@ -665,7 +673,7 @@
+ 		"gl4es",
+ #endif
+ #if XASH_REF_WEBGL2_ENABLED
+-		"webgl",
++		"webgl2",
+ #endif
+ #if XASH_REF_GLES3COMPAT_ENABLED
+ 		"gles3compat",
+@@ -691,7 +699,7 @@
+ 		"GL4ES",
+ #endif
+ #if XASH_REF_WEBGL2_ENABLED
+-		"WEBGL (gl2_shim)",
++		"WebGL 2",
+ #endif
+ #if XASH_REF_GLES3COMPAT_ENABLED
+ 		"GLES3 (gl2_shim)",
+@@ -721,6 +729,9 @@
+ 	Cvar_RegisterVariable( &r_showtree );
+ 	Cvar_RegisterVariable( &r_refdll );
+ 	Cvar_RegisterVariable( &r_refdll_loaded );
++#if XASH_EMSCRIPTEN
++	Cmd_AddRestrictedCommand( "page_renderer", R_PageRenderer_f, "says to the page which renderer the player chose" );
++#endif
+ 	Cvar_RegisterVariable( &r_pvs_radius );
+ 
+ 	// cvars that are expected to exist

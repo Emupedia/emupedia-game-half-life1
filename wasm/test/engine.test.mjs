@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engineArguments, startEngine } from '../web/engine.js';
+import { engineArguments, engineFiles, startEngine } from '../web/engine.js';
 import { canUnpack, createLauncher, hasWebGL2, whyNot } from '../web/launcher.js';
-import { GAMES } from '../web/games.js';
+import { ENGINE_EXTRAS, GAMES, totalBytes } from '../web/games.js';
 import { TITLE_PICTURES } from '../web/animated-title.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
@@ -48,6 +48,62 @@ test('a mod starts with its folder named and its own two game libraries, and lis
 		'./hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm'
 	]);
 	assert.deepEqual(running.savedGames(), [{ name: 'a', size: 5 }]);
+});
+
+test('the player\'s renderer is the one the engine is started with, and the one library of a renderer that is fetched', () => {
+	assert.deepEqual(engineArguments(game('hc'), { renderer: 'soft' }), ['-windowed', '-console', '-ref', 'soft', '+sv_cheats', '1', '+map', 't0a0']);
+	assert.ok(engineFiles(game('hc'), 'soft').includes('./xash3d/libref_soft.wasm'));
+	assert.ok(!engineFiles(game('hc'), 'soft').some((url) => url.includes('webgl')));
+	assert.ok(!engineFiles(game('hc')).some((url) => url.includes('soft')));
+});
+
+test('a game that is taken up again after a restart is loaded from its save instead of starting on the entry\'s map', () => {
+	assert.deepEqual(engineArguments(game('opfor'), { renderer: 'soft', load: '_restart' }), ['-windowed', '-console', '-ref', 'soft', '-game', 'gearbox', '+sv_cheats', '1', '+load', '_restart']);
+});
+
+test('the libraries the engine is given are the chosen renderer\'s, and the engine\'s own screen can say that the player chose another', async () => {
+	const engine = fakeEngine(), chosen = [];
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, renderer: 'soft', onRenderer: (name) => chosen.push(name), onStop: () => {}, target: new EventTarget() });
+	const { dynamicLibraries, locateFile, callbacks, arguments: args } = engine.seen.options;
+	assert.deepEqual(dynamicLibraries.map(locateFile).filter((url) => url.includes('libref')), ['./xash3d/libref_soft.wasm']);
+	assert.equal(args[args.indexOf('-ref') + 1], 'soft');
+	callbacks.rendererChosen('webgl2');
+	assert.deepEqual(chosen, ['webgl2']);
+});
+
+test('a restart\'s save is put among the game\'s saves, and the engine is told to load it', async () => {
+	let started;
+	await createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => [], start: async (x) => { started = x; }, show: screen() }).start('opfor', { save: new Uint8Array([4, 2]) });
+	assert.deepEqual([...started.files.get('gearbox/save/_restart.sav')], [4, 2]);
+	assert.equal(started.load, '_restart');
+	await createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => [], start: async (x) => { started = x; }, show: screen() }).start('hc', { save: null });
+	assert.equal(started.load, undefined);
+	assert.ok(![...started.files.keys()].some((path) => path.includes('save/')));
+});
+
+test('the engine\'s files of a game are its script, its engine and every library that game asks for', () => {
+	assert.deepEqual(engineFiles(game('hc')), ['./xash3d/raw.js', './xash3d/xash.wasm', './xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
+		'./hlsdk/dlls/hl_emscripten_wasm32.wasm', './hlsdk/cl_dlls/client_emscripten_wasm32.wasm']);
+	assert.ok(engineFiles(game('opfor')).includes('./hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm'));
+});
+
+test('the bar counts everything the game needs, the engine too, and the line under it says how much is there and how fast it comes', async () => {
+	let t = 0, started;
+	const show = screen();
+	const engine = async () => ({ bytes: 6e6, load: async (onProgress) => { t += 1500; onProgress(3e6); t += 1500; onProgress(6e6); return 'the engine'; } });
+	const load = async (url, file, onProgress) => { t += 1000; onProgress(file.bytes); return new Uint8Array(1); };
+	await createLauncher({ games: GAMES, engine, now: () => t, load, unzip: async () => [], start: async (x) => { started = x; }, show }).start('hc');
+	const total = 6e6 + ENGINE_EXTRAS.bytes + totalBytes(game('hc'));
+	const bar = show.log.filter(([kind]) => kind === 'progress');
+	assert.ok(bar.every(([, , of]) => of === total));
+	assert.deepEqual(bar.map(([, had]) => had), bar.map(([, had]) => had).sort((x, y) => x - y));
+	assert.equal(bar.at(-1)[1], total);
+	const said = show.log.filter(([kind]) => kind === 'status').map(([, text]) => text);
+	const whole = `of ${(total / 1e6).toFixed(1)} MB`;
+	assert.ok(said.some((text) => text.startsWith(`Downloading… 6.0 ${whole} · 2.0 MB/s · `) && text.endsWith(' s left')), said.join('\n'));
+	assert.ok(said.some((text) => text === `Unpacking… ${(total / 1e6).toFixed(1)} ${whole}`), said.join('\n'));
+	assert.equal(said.at(-1), 'Starting…');
+	assert.equal(started.engine, 'the engine');
 });
 
 test('startEngine writes nested paths under /rodir and starts there', async () => {
@@ -157,7 +213,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29344395]]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29384945]]);
 	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', ...ADDED]);
 });
 
@@ -453,7 +509,7 @@ test('the bar sweeps while a big file is unpacked and while the game starts', as
 		const show = screen();
 		const load = async (url) => { show.log.push(['load', url.split('/').pop()]); return new Uint8Array(1); };
 		await createLauncher({ games: GAMES, load, unzip: async () => [], start: async () => { show.log.push(['start']); }, show }).start(id);
-		return show.log.filter(([what, text]) => ['load', 'status', 'waiting', 'start'].includes(what) && text !== 'Downloading…').map(([what, text]) => text ?? what);
+		return show.log.filter(([what, text]) => ['load', 'status', 'waiting', 'start'].includes(what) && text !== 'Downloading…').map(([what, text]) => text?.replace(/ .*/, '') ?? what); // (without the sizes after it)
 	};
 	const art = ['extras.pk3', 'animated-title.zip', 'Unpacking…', 'hd-background.zip', 'Unpacking…'];
 	assert.deepEqual(await said('hc'), [...art, 'hc.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
