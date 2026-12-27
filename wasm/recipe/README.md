@@ -147,7 +147,17 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   overbright mode, `gl_vbo_overbrightmode 1`, also multiplies the texture by a constant two thirds in a combiner, and stopped the game ("null function"). It is the one that draws what the path without VBO draws (the
   first mode's lightmaps have their gamma applied after the scale: brighter), so WebGL draws it, with the constant as the current colour. `node wasm/video-options-check.mjs`
   compares the picture with VBO and without, pixel for pixel. What VBO is for: a view down a corridor of Hazard Course is about 1,200 draws of a few triangles each without it and about 130 with it, and the frame rate
-  there follows the number of draws. VBO stays off unless the player ticks Use VBO.
+  there follows the number of draws.
+- `ref-webgl-vbo-upstream-fixes.patch` (on top of the overbright patch) is what was wrong with VBO besides. The engine project's fixes made after this copy of the engine (FWGS/xash3d-fwgs `c7768c48`,
+  `bc7e87d6`, `f7a73666`, `ed2239e6`, `ec47aad9`): surfaces could vanish in the light of the flashlight, vertex ranges ended one short or one past, and the renderer's record of a texture unit was left as it was.
+  And this page's own: a bullet mark on a grate was painted across its holes, so a cut-out surface is drawn the ordinary way while it has a mark (the engine project keeps all of them out of the buffers,
+  `e7fa45d5`, which doubled the draws of a view through grates); marks made before VBO was switched on disappeared; the buffers' draw set the fog's colour but not its density, which could be half of the map's;
+  and the buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way (the game data has no detail
+  textures; a mod may). One difference is left, and meant: under water the buffers lay the fog once, where the path without them draws three passes that each have some of it and only comes near its colour. With
+  fog off the two draw the same picture; in the fog they differ by about 3 of 255.
+- `ref-webgl-vbo-default.patch` makes VBO the default in WebGL (`gl_vbo` 1; a player who unticks Use VBO keeps that, in `opengl.cfg`). The engine's own description of the setting, "known to be glitchy", dates from 2022,
+  when it switched VBO off for memory corruption and wrong surfaces; it was repaired in 2023 and fixed further since. The page had saved the old default, 0, into every player's `opengl.cfg`, so it drops that line once
+  (`wasm/web/settings.js`, version 4).
 - `mainui-no-previews.patch` takes the Previews button out of the main menu (`menus/Main.cpp`). On a desktop it opens the address that the game's strings give for it (`IDS_MEDIA_PREVIEWURL`, "Find more about
   Valve's product lineup") with `ShellExecute`; in this build that cannot open anything (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so a click did
   nothing at all (the game ran on, and no page opened: tried on the real engine with the library from before this patch). The button is not made, not added to the menu and not drawn, and Quit takes the row that
