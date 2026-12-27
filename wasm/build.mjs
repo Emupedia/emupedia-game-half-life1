@@ -2,7 +2,9 @@
 // Builds what this repository builds from source, with the Emscripten SDK on this computer (emsdk.mjs): the engine, with the patches of recipe/patches, the two game libraries of Half-Life and the two of Opposing
 // Force. All with one compiler: a library built by one Emscripten need not load into an engine built by another.
 //
-//   node wasm/build.mjs [engine] [hlsdk] [opfor] [--work=<folder>] [--engine-source=<folder>] [--jobs=<n>]        all three when none is named
+//   node wasm/build.mjs [engine] [hlsdk] [opfor] [--work=<folder>] [--engine-source=<folder>] [--jobs=<n>] [--unpatched] [--skip-patch=<name>[,<name>]]        all three when none is named
+//
+// --unpatched builds the engine without patches, as the published 1.2.2 package was built; --skip-patch leaves some out (for comparing builds, see regress.mjs).
 //
 // The results are <work>/patched/dist (the engine), <work>/hlsdk/dist and <work>/opfor/dist (the game libraries), each with a SHA256SUMS; wasm/pack-web.mjs reads them. <work> is ../hl1-engine-build beside the repository. The engine's
 // source is <work>/pristine-src (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree), and the libraries' is wasm/hlsdk-portable: Half-Life's at the commit that is checked out there, Opposing
@@ -23,15 +25,32 @@ const root = path.resolve(wasm, '..');
 export const readVersions = (text, env = process.env) => Object.fromEntries(text.split(/\r?\n/).map((line) => /^([A-Z0-9_]+)=([^#]*?)\s*(?:#.*)?$/.exec(line)).filter(Boolean)
 	.map(([, name, value]) => [name, value.replace(/^\$\{(\w+):-(.*)\}$/, (all, variable, fallback) => env[variable] || fallback)]));
 
-/** xcompile.py with the compiler's tools named by their whole files: waf looks for a file called emcc, which on Windows is emcc.exe. */
-export function nameCompilers(text) {
+// The tools of the SDK as waf can run them: the whole file name, and for the .bat launchers of SDKs before 5 the Python script behind them (cmd.exe reads -DALLOCA_H=<alloca.h> as a redirection)
+const EMSDK_TOOL = `
+def emsdk_tool(name):
+\timport shutil, sys
+\tfound = shutil.which(name)
+\tif not found.lower().endswith('.bat'):
+\t\treturn found
+\t# (on Windows waf splits this at spaces and keeps any quotes, so neither path may have a space)\n\tassert ' ' not in sys.executable + found, 'the SDK and Python must be in folders without spaces'\n\treturn '%s -E %s' % (sys.executable.replace('\\\\', '/'), found[:-4].replace('\\\\', '/') + '.py')
+`;
+
+// waf gives the compiler its source and include paths with this computer's separator, and __FILE__ keeps them: with '\' the data of the modules differs from the published package's, built on Linux
+const SLASHES = `
+from waflib import Node as _Node
+_path_from = _Node.Node.path_from
+_Node.Node.path_from = lambda self, other: _path_from(self, other).replace('\\\\', '/')
+`;
+
+/** xcompile.py with what the SDK needs: its tools named so that waf finds them (it looks for a file called emcc, which on Windows is emcc.exe or emcc.bat), and paths with '/'. */
+export function adaptXcompile(text) {
 	let named = 0;
 	const out = text.replace(/^([ \t]*conf\.environ\['(?:CC|CXX|AR|STRIP)'\] = )'(emcc|em\+\+|emar|emstrip)'(?=\r?$)/gm, (line, before, tool) => {
 		named++;
-		return `${before}__import__('shutil').which('${tool}')`;
+		return `${before}emsdk_tool('${tool}')`;
 	});
 	if (named < 3) throw new Error('scripts/waifulib/xcompile.py does not name the compiler as this script expects');
-	return out;
+	return `${out}${(SLASHES + EMSDK_TOOL).replace(/\n/g, text.includes('\r\n') ? '\r\n' : '\n')}`;
 }
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
@@ -64,15 +83,26 @@ const run = (command, args, options) => new Promise((resolve, reject) => {
 	child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${path.basename(command)} ${args.join(' ')} ended with ${code}`))));
 });
 
-/** The environment of a waf run: the SDK's, the compiler given the date header (and what else `flags` says), git kept from taking the copy for a repository's, and the time zone UTC: the engine zips its fonts and
+/** The environment of a waf run: the SDK's, the compiler given the date header (and what else `flags` says, then what EMCC_CFLAGS already says), git kept from taking the copy for a repository's, and the time zone UTC: the engine zips its fonts and
  * pictures (extras.pk3) with the files' times, which a zip holds as local time. */
-export const buildEnv = (tool, { tree, header, flags = '', jobs }) => ({ ...tool.env, ...(jobs ? { EMCC_CORES: String(jobs), BINARYEN_CORES: String(jobs) } : {}), TZ: 'UTC0', EMCC_CFLAGS: `${flags} -Wno-builtin-macro-redefined -include "${slashes(header)}"`.trim(), GIT_CEILING_DIRECTORIES: path.dirname(tree) });
+export const buildEnv = (tool, { tree, header, flags = '', jobs }) => ({ ...tool.env, ...(jobs ? { EMCC_CORES: String(jobs), BINARYEN_CORES: String(jobs) } : {}), TZ: 'UTC0', EMCC_CFLAGS: `${flags} -Wno-builtin-macro-redefined -include "${slashes(header)}" ${tool.env.EMCC_CFLAGS ?? ''}`.trim(), GIT_CEILING_DIRECTORIES: path.dirname(tree) });
+
+/** The patches that the engine gets, in the order of their names: all of the folder's, none when unpatched (as the published 1.2.2 package was built), and all but those left out by name. */
+export function patchesToApply(names, { unpatched = false, skip = [] } = {}) {
+	const patches = names.filter((name) => name.endsWith('.patch')).sort();
+	const unknown = skip.find((name) => !patches.includes(name));
+	if (unknown) throw new Error(`there is no patch ${unknown} to leave out`);
+	return unpatched ? [] : patches.filter((name) => !skip.includes(name));
+}
+
+/** Rewrites a text file with Unix line ends: the compiler writes the engine's script with CR LF on Windows, and the published one has LF. */
+export const unixLines = (file) => fs.writeFileSync(file, fs.readFileSync(file, 'latin1').replace(/\r\n/g, '\n'), 'latin1');
 
 // configure, build and install a waf tree into its out/
 async function waf({ tool, tree, header, flags, jobs }) {
 	const env = buildEnv(tool, { tree, header, flags, jobs });
 	const xcompile = path.join(tree, 'scripts', 'waifulib', 'xcompile.py');
-	fs.writeFileSync(xcompile, nameCompilers(fs.readFileSync(xcompile, 'utf8')));
+	fs.writeFileSync(xcompile, adaptXcompile(fs.readFileSync(xcompile, 'utf8')));
 	// (without naming the compiler's family waf asks for Microsoft's first on Windows, and stops at what em++ says to it)
 	for (const args of [['configure', '--emscripten', '-T', 'release', '--check-c-compiler=clang', '--check-cxx-compiler=clang'], ['build', `-j${jobs}`], ['install', '--destdir', 'out']]) {
 		step(`waf ${args[0]}`);
@@ -80,7 +110,7 @@ async function waf({ tool, tree, header, flags, jobs }) {
 	}
 }
 
-async function buildEngine({ tool, work, source, versions, jobs }) {
+async function buildEngine({ tool, work, source, versions, jobs, unpatched, skip }) {
 	if (!fs.existsSync(path.join(source, 'engine', 'client'))) throw new Error(`${source} is not an engine source tree (--engine-source=)`);
 	const ctx = path.join(work, 'patched'), tree = path.join(ctx, 'xash3d-fwgs'), dist = path.join(ctx, 'dist');
 	step(`copy the engine source to ${tree}`);
@@ -88,16 +118,17 @@ async function buildEngine({ tool, work, source, versions, jobs }) {
 	fs.cpSync(source, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' });
 	const patches = path.join(wasm, 'recipe', 'patches');
 	// every patch of the folder, in the order of their names (of those that touch the same files, ref-webgl-vbo-upstream-fixes.patch goes on top of ref-webgl-vbo-overbright.patch)
-	for (const patch of fs.readdirSync(patches).filter((name) => name.endsWith('.patch')).sort()) {
+	for (const patch of patchesToApply(fs.readdirSync(patches), { unpatched, skip })) {
 		step(`apply patches/${patch}`);
 		await run('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: ctx } }); // (the copy is no repository's)
 	}
 	const epoch = Number(versions.SOURCE_DATE_EPOCH);
 	for (const file of filesUnder(tree)) fs.utimesSync(path.join(tree, file), epoch, epoch); // (the engine's own zip, extras.pk3, keeps the files' times)
 	const header = path.join(ctx, 'build-date.h');
-	fs.writeFileSync(header, dateHeader(epoch, versions.ENGINE_COMMIT_DATE));
+	fs.writeFileSync(header, dateHeader(epoch, unpatched ? undefined : versions.ENGINE_COMMIT_DATE)); // (unpatched, it gives the published files their date again)
 	await waf({ tool, tree, header, flags: '-s USE_SDL=2', jobs });
 	fs.renameSync(path.join(tree, 'out', 'xash.js'), path.join(tree, 'out', 'raw.js'));
+	unixLines(path.join(tree, 'out', 'raw.js'));
 	fs.cpSync(path.join(tree, 'out'), dist, { recursive: true });
 	writeSums(dist);
 	return dist;
@@ -147,10 +178,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 		const work = path.resolve(option('work', path.join(root, '..', 'hl1-engine-build')));
 		const source = path.resolve(option('engine-source', path.join(work, 'pristine-src')));
 		const jobs = Number(option('jobs', Math.max(1, Math.floor(os.availableParallelism() / 2))));
+		const unpatched = process.argv.includes('--unpatched');
+		const skip = option('skip-patch', '').split(',').filter(Boolean);
 		const took = [];
 		for (const target of targets) {
 			const began = Date.now();
-			const dist = await TARGETS[target]({ tool, work, source, versions, jobs });
+			const dist = await TARGETS[target]({ tool, work, source, versions, jobs, unpatched, skip });
 			took.push(`${target}: ${Math.round((Date.now() - began) / 1000)} s, ${dist}`);
 		}
 		step(`done\n${took.join('\n')}`);
