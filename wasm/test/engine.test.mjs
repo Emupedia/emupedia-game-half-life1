@@ -31,9 +31,9 @@ function screen() {
 	return { log, progress: (a, b) => log.push(['progress', a, b]), status: (t) => log.push(['status', t]), error: (t) => log.push(['error', t]), busy: (b) => log.push(['busy', b]), waiting: () => log.push(['waiting']) };
 }
 
-// -console lets the engine open its console on the ` key (and puts Console in the game's main menu); it is not developer mode, and cheats stay off
-test('the engine starts on the map with its console allowed, with no cheats or developer mode', () => {
-	assert.deepEqual(engineArguments(game('hc')), ['-windowed', '-console', '-ref', 'webgl2', '+map', 't0a0']);
+// -console lets the engine open its console on the ` key (and puts Console in the game's main menu); it is not developer mode.  sv_cheats is set before the map is loaded, which is when the game takes it
+test('the engine starts on the map with its console allowed and cheats on, with no developer mode', () => {
+	assert.deepEqual(engineArguments(game('hc')), ['-windowed', '-console', '-ref', 'webgl2', '+sv_cheats', '1', '+map', 't0a0']);
 });
 
 test('startEngine writes nested paths under /rodir and starts there', async () => {
