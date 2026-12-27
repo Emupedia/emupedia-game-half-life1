@@ -55,6 +55,11 @@ fi
 find "$CTX" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 printf '#undef __DATE__\n#undef __TIME__\n#define __DATE__ "%s"\n#define __TIME__ "%s"\n' \
   "$(date -u -d "@$SOURCE_DATE_EPOCH" '+%b %e %Y')" "$(date -u -d "@$SOURCE_DATE_EPOCH" '+%H:%M:%S')" > "$CTX/build-date.h"
+# the source tree has no .git, so the engine would have no date of its own and call itself "build -1": it is given the date of the commit that the source is (versions.env).  Not in an unpatched
+# build, which has to give the published files again
+if [ "$NAME" = patched ]; then
+  printf '#ifdef XASH_BUILD_COMMIT_DATE\n#undef XASH_BUILD_COMMIT_DATE\n#define XASH_BUILD_COMMIT_DATE "%s"\n#endif\n' "$ENGINE_COMMIT_DATE" >> "$CTX/build-date.h"
+fi
 
 printf '\n== compile in %s:%s\n' "$EMSDK_IMAGE" "$EMSDK_TAG"
 docker build --progress=plain -f "$(winpath "$HERE/dockerfiles/xash3d-fwgs.Dockerfile")" -t "$IMAGE" "$(winpath "$CTX")" > "$WORK/$NAME.log" 2>&1 \
