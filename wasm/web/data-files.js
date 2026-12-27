@@ -1,23 +1,31 @@
 // Export data and Import data of the game bar (the shell's bar.data, see wasm/shell/web/bar.js): the saved games and the stored settings of every menu entry, in one ZIP.
-// The folders in it are named as the game's own (<entry>/valve/save/NAME.sav and .bmp, <entry>/valve/config.cfg, opengl.cfg and touch.cfg), so that one can be unpacked into a native
+// The folders in it are named as the game's own (<entry>/valve/save/NAME.sav and .bmp, <entry>/valve/config.cfg, opengl.cfg and touch.cfg; a mod's in its folder, opfor/gearbox/...), so that one can be unpacked into a native
 // Half-Life folder. The page's own choices (the shell's) are added to the file by the shell.
 //
 // The saved games and the stored settings are read and written through two small objects, so that this file is plain logic (idb-store.js is the real store of the saved
 // games, settings.js has the real stored settings):
 //   store     { available(), list(): ids of the entries that have saved games, readFolder(id): [{ name, bytes }], names(id): the names in the entry's folder,
 //             writeFolder(id, files, remove): all or nothing, and the names in `remove` are deleted with it }
-//   settings  { read(id): { 'valve/config.cfg': text, ... }, write(id, texts) }
+//   settings  { read(id): { 'valve/config.cfg': text, ... }, write(id, texts) }, with the paths of the entry's game folder
 // halt() stops what the running game would write by itself (settings.halt(), saves.halt()) and answers when what was being written is over (or rejects when it does not end): it comes before anything is written;
 // resume() lets it write again when an import failed; prepare() makes the running game's latest settings the stored ones: an export asks for it first.
 
-import { GAMES } from './games.js';
+import { folderOf, GAMES } from './games.js';
 import { ENGINE_WROTE } from './settings.js';
 
 const IDS = GAMES.map((game) => game.id);
-const CONFIGS = ['valve/config.cfg', 'valve/opengl.cfg', 'valve/touch.cfg'];
+const FOLDERS = new Map(GAMES.map((game) => [game.id, folderOf(game)]));
+const CONFIGS = ['config.cfg', 'opengl.cfg', 'touch.cfg'];
 
-// <entry>/valve/save/<name>.sav|.bmp, <entry>/valve/config.cfg, opengl.cfg and touch.cfg: nothing else, nothing deeper, no dots but the extension's
-const PATH = new RegExp(`^(${IDS.join('|')})/valve/(?:save/([A-Za-z0-9_-]{1,60})\\.(sav|bmp)|(config|opengl|touch)\\.cfg)$`, 'i');
+// <entry>/<its game folder>/save/<name>.sav|.bmp, <entry>/<folder>/config.cfg, opengl.cfg and touch.cfg: nothing else, nothing deeper, no dots but the extension's
+const PATH = new RegExp(`^(${IDS.join('|')})/(${[...new Set(FOLDERS.values())].join('|')})/(?:save/([A-Za-z0-9_-]{1,60})\\.(sav|bmp)|(config|opengl|touch)\\.cfg)$`, 'i');
+// the parts of a path of an export, or null: the folder has to be the entry's own
+const partsOf = (name) => {
+	const match = PATH.exec(name);
+	if (!match) return null;
+	const [, entry, folder, base, kind, config] = match, id = entry.toLowerCase();
+	return folder.toLowerCase() === FOLDERS.get(id) ? { id, base: base?.toLowerCase(), kind: kind?.toLowerCase(), config: config?.toLowerCase() } : null;
+};
 const SAVE_FILE = /^[A-Za-z0-9_-]{1,60}\.(?:sav|bmp)$/;
 
 const MAX_SAV = 8 * 1048576, MAX_BMP = 4 * 1048576, MAX_CONFIG = 65536;
@@ -89,13 +97,13 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 			for (const id of IDS) {
 				if (have.includes(id)) {
 					try {
-						for (const { name, bytes } of await store.readFolder(id)) if (SAVE_FILE.test(name)) out.push({ name: `${id}/valve/save/${name}`, bytes });
+						for (const { name, bytes } of await store.readFolder(id)) if (SAVE_FILE.test(name)) out.push({ name: `${id}/${FOLDERS.get(id)}/save/${name}`, bytes });
 					} catch (error) {
 						notes.push(`${titleOf(id)}: its saved games could not be read (${why(error)}), so they are not in this file.`);
 					}
 				}
 				const texts = settings.read(id);
-				for (const path of CONFIGS) if (typeof texts[path] === 'string') out.push({ name: `${id}/${path}`, bytes: encode(texts[path]) });
+				for (const path of CONFIGS.map((name) => `${FOLDERS.get(id)}/${name}`)) if (typeof texts[path] === 'string') out.push({ name: `${id}/${path}`, bytes: encode(texts[path]) });
 			}
 			out.notes = notes;
 			return out;
@@ -103,7 +111,7 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 
 		// (the shell asks with the name, the last part of the path in the ZIP file, and the path: the folders say which entry a file is of. A file that is too big is not turned down here, where
 		// nothing would tell the player: the ZIP reader refuses it by name, with the limits above, and read() lists what is over the limit of its kind as not used)
-		importable: (name, path = name) => PATH.test(path),
+		importable: (name, path = name) => partsOf(path) !== null,
 
 		/** Sorts the files into what this page can use (parts, and a line for each entry for the shell's question) and what it cannot (unusable, by the paths as given, in the
 		 * order they came). Each file is { path (or name), bytes }. */
@@ -117,17 +125,16 @@ export function createDataFiles({ store, settings, halt = () => {}, resume = () 
 			const bmps = [];
 			for (const [position, entryFile] of entries.entries()) {
 				const { bytes } = entryFile, name = entryFile.path ?? entryFile.name;
-				const match = PATH.exec(name);
-				if (!match) { bad.push([position, name]); continue; }
-				const id = match[1].toLowerCase();
-				if (match[4]) {                                                     // a config
-					const path = `valve/${match[4].toLowerCase()}.cfg`, text = bytes.length <= MAX_CONFIG ? textOf(bytes) : null;
+				const parts = partsOf(name);
+				if (!parts) { bad.push([position, name]); continue; }
+				const { id, base } = parts;
+				if (parts.config) {                                                 // a config
+					const path = `${FOLDERS.get(id)}/${parts.config}.cfg`, text = bytes.length <= MAX_CONFIG ? textOf(bytes) : null;
 					if (text === null || !text.trim() || !text.includes(ENGINE_WROTE) || path in entry(id).configs) bad.push([position, name]); else entry(id).configs[path] = text;
-				} else if (match[3].toLowerCase() === 'sav') {
-					const base = match[2].toLowerCase();
+				} else if (parts.kind === 'sav') {
 					if (bytes.length > MAX_SAV || !startsWith(bytes, 'JSAV') || entry(id).sav.has(base)) bad.push([position, name]); else entry(id).sav.set(base, { name: `${base}.sav`, bytes });
 				} else {
-					bmps.push({ id, base: match[2].toLowerCase(), name, position, bytes });   // (after the saved games: a picture is used with its own)
+					bmps.push({ id, base, name, position, bytes });   // (after the saved games: a picture is used with its own)
 				}
 			}
 			for (const { id, base, name, position, bytes } of bmps) {

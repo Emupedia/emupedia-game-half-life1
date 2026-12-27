@@ -4,7 +4,7 @@
 // (the keypad's arrows, the gamepad's buttons), without WASD. It needs the game data (the game data folder, an argument) and a Chrome with a graphics card, so it is not
 // part of `node --test`; run it again when web/keys.js, the launcher or the games' data change.
 //
-//   node wasm/keys-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1,hc,uplink] [--profiles=new,played,kept]
+//   node wasm/keys-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1,hc,uplink,opfor] [--profiles=new,played,kept]
 //
 // Every entry is started with nothing kept (a new browser profile: new) and then with the engine's own keys stored, as a game played before the first game started with its own keys has them
 // (played: wasm/test/old-config-fixture.mjs), and with the keys that the page kept before it arranged the movement keys (kept: the arrows turn, the comma and the period step to the sides; the page changes
@@ -30,15 +30,16 @@ import { KEEP_ENGINE } from './engine-hook.mjs';
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
 if (!data) {
-	console.error('usage: node wasm/keys-check.mjs --data=<the game data folder> [--docs=<folder>] [--entries=hl1,hc,uplink] [--profiles=new,played,kept]');
+	console.error('usage: node wasm/keys-check.mjs --data=<the game data folder> [--docs=<folder>] [--entries=hl1,hc,uplink,opfor] [--profiles=new,played,kept]');
 	process.exit(2);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docs = path.resolve(option('docs', path.join(root, 'docs')));
-const entries = option('entries', 'hl1,hc,uplink').split(',');
+const entries = option('entries', 'hl1,hc,uplink,opfor').split(',');
 // a new profile, and one that has the engine's own keys stored (a game played before the first game started with its own keys)
 const profiles = option('profiles', 'new,played,kept').split(',');
-const ZIPS = { hl1: 'hl1.zip', hc: 'hc.zip', uplink: 'uplink.zip', hldm: 'hldm.zip' };
+const ZIPS = { hl1: 'hl1.zip', hc: 'hc.zip', uplink: 'uplink.zip', opfor: 'opfor.zip', hldm: 'hldm.zip' };
+const FOLDERS = { opfor: 'gearbox' }; // a mod's list is in its own folder
 const QUICK = { f6: 'save quick', f7: 'load quick' };
 
 const site = createServer({ docs, data: path.resolve(data) });
@@ -59,7 +60,7 @@ try {
 		const label = profile === 'new' ? entry : profile === 'played' ? `${entry} (played before)` : `${entry} (kept before the movement keys were arranged)`;
 		// the keys the file says: the data's kb_def.lst, as the game's own list reads it
 		const files = await readZip(new Uint8Array(fs.readFileSync(path.join(path.resolve(data), ZIPS[entry]))));
-		const list = files.find((f) => f.path === 'valve/gfx/shell/kb_def.lst');
+		const list = files.find((f) => f.path === `${FOLDERS[entry] ?? 'valve'}/gfx/shell/kb_def.lst`);
 		// (the page changes four lines of it before the game starts: the arrows step to the sides and the comma and the period turn, arrangeMovementKeys)
 		const arranged = new Map([['valve/gfx/shell/kb_def.lst', list.bytes]]);
 		arrangeMovementKeys(arranged);

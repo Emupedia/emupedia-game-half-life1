@@ -2,20 +2,23 @@
 // The library list and where each one is found follow browser-1.2.2/index.html of the webxash3d-fwgs 1.2.2 build.
 
 import { pauseWhenHidden, resumeOnClick } from './auto-pause.js';
+import { folderOf } from './games.js';
 
 const LIBRARIES = {
 	'filesystem_stdio.wasm': './xash3d/filesystem_stdio.wasm',
 	'libref_webgl2.wasm': './xash3d/libref_webgl2.wasm',
-	'cl_dlls/menu_emscripten_wasm32.wasm': './xash3d/libmenu.wasm',
-	'dlls/hl_emscripten_wasm32.wasm': './hlsdk/dlls/hl_emscripten_wasm32.wasm',
-	'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/cl_dlls/client_emscripten_wasm32.wasm'
+	'cl_dlls/menu_emscripten_wasm32.wasm': './xash3d/libmenu.wasm'
+};
+
+// the two libraries of each game folder's game: the engine asks for the server's by the name in the game's liblist.gam (hl.dll, opfor.dll)
+const GAME_LIBRARIES = {
+	valve: { 'dlls/hl_emscripten_wasm32.wasm': './hlsdk/dlls/hl_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/cl_dlls/client_emscripten_wasm32.wasm' },
+	gearbox: { 'dlls/opfor_emscripten_wasm32.wasm': './hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm' }
 };
 
 // -console: the engine opens its console on the ` key, which it keeps for that (key-names.js), and its main menu has Console.  +sv_cheats 1: cheats are on, set before the map is loaded
-export const engineArguments = (game) => ['-windowed', '-console', '-ref', 'webgl2', '+sv_cheats', '1', '+map', game.map];
+export const engineArguments = (game) => ['-windowed', '-console', '-ref', 'webgl2', ...(folderOf(game) === 'valve' ? [] : ['-game', folderOf(game)]), '+sv_cheats', '1', '+map', game.map];
 
-// where the engine writes the games it saves (saves.js keeps that folder across reloads)
-const SAVE_DIR = '/rodir/valve/save';
 
 // holds the engine back until the stored saves are in its file system
 const restoreFirst = (saves) => (Module) => {
@@ -31,6 +34,9 @@ const restoreFirst = (saves) => (Module) => {
 export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false, engine = null;
+		const libraries = { ...LIBRARIES, ...GAME_LIBRARIES[folderOf(game)] };
+		// where the engine writes the games it saves (saves.js keeps that folder across reloads)
+		const saveDir = `/rodir/${folderOf(game)}/save`;
 		const stop = () => {
 			if (stopped) return;
 			stopped = true;
@@ -73,7 +79,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 		// the games the engine has saved (valve/save/NAME.sav, with NAME.bmp beside each), by name, with the size of each file: [] where the folder is not there yet
 		const savedGames = () => {
 			try {
-				return engine.FS.readdir(SAVE_DIR).filter((file) => /\.sav$/i.test(file)).map((file) => ({ name: file.replace(/\.sav$/i, ''), size: engine.FS.stat(`${SAVE_DIR}/${file}`).size }))
+				return engine.FS.readdir(saveDir).filter((file) => /\.sav$/i.test(file)).map((file) => ({ name: file.replace(/\.sav$/i, ''), size: engine.FS.stat(`${saveDir}/${file}`).size }))
 					.sort((a, b) => a.name.localeCompare(b.name));
 			} catch {
 				return [];
@@ -106,8 +112,8 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 		const started = factory({
 			arguments: engineArguments(game),
 			canvas,
-			dynamicLibraries: Object.keys(LIBRARIES),
-			locateFile: (name) => address(LIBRARIES[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name)),
+			dynamicLibraries: Object.keys(libraries),
+			locateFile: (name) => address(libraries[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name)),
 			preRun: saves ? [restoreFirst(saves)] : [],
 			// the engine's filesystem library calls this after writing or deleting a file
 			callbacks: {

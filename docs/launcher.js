@@ -1,7 +1,7 @@
 // From a menu click to a running game: fetch the entry's files, unpack them, start the engine. No DOM here.
 
 import { addAnimatedTitle } from './animated-title.js';
-import { DATA_BASE, ENGINE_EXTRAS, totalBytes } from './games.js';
+import { DATA_BASE, ENGINE_EXTRAS, folderOf, totalBytes } from './games.js';
 import { addHdBackground } from './hd-background.js';
 import { addDefaultKeys, addQuickSaveKeys, arrangeMovementKeys } from './keys.js';
 import { addMenuText } from './menu-text.js';
@@ -66,10 +66,11 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 						files.set(file.into, data);
 					}
 				}
-				arrangeMovementKeys(files); // the arrows step to the sides and the comma and the period turn, in the list of keys that the next line reads
-				addDefaultKeys(files); // then: the quick save keys are worded and added after them
-				addQuickSaveKeys(files);
-				addMenuText(files);
+				const folder = folderOf(game);
+				arrangeMovementKeys(files, folder); // the arrows step to the sides and the comma and the period turn, in the list of keys that the next line reads
+				addDefaultKeys(files, folder); // then: the quick save keys are worded and added after them
+				addQuickSaveKeys(files, folder);
+				addMenuText(files, folder);
 				addAnimatedTitle(files);
 				addHdBackground(files);
 				dropMissingTraining(files);

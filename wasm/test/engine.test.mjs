@@ -22,7 +22,7 @@ function fakeEngine() {
 		queueMicrotask(() => options.onRuntimeInitialized.call({ FS }));
 		return Promise.resolve();
 	};
-	return { calls, seen, factory };
+	return { calls, seen, factory, FS };
 }
 
 // records what the page would be told
@@ -34,6 +34,20 @@ function screen() {
 // -console lets the engine open its console on the ` key (and puts Console in the game's main menu); it is not developer mode.  sv_cheats is set before the map is loaded, which is when the game takes it
 test('the engine starts on the map with its console allowed and cheats on, with no developer mode', () => {
 	assert.deepEqual(engineArguments(game('hc')), ['-windowed', '-console', '-ref', 'webgl2', '+sv_cheats', '1', '+map', 't0a0']);
+});
+
+test('a mod starts with its folder named and its own two game libraries, and lists the games it has saved in its folder', async () => {
+	assert.deepEqual(engineArguments(game('opfor')), ['-windowed', '-console', '-ref', 'webgl2', '-game', 'gearbox', '+sv_cheats', '1', '+map', 'of0a0']);
+	const engine = fakeEngine();
+	engine.FS.readdir = (dir) => (dir === '/rodir/gearbox/save' ? ['.', '..', 'a.sav'] : []);
+	engine.FS.stat = () => ({ size: 5 });
+	const running = await startEngine({ game: game('opfor'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
+	const { dynamicLibraries, locateFile } = engine.seen.options;
+	assert.deepEqual(dynamicLibraries.map(locateFile), [
+		'./xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
+		'./hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm'
+	]);
+	assert.deepEqual(running.savedGames(), [{ name: 'a', size: 5 }]);
 });
 
 test('startEngine writes nested paths under /rodir and starts there', async () => {

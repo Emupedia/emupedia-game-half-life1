@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA_BASE, ENGINE_EXTRAS, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from '../web/games.js';
+import { DATA_BASE, ENGINE_EXTRAS, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from '../web/games.js';
 
 const game = (id) => GAMES.find((g) => g.id === id);
 
-test('the menu has the old five entries with their maps', () => {
-	assert.deepEqual(GAMES.map((g) => [g.id, g.map]), [['hc', 't0a0'], ['uplink', 'hldemo1'], ['dayone', 'c0a0'], ['hl1', 'c0a0'], ['hldm', 'crossfire']]);
+test('the menu has the old five entries with their maps, and Opposing Force after Retail', () => {
+	assert.deepEqual(GAMES.map((g) => [g.id, g.map]), [['hc', 't0a0'], ['uplink', 'hldemo1'], ['dayone', 'c0a0'], ['hl1', 'c0a0'], ['opfor', 'of0a0'], ['hldm', 'crossfire']]);
 	assert.equal(game('hc').title, 'Half-Life: Hazard Course (Tutorial)');
 	assert.equal(DATA_BASE, '/emupedia-data-halflife1/');
 });
@@ -46,15 +46,15 @@ test('size labels are decimal megabytes', () => {
 	assert.equal(sizeLabel(totalBytes(game('hl1'))), '176.0 MB');
 });
 
-test('hldm is disabled, the other four are not', () => {
+test('hldm is disabled, the other five are not', () => {
 	assert.equal(game('hldm').disabled, 'Multiplayer is coming later');
-	assert.deepEqual(GAMES.filter((g) => !g.disabled).map((g) => g.id), ['hc', 'uplink', 'dayone', 'hl1']);
+	assert.deepEqual(GAMES.filter((g) => !g.disabled).map((g) => g.id), ['hc', 'uplink', 'dayone', 'hl1', 'opfor']);
 });
 
 // the page's menu is made as the game's own: a short name, the first letter of which that no name before it has is its hotkey, and a few words beside it (landing-menu.js)
 test('every entry has the short name that the menu shows and a few words about it, and the title says both', () => {
 	assert.deepEqual(GAMES.map((g) => [g.id, g.name, g.about]), [
-		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Retail', 'The full game'], ['hldm', 'Deathmatch', 'Multiplayer']
+		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Retail', 'The full game'], ['opfor', 'Opposing Force', 'The demo'], ['hldm', 'Deathmatch', 'Multiplayer']
 	]);
 	for (const g of GAMES) assert.ok(g.title.startsWith('Half-Life: ') && g.title.includes(g.name), g.id);
 });
@@ -64,4 +64,11 @@ test('the sound that the menu makes when a button is pressed is a file of the da
 	assert.equal(MENU_SOUND.url, '/emupedia-data-halflife1/launch_select2.wav');
 	assert.ok(MENU_SOUND.url.startsWith(DATA_BASE));
 	assert.equal(MENU_SOUND.bytes, 18086);
+});
+
+test('Opposing Force is a mod: a game folder of its own over the base game, whose data it loads too', () => {
+	assert.equal(folderOf(game('opfor')), 'gearbox');
+	for (const id of ['hc', 'uplink', 'dayone', 'hl1']) assert.equal(folderOf(game(id)), 'valve', id);
+	assert.deepEqual(game('opfor').files.map((f) => [f.url, f.zip, f.into]), [['animated-title.zip', true, ''], ['hd-background.zip', true, ''], ['hl1.zip', true, ''], ['opfor.zip', true, '']]);
+	assert.equal(game('opfor').files[2].sha256, game('hl1').files[2].sha256);
 });

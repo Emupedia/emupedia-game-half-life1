@@ -5,6 +5,8 @@
 // game data folder, an argument) and a Chrome with a graphics card, so it is not part of `node --test`; run it again when those files, the entries in web/games.js, web/menu-art.js
 // or the menu library change.
 //
+// Opposing Force is not one of them: a mod's menu draws the mod's own pictures.
+//
 //   node wasm/menu-art-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entries=hc,uplink,dayone,hl1] [--keep=<folder for the pictures>]
 //
 // Six pictures of the menu are taken 0.7 seconds apart, and for each entry:
