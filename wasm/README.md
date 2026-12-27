@@ -14,12 +14,13 @@ Half-Life on Xash3D FWGS, compiled to WebAssembly with a WebGL2 renderer. The pu
 | Path | What it is |
 |---|---|
 | `web/` | The page: menu (with the game menu's HD background and font: `backdrop.js`, `fonts/`), data loading, engine start, saved games, Export data and Import data (`data-files.js`, `idb-store.js`), the `sw.js` that retires the old service worker |
-| `pack-web.mjs` | Writes `../docs/` from `web/` and the verified engine build |
+| `pack-web.mjs` | Writes `../docs/` from `web/` and the built engine and game libraries |
+| `build.mjs`, `emsdk.mjs` | Build the engine and the game libraries with the Emscripten SDK on this computer |
 | `not-found.mjs` | The lines that `docs/404.html` has first in its head (what Pages sends for an address that does not exist: the game, not an error page); `pack-web.mjs` writes it from `index.html` |
 | `serve.mjs` | Local server for `../docs/` and the game data |
 | `engine-hook.mjs` | For the checks on the real engine: keeps the module of the game that starts, whose script the page has not loaded yet while the menu is up |
 | `test/` | Tests |
-| `recipe/` | The webxash3d-fwgs 1.2.2 build recipe, copied unchanged |
+| `recipe/` | The patches of the engine, the versions, and the record of how the webxash3d-fwgs 1.2.2 package was built |
 | `hlsdk-portable/` | The game libraries' source (submodule) |
 | `docs/` | Design, plan, lineage page and the list of published files |
 
@@ -49,6 +50,7 @@ node wasm/mouse-check.mjs            # one-time, when web/mouse-rows.js or the g
 node wasm/controls-check.mjs         # one-time, when web/gamepad-rows.js, web/game-rows.js, the engine patch recipe/patches/engine-cvar-export.patch or the game bar's Controls change: the four lists, Gamepad controls and the Game section's Crosshair and Auto-aim on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/touch-check.mjs             # one-time, when web/touch-rows.js, web/settings.js, web/app.js or the engine build change: the game bar's touch settings on the real engine, kept across a reload, and a picture of the game's own Touch options screen (--data=<folder>, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
+node wasm/build.mjs                    # build the engine and the game libraries (engine, hlsdk, opfor; see Building the engine and the game libraries)
 node wasm/pack-web.mjs                 # write docs/ ; --engine=<folder> for another copy of the verified build
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
 ```
@@ -79,13 +81,7 @@ The demo is a mod: an entry of `web/games.js` with a `folder` (`gearbox`). The e
 
 The demo's own files are all it has: the grapple, the displacer, the sniper rifle and the penguin have no models or sounds in it (`impulse 101` hands them out bare).
 
-The two libraries are built by `recipe/build-opfor.sh` from the `opfor` branch of hlsdk-portable, at the commit that `recipe/versions.env` names. It needs Docker and a checkout that has the branch:
-
-```bash
-bash wasm/recipe/build-opfor.sh wasm/hlsdk-portable ../hl1-engine-build     # JOBS=3 to leave processors free
-```
-
-`pack-web.mjs` reads the result from `../hl1-engine-build/opfor/dist` (`--opfor=`) and checks it against its `SHA256SUMS`.
+`node wasm/build.mjs opfor` builds the two libraries from the `opfor` branch of hlsdk-portable, at the commit that `recipe/versions.env` names (the checkout has to have the branch).
 
 ## Saved games and settings
 
@@ -212,7 +208,7 @@ The voices are rough in themselves: the Hazard Course lines are 8-bit at 11025 H
 doubling the rate twice, and upstream's engine repeats each sample unless `s_lerping` asks for smoothing (1 linear, 2 cubic; default 0), code it removed in `7217c7f1`. Repeated samples add
 tones above half the original rate, 5.5 kHz, that no 11025 Hz sound has. The engine of this page is that code put back, with cubic as the default: `raw.js` and `xash.wasm` are
 rebuilt from this repository's engine with `recipe/patches/engine-sound-smoothing.patch` (and the two other patches of that folder, which `libmenu.wasm` and the key bindings need) by
-`recipe/build-engine.sh`, and checked by `pack-web.mjs` against their own SHA256SUMS.
+`node wasm/build.mjs engine`, and checked by `pack-web.mjs` against their own SHA256SUMS.
 Measured on the tutorial's voice lines: what lies between 5.8 and 10.5 kHz fell from -18 to -28 dB relative to the voice, and between 10.5 and 16 kHz from -21 to -44 dB. Why upstream
 removed it, and how the rebuild was checked, are in `recipe/README.md`. `s_lerping 0` in the console brings the old sound back.
 
@@ -285,7 +281,18 @@ None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`
 1. Push `wasm-port`.
 2. On GitHub: Settings, Pages, Deploy from a branch, `wasm-port`, folder `/docs`.
 
-## Building the engine
+## Building the engine and the game libraries
 
-`recipe/` is a byte-for-byte copy of the scripts that produced the published binaries. It expects the layout of the webxash3d-fwgs 1.2.2 monorepo, not of this repository, and has
-**not** been run from here. It needs Docker.
+```bash
+node wasm/build.mjs                 # all three: engine, hlsdk (Half-Life's game libraries), opfor
+node wasm/build.mjs engine          # or one of them; --jobs=<n> (half of the processors), --work=<folder>, --engine-source=<folder>
+node wasm/pack-web.mjs
+```
+
+It needs the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html), Node, Git and nothing else: no container, make or ninja (the projects' own `waf` runs under the SDK's Python). `EMSDK` names the SDK's folder where it is not the usual one (`C:\emsdk`, `~/emsdk`), and `recipe/versions.env` names the version that the builds were tried with. The engine's source is `../hl1-engine-build/pristine-src`, the `packages/xash3d-fwgs/xash3d-fwgs` folder of the webxash3d-fwgs 1.2.2 tree; the game libraries' is `hlsdk-portable/`. All are copied, never written to. The results go to `../hl1-engine-build/{patched,hlsdk,opfor}/dist`, each with a `SHA256SUMS` that `pack-web.mjs` checks.
+
+The engine is built for speed (`recipe/patches/engine-optimize-speed.patch`): built for size, as the 1.2.2 package is, this compiler made it slower than the published one.
+
+The engine and every library are built by one SDK: Emscripten does not promise that a library of one version loads into an engine of another.
+
+`recipe/build-wasm.sh`, `recipe/dockerfiles/` and `recipe/README.md` are the record of how the published 1.2.2 package was built (in containers, with the older SDKs named there). Nothing here runs them, and a build by `build.mjs` does not give that package's bytes.
