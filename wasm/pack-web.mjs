@@ -72,8 +72,11 @@ export const engineVersion = (folder) => together(folder, ENGINE_FILES.map((file
 /** The scripts and style sheets of the page (the shell's with them) in a published folder: not the engine's, and not sw.js, which the page never loads. */
 export const pageFiles = (folder) => filesUnder(folder).filter((file) => /\.(js|css)$/.test(file) && file !== 'sw.js' && !/^(xash3d|hlsdk)\//.test(file));
 
+/** The version of the page published in a folder. */
+export const pageVersion = (folder) => together(folder, pageFiles(folder));
+
 function versionedPage(html, folder) {
-	const files = pageFiles(folder), version = together(folder, files);
+	const files = pageFiles(folder), version = pageVersion(folder);
 	const put = (tag, versioned) => {
 		if (!html.includes(tag)) throw new Error(`index.html has no ${tag}, which is given the version of the page`);
 		html = html.replace(tag, versioned);
@@ -172,10 +175,10 @@ export function pack({ engine, rebuilt, hlsdk, opfor, shell, shellCommit = '', o
 	// without .nojekyll GitHub Pages runs Jekyll over the folder; and git must not change a byte of what was checked
 	fs.writeFileSync(path.join(out, '.nojekyll'), '');
 	fs.writeFileSync(path.join(out, '.gitattributes'), '* -text\n*.wasm -diff\nxash3d/raw.js -diff\n');
-	// the versions of the engine, which the page reads when a game starts, and of the whole site, which says when a deploy has arrived
+	// the versions of the engine and of the page's scripts, which an open page reads when a game starts, and of the whole site, which says when a deploy has arrived
 	// (and the size of each file of the engine, so that the page's bar knows the whole of what a game needs before it fetches any of it)
 	const sizes = Object.fromEntries(ENGINE_FILES.map((file) => [file.to, fs.statSync(path.join(out, file.to)).size]));
-	fs.writeFileSync(path.join(out, 'version.json'), `${JSON.stringify({ engine: engineVersion(out), site: together(out, filesUnder(out)), files: sizes })}\n`);
+	fs.writeFileSync(path.join(out, 'version.json'), `${JSON.stringify({ engine: engineVersion(out), page: pageVersion(out), site: together(out, filesUnder(out)), files: sizes })}\n`);
 
 	const rows = filesUnder(out).map((file) => {
 		const [source, tools] = origin(file, shellCommit);

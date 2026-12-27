@@ -81,6 +81,24 @@ test('a restart\'s save is put among the game\'s saves, and the engine is told t
 	assert.ok(![...started.files.keys()].some((path) => path.includes('save/')));
 });
 
+test('where the page is older than what is published, it is loaded anew before anything is downloaded; where it cannot be, the game starts as it is', async () => {
+	const run = async (newer, renews) => {
+		const asked = [], loads = [];
+		let started;
+		const engine = async () => ({ bytes: 1, newer, load: async () => 'the engine' });
+		await createLauncher({ games: GAMES, engine, load: async (url) => { loads.push(url); return new Uint8Array(1); }, unzip: async () => [], start: async (x) => { started = x; }, show: screen(), renew: (what) => { asked.push(what); return renews; } }).start('hc', { save: null });
+		return { asked, loads, started };
+	};
+	const renewed = await run('bbb', true);
+	assert.deepEqual(renewed.asked, [{ entry: 'hc', save: null, version: 'bbb' }]);
+	assert.deepEqual(renewed.loads, []);
+	assert.equal(renewed.started, undefined);
+	assert.ok((await run('bbb', false)).started);
+	const same = await run('', true);
+	assert.deepEqual(same.asked, []);
+	assert.ok(same.started);
+});
+
 test('the engine\'s files of a game are its script, its engine and every library that game asks for', () => {
 	assert.deepEqual(engineFiles(game('hc')), ['./xash3d/raw.js', './xash3d/xash.wasm', './xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
 		'./hlsdk/dlls/hl_emscripten_wasm32.wasm', './hlsdk/cl_dlls/client_emscripten_wasm32.wasm']);

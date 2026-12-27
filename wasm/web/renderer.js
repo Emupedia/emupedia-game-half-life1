@@ -13,6 +13,7 @@ export const rendererOf = (value) => (RENDERERS.choices.some((c) => c.value === 
 /** The saved game of a restart: written for it, and removed as soon as it has been taken up. */
 export const RESTART_SAVE = '_restart';
 const KEY = 'half-life.restart'; // what a restart leaves for the page that comes up (sessionStorage: this tab, this visit)
+const UPDATED = 'half-life.updated'; // the published version of the page that this tab has loaded itself anew for
 
 /** Removes the saved game of a restart from the game folder's saves. */
 export function removeRestartSave(FS, folder) {
@@ -29,6 +30,7 @@ const toText = (bytes) => {
 	return btoa(text);
 };
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const keepRestart = (store, entry, save) => store.setItem(KEY, JSON.stringify({ entry, save: save ? toText(save) : null }));
 
 /** Starts the running game again, so that it starts with the renderer that is kept. Answers false, leaving the game as it is, when a game is being played and cannot be saved now.
  *  engine: the running engine (command, cvar, FS); store: a Storage that lasts over a reload; flush(): what must be kept is kept; reload(): loads the page anew. */
@@ -45,11 +47,25 @@ export async function restartGame({ entry, folder, engine, store, flush, reload 
 		removeRestartSave(engine.FS, folder);
 	}
 	try {
-		store.setItem(KEY, JSON.stringify({ entry, save: save && toText(save) }));
+		keepRestart(store, entry, save);
 	} catch {
 		return false; // the place could not be kept over the reload
 	}
 	await flush();
+	reload();
+	return true;
+}
+
+/** A publish since the page was loaded (engine-files.js): loads the page anew, which takes up the same entry as after a change of renderer. Once for each published version, so that a page that still comes up
+ *  as the old one starts as it is instead of loading itself for ever. Answers false, doing nothing, where that was done already or the browser keeps nothing. */
+export function restartForUpdate({ entry, save, version, store, reload }) {
+	try {
+		if (store.getItem(UPDATED) === version) return false;
+		store.setItem(UPDATED, version);
+		keepRestart(store, entry, save);
+	} catch {
+		return false;
+	}
 	reload();
 	return true;
 }

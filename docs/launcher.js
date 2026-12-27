@@ -35,7 +35,7 @@ const BIG_ZIP = 10 * 1048576;
 const NO_ENGINE = async () => ({ bytes: 0, load: async () => undefined });
 
 /** show is how the page is told what happens: progress(loaded, total), waiting() (nothing to count for now), status(text), error(message), busy(boolean). */
-export function createLauncher({ games, load, unzip, start, show, forget = async () => {}, engine = NO_ENGINE, now }) {
+export function createLauncher({ games, load, unzip, start, show, forget = async () => {}, engine = NO_ENGINE, now, renew = () => false }) {
 	let busy = false;
 
 	return {
@@ -49,6 +49,8 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 			try {
 				show.status('Downloading…');
 				const parts = await engine(game);
+				// published since this page was loaded: the page is loaded anew and takes up this entry (app.js), where that can be
+				if (parts.newer && renew({ entry: id, save, version: parts.newer })) return;
 				const files = new Map(), total = parts.bytes + ENGINE_EXTRAS.bytes + totalBytes(game);
 				// what is there of everything that the game needs, on the bar and in words under it
 				const meter = createMeter(total, now);
