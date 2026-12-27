@@ -1,0 +1,89 @@
+The software renderer drew the world about half as bright as the WebGL one, and the game bar's Brightness and Gamma did next to nothing with it: a texture could not be made brighter than itself
+(WebGL lights a surface up to twice that, gl_overbright), and only the darkest third of the light went through the gamma table. A surface is now lit as ref_gl lights it: the mean of the channels,
+at two thirds, through the table that the two sliders make, and up to twice the texture. The world's surfaces alone: models, sprites and the menu are as they were.
+
+diff --git a/ref/soft/r_surf.c b/ref/soft/r_surf.c
+--- a/ref/soft/r_surf.c
++++ b/ref/soft/r_surf.c
+@@ -193,7 +193,8 @@
+ 	{
+ 		smax = ( info->lightextents[0] * 3 / sample_size ) + 1;
+ 		size = smax * tmax;
+-		memset( blocklights, 0xff, sizeof( uint ) * size );
++		for( i = 0; i < size; i++ )
++			blocklights[i] = 16 << 8; // unlit: the texture as it is
+ 		return;
+ 	}
+ 
+@@ -219,22 +220,13 @@
+ 	if( surf->dlightframe == tr.framecount )
+ 		R_AddDynamicLights( surf );
+ 
+-	// bound, invert, and shift
++	// as ref_gl lights a surface: the light as 0..1023 (the mean of its channels), at two thirds, through the gamma table, and at the top twice the texture as it is (overbright)
+ 	for( i = 0; i < size; i++ )
+ 	{
+-		if( blocklights[i] < 65280 )
+-			t = LightToTexGamma( blocklights[i] >> 6 ) << 6;
+-		else
+-			t = (int)blocklights[i];
+-
+-		t = bound( 0, t, 65535 * 3 );
+-		t = t / 2048 / 3; // (255*256 - t) >> (8 - VID_CBITS);
+-
+-		// if (t < (1 << 6))
+-		// t = (1 << 6);
+-		t = t << 8;
+-
+-		blocklights[i] = t;
++		uint light = ( blocklights[i] / 3 ) >> 6;
++
++		light = LightToTexGamma( Q_min( light * 171 >> 8, 1023 ));
++		blocklights[i] = light << 3; // 32 levels of the lightmaps' colour map, the 16th of which is the texture as it is
+ 	}
+ }
+ 
+@@ -506,7 +498,7 @@
+ 
+ // =============================================================================
+ 
+-#define BLEND_LM( pix, light ) vid.colormap[( pix >> 3 ) | (( light & 0x1f00 ) << 5 )] | ( pix & 7 );
++#define BLEND_LM( pix, light ) vid.lightcolormap[( pix >> 3 ) | (( light & 0x1f00 ) << 5 )] | ( pix & 7 );
+ 
+ /*
+ ================
+diff --git a/ref/soft/r_local.h b/ref/soft/r_local.h
+--- a/ref/soft/r_local.h
++++ b/ref/soft/r_local.h
+@@ -131,6 +131,7 @@
+ {
+ 	pixel_t      *buffer;                           // invisible buffer
+ 	pixel_t      colormap[32 * 8192];               // 8192 * light levels
++	pixel_t      lightcolormap[32 * 8192];          // the lightmaps' own: up to twice the colour (level 16 is the colour itself)
+ 	// pixel_t                 *alphamap;              // 256 * 256 translucency map
+ #ifdef SEPARATE_BLIT
+ 	pixel_t      screen_minor[256];
+diff --git a/ref/soft/r_glblit.c b/ref/soft/r_glblit.c
+--- a/ref/soft/r_glblit.c
++++ b/ref/soft/r_glblit.c
+@@ -559,6 +559,20 @@
+ 
+ 			vid.colormap[index2 | index1] = major << 8 | ( minor & 0xFF );
+ 		}
++		for( j = 0; j < 32; j++ )
++		{
++			unsigned int index2 = j << 13;
++			unsigned int major, minor;
++			r = Q_min( r1 * j / 16, MASK( 5 ));
++			g = Q_min( g1 * j / 16, MASK( 6 ));
++			b = Q_min( b1 * j / 16, MASK( 5 ));
++			major = ((( r >> 2 ) & MASK( 3 )) << 5 ) | (((( g >> 3 ) & MASK( 3 )) << 2 )) | ((( b >> 3 ) & MASK( 2 )));
++
++			// save minor GBRGBRGB
++			minor = MOVE_BIT( r, 1, 5 ) | MOVE_BIT( r, 0, 2 ) | MOVE_BIT( g, 2, 7 ) | MOVE_BIT( g, 1, 4 ) | MOVE_BIT( g, 0, 1 ) | MOVE_BIT( b, 2, 6 ) | MOVE_BIT( b, 1, 3 ) | MOVE_BIT( b, 0, 0 );
++
++			vid.lightcolormap[index2 | index1] = major << 8 | ( minor & 0xFF );
++		}
+ 	}
+ 
+ 	for( i = 0; i < 1024; i++ )

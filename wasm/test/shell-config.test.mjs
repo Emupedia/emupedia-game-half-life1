@@ -429,12 +429,16 @@ test('the touch controls are a control of the settings model, once', () => {
 	assert.equal(o.stage.model.split('id="touchmode"').length - 1, 1);
 });
 
-// the Video section as Raptor's has it: what draws (shown, not chosen), the frame rate, the shape of the picture, and the game's own Brightness and Gamma (0 to 100 of the engine's ranges,
+// the Video section as Raptor's has it: what draws, the frame rate, the shape of the picture, and the game's own Brightness and Gamma (0 to 100 of the engine's ranges,
 // which are 0 to 3 and 1.8 to 3, as the sliders of the in-game Video options have them)
-test('the game has an Aspect ratio, and shows that it is drawn by WebGL 2', () => {
-	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null });
+test('the game has an Aspect ratio, and a Renderer to choose: WebGL 2 or the software one, the page being told when another is picked', () => {
+	const picked = [];
+	const o = halfLifeShell({ canvas: {}, engine: fakeEngine(), settingsText: () => null, onRenderer: (value) => picked.push(value) });
 	assert.equal(o.aspect, true);
-	assert.equal(o.picture.renderer, 'WebGL 2');
+	assert.deepEqual(o.picture.renderer.choices.map((c) => c.label), ['WebGL 2', 'Software']);
+	assert.equal(o.picture.renderer.dflt, 'webgl2');
+	o.picture.renderer.set('soft');
+	assert.deepEqual(picked, ['soft']);
 });
 
 test('the Frame rate is the display rate (the engine waits for the screen: gl_vsync) or a number of pictures a second at most (fps_max, with gl_vsync off), and the display rate is the start', () => {

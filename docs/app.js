@@ -1,11 +1,12 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
-import { ANIMATED_TITLE, DATA_BASE, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from './games.js';
+import { ANIMATED_TITLE, DATA_BASE, ENGINE_EXTRAS, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from './games.js';
 import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
-import { startEngine } from './engine.js';
-import { loadEngine } from './engine-files.js';
+import { engineFiles, startEngine } from './engine.js';
+import { removeRestartSave, rendererOf, RENDERERS, restartGame, takeRestart } from './renderer.js';
+import { engineSizes, planEngine } from './engine-files.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
 import { createSettings, readStored, writeStored } from './settings.js';
@@ -76,10 +77,30 @@ const shell = createCanvasShell({
 		settingsText: () => settings?.text(`${folder}/config.cfg`) ?? null,
 		halt: () => settings?.halt(),
 		keys,
-		data
+		data,
+		onRenderer: () => changeRenderer()
 	}),
 	mount
 });
+
+// ---- the renderer (renderer.js): what the player chose is in the shell's prefs; the engine takes it as it starts, so a running game is saved, and the page loaded anew, for another one
+
+const chosenRenderer = () => rendererOf(shell.prefs.get('renderer', RENDERERS.dflt));
+let renderer = RENDERERS.dflt; // the one that the game was started with
+let entry = null; // and the entry that is played
+
+async function changeRenderer() {
+	if (!running || chosenRenderer() === renderer) return; // no game yet: the next one starts with what is chosen
+	const restarted = await restartGame({
+		entry, folder, engine: running, store: sessionStorage,
+		flush: async () => {
+			running.saveSettings();
+			await saves.flush();
+		},
+		reload: () => shell.core.reload()
+	});
+	if (!restarted) shell.core.toast('The game cannot be saved now: the renderer changes when it next starts.', 6000);
+}
 // The shell's own listeners are on the window now and the engine's come when a game starts: from here the engine hears the resizes of the window once the window has been quiet
 // (a drag of its edge costs it a rebuild of the menu's fonts at every few steps otherwise, see resize-guard.js).
 quietResize();
@@ -162,10 +183,12 @@ const stopFilms = () => document.querySelectorAll('video').forEach((video) => vi
 
 // each entry is made as a button of the game's own menu is (landing-menu.js): its name with the letter of its hotkey underlined, and a few words beside it in grey
 const hotkeys = hotkeysOf(GAMES.map((game) => game.name));
+// the size said of an entry is everything that it needs before it can be seen, as the bar under the menu counts it: the engine (once its size is read) as well as the game's data
+const noteOf = (game, engine = 0) => game.disabled || `${game.about} (${sizeLabel(engine + ENGINE_EXTRAS.bytes + totalBytes(game))})`;
 GAMES.forEach((game, index) => {
-	const note = game.disabled || `${game.about} (${sizeLabel(totalBytes(game))})`;
-	menu.append(menuItem(document, { id: game.id, name: game.name, note, disabled: game.disabled }, hotkeys[index]));
+	menu.append(menuItem(document, { id: game.id, name: game.name, note: noteOf(game), disabled: game.disabled }, hotkeys[index]));
 });
+engineSizes(GAMES.map((game) => engineFiles(game))).then((sizes) => menu.querySelectorAll('.note').forEach((note, index) => { note.textContent = noteOf(GAMES[index], sizes[index]); }));
 // and the sound that a button of the game's menu makes when it is pressed, at the volume of the game bar's Master and of the engine's own Sound FX (0.7 until the game says otherwise)
 const menuSound = createMenuSound({ url: MENU_SOUND.url, volume: () => 0.7 * Math.min(1, Math.max(0, Number(shell.prefs.get('volume', '80')) / 100)) });
 menuSound.prime();
@@ -212,7 +235,12 @@ const launcher = createLauncher({
 	},
 	unzip: readZip,
 	forget: forgetFile,
-	start: ({ game, files }) => {
+	engine: (game) => {
+		renderer = chosenRenderer(); // of this start: what is fetched and what the engine is given
+		return planEngine(engineFiles(game, renderer));
+	},
+	start: ({ game, files, engine, load }) => {
+		entry = game.id;
 		stopFilms();
 		pageTitle?.stop();
 		pageTitle = bindPageTitle(document, game.series);               // (the engine names the page after the game's own title: Half-Life: in front of a mod of Half-Life)
@@ -232,18 +260,25 @@ const launcher = createLauncher({
 		const text = (path) => new TextDecoder().decode(fileOf(files, folder, path) ?? new Uint8Array(0));
 		const lists = { actions: parseActions(text('gfx/shell/kb_act.lst')), defaults: entryDefaults(text('gfx/shell/kb_def.lst'), text('default.cfg')) };
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
-		return loadEngine().then((engine) => startEngine({
+		return startEngine({
 			...engine, // the factory and the address of each of its files, all of one build (engine-files.js)
 			game,
 			files,
 			canvas,
 			saves,
 			settings,
+			renderer,
+			load,
+			// Apply in the game's Video modes: kept as the game bar's choice is, and acted on once the engine has finished the command that said it
+			onRenderer: (name) => {
+				shell.prefs.set('renderer', rendererOf(name));
+				setTimeout(changeRenderer, 0);
+			},
 			onStop: () => {
 				shell.stop();
 				shell.core.reload();
 			}
-		})).then((started) => {
+		}).then((started) => {
 			running = started;
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
 			shell.picture.apply();                      // the engine is up: it is asked for the Scale the player chose (1x asks nothing)
@@ -254,6 +289,14 @@ const launcher = createLauncher({
 			if (settings?.text(`${folder}/touch.cfg`)) engine.command('touch_list');   // and to load the touch file the page kept: by itself it does that only when it draws the touch controls
 			const rawInput = shell.prefs.get('rawinput', null);   // Raw input (Mouse controls) as it was last said: what the player chose before this engine was up reaches its m_rawinput now
 			if (rawInput !== null) engine.command(`m_rawinput ${rawInput}`);
+			if (load) {                                   // the save of a restart is removed once the game has taken it up
+				const taken = setInterval(() => {
+					if (started.cvar('host_serverstate') !== 2) return;
+					clearInterval(taken);
+					removeRestartSave(started.FS, folder);
+					saves.changed();
+				}, 500);
+			}
 		}, (error) => {
 			shell.stop();
 			throw error;
@@ -294,5 +337,7 @@ if (reason) {
 	for (const button of menu.querySelectorAll('button')) button.disabled = true;
 	showError(reason);
 } else {
+	const restart = takeRestart(sessionStorage); // (a change of renderer loaded the page anew: the game goes on)
 	playIntro();
+	if (restart) launcher.start(restart.entry, { save: restart.save });
 }

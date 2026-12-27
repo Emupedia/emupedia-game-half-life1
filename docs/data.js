@@ -13,12 +13,13 @@ async function openCache(env) {
 }
 
 // the promise, unless nothing comes of it for ms
-const within = (promise, ms) => new Promise((resolve, reject) => {
+export const within = (promise, ms) => new Promise((resolve, reject) => {
 	const timer = setTimeout(() => reject(new Error(`stalled: nothing arrived for ${Math.ceil(ms / 1000)} seconds`)), ms);
 	promise.then(resolve, reject).finally(() => clearTimeout(timer));
 });
 
-async function receive(response, onProgress, stallMs) {
+/** The bytes of a response, saying how many have come as they come; given up when nothing arrives for stallMs. */
+export async function receive(response, onProgress, stallMs) {
 	if (!response.body) return new Uint8Array(await response.arrayBuffer());
 
 	const reader = response.body.getReader(), chunks = [];
@@ -61,7 +62,7 @@ export async function loadFile(url, expected, onProgress, env = globalThis) {
 		if (hit) {
 			const data = new Uint8Array(await hit.arrayBuffer());
 			if (!(await wrong(data, expected, env))) {
-				onProgress(bytes);
+				onProgress(bytes, { kept: true }); // (not downloaded: the meter must not count it as speed)
 				return data;
 			}
 		}
