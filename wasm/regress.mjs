@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pack } from './pack-web.mjs';
-import { parseBuild, report, verdict } from './regress/analyze.mjs';
+import { parseBuild, report, resultsOf, verdict } from './regress/analyze.mjs';
 import { dataFor } from './regress/data.mjs';
 import { serveSite } from './regress/browser.mjs';
 import { entryMaps, SUITES } from './regress/suites.mjs';
@@ -110,7 +110,7 @@ async function main() {
 	}
 	console.log('\nslowest steps:');
 	for (const step of [...took].sort((a, b) => b.seconds - a.seconds).slice(0, 8)) console.log(`  ${Math.round(step.seconds)} s  ${step.text}`);
-	for (const build of ctx.candidates) console.log(`${build.name}: ${verdict(results.filter((r) => r.build === build.name)).word}`);
+	for (const build of ctx.candidates) console.log(`${build.name}: ${verdict(resultsOf(results, build.name)).word}`);
 	console.log(`report: ${path.join(out, 'report.md')}`);
 }
 
