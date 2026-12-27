@@ -144,7 +144,7 @@ test('the stored settings of an entry are written and read without its game, wit
 	const storage = fakeStorage();
 	writeStored('hc', { 'valve/config.cfg': CONFIG, 'valve/opengl.cfg': OPENGL }, storage);
 	assert.deepEqual(readStored('hc', storage), { 'valve/config.cfg': CONFIG, 'valve/opengl.cfg': OPENGL });
-	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 3);
+	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 4);
 	assert.deepEqual(readStored('uplink', storage), {});
 });
 
@@ -229,7 +229,7 @@ test('a stored copy of version 2 with the old movement keys starts with the page
 	assert.equal(readStored('hc', storage)['valve/config.cfg'], written(`${NEW_MOVEMENT.join('\r\n')}\r\nsensitivity "7"`));
 	const got = applied(make('hc', { storage }).settings);
 	assert.equal(got['valve/config.cfg'], written(`${NEW_MOVEMENT.join('\r\n')}\r\nsensitivity "7"`));
-	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 3);                  // (kept at once: it is done once)
+	assert.equal(JSON.parse(storage.values.get(settingsKey('hc'))).version, 4);                  // (kept at once: it is done once)
 	assert.equal(JSON.parse(storage.values.get(settingsKey('hc')))['valve/config.cfg'], got['valve/config.cfg']);
 });
 
@@ -255,4 +255,23 @@ test('the touch file is kept as the other settings are: the touch sensitivity an
 	const TOUCH = written('touch_yaw "200"');
 	settings.keep(fakeFS({ '/rodir/valve/touch.cfg': TOUCH }));
 	assert.equal(applied(make('hc', { storage }).settings)['valve/touch.cfg'], TOUCH);
+});
+
+// Version 4: VBO became the renderer's default (recipe/patches/ref-webgl-vbo-default.patch).  The page had written gl_vbo "0", the old default, into the graphics settings of everyone who played, and it is
+// not a choice; so it is dropped once, and what the player sets after that stays.
+const OLD_VBO = written('gl_overbright "1"\r\ngl_vbo "0"\r\ngl_vbo_detail "0"');
+const WITHOUT_VBO = written('gl_overbright "1"\r\ngl_vbo_detail "0"');
+
+test('a gl_vbo saved before VBO was the default is dropped once, so the renderer\'s default counts; the other graphics settings stay', () => {
+	const storage = withStored({ 'valve/opengl.cfg': OLD_VBO, version: 3 });
+	assert.equal(readStored('hc', storage)['valve/opengl.cfg'], WITHOUT_VBO, 'an export reads it so');
+	assert.equal(applied(make('hc', { storage }).settings)['valve/opengl.cfg'], WITHOUT_VBO);
+	assert.equal(JSON.parse(storage.values.get(settingsKey('hc')))['valve/opengl.cfg'], WITHOUT_VBO, 'and it is kept so');
+});
+
+test('after that, VBO switched off by the player stays off', () => {
+	const storage = withStored({ 'valve/opengl.cfg': OLD_VBO, version: 3 });
+	applied(make('hc', { storage }).settings);                                   // the first visit after the change
+	make('hc', { storage }).settings.keep(fakeFS({ '/rodir/valve/opengl.cfg': OLD_VBO }));
+	assert.equal(applied(make('hc', { storage }).settings)['valve/opengl.cfg'], OLD_VBO);
 });

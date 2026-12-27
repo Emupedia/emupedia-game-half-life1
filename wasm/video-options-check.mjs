@@ -84,17 +84,39 @@ const click = async (x, y) => {
 	await sleep(1200);
 };
 
+/** Loads the page and starts one of its games; resolves when the game has drawn for a few seconds. */
+const start = async (game) => {
+	await chrome.navigate(url);
+	await chrome.waitFor(`document.querySelector('.menu button[data-id="${game}"]')`, 30000, 'the menu');
+	await chrome.evaluate(`(() => { window.__mod = null; const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+	await chrome.evaluate(`document.querySelector('.menu button[data-id="${game}"]').click()`, { userGesture: true });
+	await chrome.waitFor(`window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${game} running`);
+	await sleep(6000);
+};
+/** Holds one of the engine's + commands for a while. */
+const hold = async (action, ms) => { await command(`+${action}`, ms); await command(`-${action}`, 400); };
+/** The view as it is, held still by a pause, drawn without VBO and with it: the two pictures have to be the same. */
+const bothWays = async (name, file) => {
+	await command('pause', 1500);
+	await command('gl_vbo 0', 2500);
+	const off = await look(`${file}-off`);
+	await command('gl_vbo 1', 3500);
+	const on = await look(`${file}-vbo`);
+	await command('pause', 800);
+	await same(`VBO draws ${name} as without it`, on, off);
+};
+
 try {
 	await chrome.send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch {}` });
-	await chrome.navigate(url);
-	await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
-	await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
-	await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
+	// how many WebGL buffers are alive (for the check that a map's are freed)
+	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__buffers = 0; { const p = WebGL2RenderingContext.prototype, make = p.createBuffer, drop = p.deleteBuffer;
+		p.createBuffer = function () { window.__buffers++; return make.call(this); };
+		p.deleteBuffer = function (b) { if (b) window.__buffers--; return drop.call(this, b); }; }` });
 	const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);
 	try {
-		await chrome.waitFor(`window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${entry} running`);
-		await sleep(6000);
+		await start(entry);
+		check('a game starts with VBO on when the player has not chosen', await cvar('gl_vbo') === 1, `gl_vbo ${await cvar('gl_vbo')}`);
 
 		// what the view looks like without VBO, with overbrights (as the game starts) and without: what VBO has to draw too
 		await command('gl_vbo 0'); await command('gl_overbright 1', 3000);
@@ -141,17 +163,115 @@ try {
 		const mode1 = await brightness('view-mode-1');
 		check('gl_vbo_overbrightmode 1 does not stop the game, and lights the view the same', await stillDrawing() && !errors().length && Math.abs(mode1 - bright.light) < bright.light * 0.02, errors()[0]?.slice(0, 80) || `${mode1.toFixed(1)} against ${bright.light.toFixed(1)}`);
 
-		// a ticked box is kept: tick Use VBO on the screen (it is off again after this, so set it off first), then load the page again and start the game
-		await command('gl_vbo_overbrightmode 0'); await command('gl_vbo 0', 2000);
+		// an unticked box is kept (ticked is the default): untick Use VBO on the screen, then load the page again and start the game
+		await command('gl_vbo_overbrightmode 0'); await command('gl_vbo 1', 2000);
 		await tick(BOXES.find((b) => b.cvar === 'gl_vbo').y);
 		await sleep(8000);                                                            // (the page keeps the engine's files a little after they are written)
-		await chrome.navigate(url);
-		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
-		await chrome.evaluate(`(() => { window.__mod = null; const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
-		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
-		await chrome.waitFor(`window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 480000, `${entry} running again`);
-		await sleep(6000);
-		check('Use VBO is still ticked after the page is loaded again', await cvar('gl_vbo') === 1 && !errors().length, `gl_vbo ${await cvar('gl_vbo')}`);
+		await start(entry);
+		check('Use VBO is still unticked after the page is loaded again', await cvar('gl_vbo') === 0 && !errors().length, `gl_vbo ${await cvar('gl_vbo')}`);
+
+		// VBO is what every player draws with, so more than the walls of the first view: the Retail game's moving tram, its own maps, water, the flashlight and bullet marks
+		await start('hl1');
+		await command('sv_cheats 1');
+		await command('map c0a0', 15000);
+		await bothWays('the moving tram of the first map', 'tram');
+		// (c1a1a has broken and flickering lights, c2a5 is outdoors under the sky, c4a1 is on the other world)
+		for (const map of ['c1a0', 'c1a1a', 'c1a2', 'c2a1', 'c2a5', 'c3a1', 'c4a1']) {
+			await command(`map ${map}`, 12000);
+			await bothWays(`the start of ${map}`, map);
+		}
+		await command('map c1a0', 12000);
+		await command('impulse 101', 2500);                                           // (every weapon and the suit, which the flashlight needs)
+		await hold('left', 700);
+		await command('impulse 100', 1500);
+		await bothWays('a wall in the flashlight', 'flashlight');
+		await command('weapon_9mmhandgun', 1500);
+		await hold('attack', 1500);
+		await sleep(1500);
+		await bothWays('bullet marks', 'decals');
+		// (over the largest pool of a map of the Blast Pit, looking down at it: there is no spot the game would bring a new player to in a few steps)
+		await command('map c1a4g', 12000);
+		await command('sv_enttools_enable 1'); await command('noclip');
+		await command('ent_fire 1 set origin "909 -599 -3620"', 1500);
+		await hold('lookdown', 500);
+		await bothWays('water', 'water');
+		await command('ent_fire 1 set origin "909 -599 -3840"', 1500);
+		await hold('lookup', 250);
+		// under water there is fog.  The buffers lay it once, as fog is; without them the engine draws three passes that each have some of it, and only comes near the colour: so the pictures are alike with fog off,
+		// and close with it on
+		await command('pause', 1500);
+		const under = async (name, fog) => {
+			await command(`gl_fog ${fog}`);
+			await command('gl_vbo 0', 2500);
+			const off = await look(`${name}-off`);
+			await command('gl_vbo 1', 3500);
+			return { off, on: await look(`${name}-vbo`) };
+		};
+		const clear = await under('underwater-no-fog', 0);
+		await same('VBO draws the view under water as without it (fog off)', clear.on, clear.off);
+		const fogged = await under('underwater', 1);
+		const apart = await difference(fogged.on.png, fogged.off.png);
+		check('and in the fog the two are close, and the fog is there', apart < 4 && Math.abs(fogged.on.light - fogged.off.light) < fogged.off.light * 0.04 && Math.abs(fogged.on.light - clear.on.light) > 10,
+			`brightness ${fogged.on.light.toFixed(1)} with VBO, ${fogged.off.light.toFixed(1)} without, ${clear.on.light.toFixed(1)} with no fog; pixels differ by ${apart.toFixed(2)}`);
+		await command('pause', 800);
+
+		// a map's buffers are freed when the next one is loaded: a long game would otherwise fill the graphics card
+		const buffers = [];
+		for (let i = 0; i < 3; i++) {
+			await command('map c2a1', 10000);
+			await command('map c1a0', 10000);
+			buffers.push(await chrome.evaluate('window.__buffers'));
+		}
+		check('loading maps again and again leaves no buffers behind', buffers[2] <= buffers[0] + 4, `${buffers.join(' -> ')} buffers`);
+		check('nothing stopped the game', await stillDrawing() && !errors().length, errors()[0]?.slice(0, 80) || '');
+
+		// bullet marks on the see-through gate at Hazard Course's start.  A mark is too few pixels to move a mean, so the pixels that change around the crosshair are counted
+		await start('hc');
+		await command('sv_cheats 1');
+		const changed = (a, b) => chrome.evaluate(`(async () => {
+			const read = async (png) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(${WIDTH / 2 - 100}, ${HEIGHT / 2 - 100}, 200, 200).data; };
+			const x = await read('${a.png}'), y = await read('${b.png}');
+			let n = 0; for (let p = 0; p < x.length; p += 4) if (Math.abs(0.299 * (x[p] - y[p]) + 0.587 * (x[p + 1] - y[p + 1]) + 0.114 * (x[p + 2] - y[p + 2])) > 20) n++;
+			return n;
+		})()`);
+		const held = async (name) => { await command('pause', 2000); const picture = await look(name); await command('pause', 800); return picture; };
+		// the gate, then shot at beside its middle post, with VBO as given while shooting; returns the view before and after
+		const shoot = async (vbo, file) => {
+			await command(`gl_vbo ${vbo}`, 1500);
+			await command('map t0a0', 10000);
+			await command('impulse 101', 2500);
+			await command('weapon_9mmhandgun', 1500);
+			await hold('right', 60);
+			const clean = await held(`${file}-before`);
+			await command('+attack', 3000);
+			await command('-attack', 3000);
+			return { clean, marked: await held(`${file}-after`) };
+		};
+		const other = async (vbo, file) => { await command(`gl_vbo ${vbo}`, 1500); return held(file); };
+
+		const withIt = await shoot(1, 'grate-shot-with-vbo');
+		const without = await other(0, 'grate-shot-with-vbo-then-off');
+		const marked = await changed(withIt.clean, without);
+		check('shooting the gate leaves a mark', marked > 200, `${marked} pixels changed around the crosshair`);
+		const painted = await changed(withIt.marked, without);
+		check('a mark on a grate is cut to its bars with VBO as without it', painted < 40, `${painted} pixels differ around the crosshair`);
+
+		const offShot = await shoot(0, 'grate-shot-without-vbo');
+		const switchedOn = await other(1, 'grate-shot-without-vbo-then-on');
+		const lost = await changed(offShot.marked, switchedOn);
+		check('a mark made before VBO was switched on is still there', lost < 40 && await changed(offShot.clean, switchedOn) > 200, `${lost} pixels differ around the crosshair`);
+		check('nothing stopped the game on the gate', await stillDrawing() && !errors().length, errors()[0]?.slice(0, 80) || '');
+
+		// the other two games of the page, at their own starts
+		for (const game of ['uplink', 'dayone']) {
+			await start(game);
+			check(`${game} starts with VBO on`, await cvar('gl_vbo') === 1 && !errors().length, errors()[0]?.slice(0, 80) || '');
+			// (a demo opens on a black screen that fades in: two black pictures would be alike whatever is drawn)
+			let light = 0;
+			for (let i = 0; i < 30 && light < 5; i++) { await sleep(2000); light = await brightness(`${game}-waiting`); }
+			check(`${game} shows its first view`, light >= 5, `brightness ${light.toFixed(1)}`);
+			await bothWays(`the start of ${game}`, game);
+		}
 	} finally { clearInterval(awake); }
 } finally { await chrome.close(); site.close(); }
 process.exit(failed ? 1 : 0);

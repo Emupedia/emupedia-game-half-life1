@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Rebuilds the engine of the webxash3d-fwgs 1.2.2 build (xash.wasm, raw.js and the libraries beside them) with the sound smoothing
 # restored, functions to read a key's binding and a cvar, a cheaper blur for the menu's fonts, the old button pictures drawn right, text for the menu's buttons with the underline and the big heading of the pictures, a switch for its animated
-# title, an arrow that its menu draws while the page holds the mouse, a main menu without the Previews button and a Configuration screen without Update, no line under a lit button, the sliders of its Video options and Audio screens that follow the cvars, the boxes of Video options usable with the web renderer, no darkening with VBO: every patch of patches/ (engine-cvar-export.patch, engine-key-binding-export.patch, engine-sound-smoothing.patch, mainui-audio-live.patch, mainui-banner-travel.patch,
-# mainui-button-art.patch, mainui-font-blur.patch, mainui-font-cell-bottom.patch, mainui-menu-text.patch, mainui-no-previews.patch, mainui-no-update.patch, mainui-software-cursor.patch, mainui-title-switch.patch, mainui-underline-heading.patch, ref-webgl-vbo-overbright.patch, mainui-video-options-webgl.patch, engine-glconfig-write.patch, mainui-video-options-live.patch) is applied to a copy of the engine source before it is compiled. It is the
+# title, an arrow that its menu draws while the page holds the mouse, a main menu without the Previews button and a Configuration screen without Update, no line under a lit button, the sliders of its Video options and Audio screens that follow the cvars, the boxes of Video options usable with the web renderer, no darkening with VBO, VBO's later fixes and VBO on by default: every patch of patches/ (engine-cvar-export.patch, engine-key-binding-export.patch, engine-sound-smoothing.patch, mainui-audio-live.patch, mainui-banner-travel.patch,
+# mainui-button-art.patch, mainui-font-blur.patch, mainui-font-cell-bottom.patch, mainui-menu-text.patch, mainui-no-previews.patch, mainui-no-update.patch, mainui-software-cursor.patch, mainui-title-switch.patch, mainui-underline-heading.patch, ref-webgl-vbo-overbright.patch, ref-webgl-vbo-upstream-fixes.patch, ref-webgl-vbo-default.patch, mainui-video-options-webgl.patch, engine-glconfig-write.patch, mainui-video-options-live.patch) is applied to a copy of the engine source before it is compiled. It is the
 # xash3d-fwgs step of build-wasm.sh and nothing else: the same pinned container, Dockerfile and build date, from the same source
 # without a .git, so that, unpatched, it gives the files of the published 1.2.2 package again (see README.md).
 #
@@ -45,7 +45,7 @@ cp -r "$SRC" "$CTX/xash3d-fwgs"
 find "$CTX" -name .git -prune -exec rm -rf {} +
 
 if [ "$NAME" = patched ]; then
-  # every patch of the folder, in the order of their names (they touch different files)
+  # every patch of the folder, in the order of their names (of those that touch the same files, ref-webgl-vbo-upstream-fixes.patch goes on top of ref-webgl-vbo-overbright.patch)
   for patch in "$HERE"/patches/*.patch; do
     printf '\n== apply patches/%s\n' "$(basename "$patch")"
     (cd "$CTX/xash3d-fwgs" && git apply -p1 "$(winpath "$patch")")
