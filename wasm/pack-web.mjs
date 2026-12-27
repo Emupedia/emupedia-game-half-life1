@@ -34,7 +34,7 @@ const rebuiltRenderer = {
 	tools: rebuiltEngine.tools
 };
 const rebuiltSoftRenderer = {
-	source: 'this repository at f85aa0c8, optimised for speed where upstream builds for size (wasm/recipe/patches/engine-optimize-speed.patch), renderer from ref/soft with upstream\'s guard against a loop in a surface\'s decals that froze the page (wasm/recipe/patches/ref-soft-decal-loop.patch), and the world lit as the WebGL renderer lights it, with the game bar\'s Brightness and Gamma (wasm/recipe/patches/ref-soft-overbright.patch)',
+	source: 'this repository at f85aa0c8, optimised for speed where upstream builds for size (wasm/recipe/patches/engine-optimize-speed.patch), renderer from ref/soft with upstream\'s guard against a loop in a surface\'s decals that froze the page (wasm/recipe/patches/ref-soft-decal-loop.patch), and the world lit as the WebGL renderer lights it, with the game bar\'s Brightness and Gamma, lit colours rounded to the nearest step (wasm/recipe/patches/ref-soft-overbright.patch)',
 	tools: rebuiltEngine.tools
 };
 const gameBuild = { source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: rebuiltEngine.tools };
