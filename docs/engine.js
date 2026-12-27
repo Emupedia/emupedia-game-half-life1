@@ -3,12 +3,14 @@
 
 import { pauseWhenHidden, resumeOnClick } from './auto-pause.js';
 import { folderOf } from './games.js';
+import { RENDERERS } from './renderer.js';
 
-const LIBRARIES = {
+// the engine's own libraries, among them the one renderer that it is started with (renderer.js)
+const librariesOf = (renderer) => ({
 	'filesystem_stdio.wasm': './xash3d/filesystem_stdio.wasm',
-	'libref_webgl2.wasm': './xash3d/libref_webgl2.wasm',
+	[`libref_${renderer}.wasm`]: `./xash3d/libref_${renderer}.wasm`,
 	'cl_dlls/menu_emscripten_wasm32.wasm': './xash3d/libmenu.wasm'
-};
+});
 
 // the two libraries of each game folder's game: the engine asks for the server's by the name in the game's liblist.gam (hl.dll, opfor.dll)
 const GAME_LIBRARIES = {
@@ -16,8 +18,12 @@ const GAME_LIBRARIES = {
 	gearbox: { 'dlls/opfor_emscripten_wasm32.wasm': './hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm' }
 };
 
+/** Every file of the engine that this game needs: the script, the engine and the libraries it asks for. */
+export const engineFiles = (game, renderer = RENDERERS.dflt) => ['./xash3d/raw.js', './xash3d/xash.wasm', ...Object.values({ ...librariesOf(renderer), ...GAME_LIBRARIES[folderOf(game)] })];
+
 // -console: the engine opens its console on the ` key, which it keeps for that (key-names.js), and its main menu has Console.  +sv_cheats 1: cheats are on, set before the map is loaded
-export const engineArguments = (game) => ['-windowed', '-console', '-ref', 'webgl2', ...(folderOf(game) === 'valve' ? [] : ['-game', folderOf(game)]), '+sv_cheats', '1', '+map', game.map];
+// load: the saved game to take up instead of starting on the entry's map
+export const engineArguments = (game, { renderer = RENDERERS.dflt, load } = {}) => ['-windowed', '-console', '-ref', renderer, ...(folderOf(game) === 'valve' ? [] : ['-game', folderOf(game)]), '+sv_cheats', '1', ...(load ? ['+load', load] : ['+map', game.map])];
 
 
 // holds the engine back until the stored saves are in its file system
@@ -31,10 +37,10 @@ const restoreFirst = (saves) => (Module) => {
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, renderer = RENDERERS.dflt, load, onRenderer, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false, engine = null;
-		const libraries = { ...LIBRARIES, ...GAME_LIBRARIES[folderOf(game)] };
+		const libraries = { ...librariesOf(renderer), ...GAME_LIBRARIES[folderOf(game)] };
 		// where the engine writes the games it saves (saves.js keeps that folder across reloads)
 		const saveDir = `/rodir/${folderOf(game)}/save`;
 		const stop = () => {
@@ -110,7 +116,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 		};
 
 		const started = factory({
-			arguments: engineArguments(game),
+			arguments: engineArguments(game, { renderer, load }),
 			canvas,
 			dynamicLibraries: Object.keys(libraries),
 			locateFile: (name) => address(libraries[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name)),
@@ -120,7 +126,9 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 				fsSyncRequired: () => {
 					saves?.changed();
 					if (engine) settings?.changed(engine.FS);
-				}
+				},
+				// Apply in the game's Video modes, with another renderer (the engine patch engine-renderer-choice.patch)
+				rendererChosen: (name) => onRenderer?.(name)
 			},
 			onRuntimeInitialized() {
 				try {

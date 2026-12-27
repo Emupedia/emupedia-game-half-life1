@@ -31,6 +31,13 @@ test('loadFile uses the cache when the length matches', async () => {
 	assert.equal(web.calls.length, 1);
 });
 
+test('loadFile says of a file the browser had kept that it was not downloaded', async () => {
+	const caches = fakeCaches(), seen = [];
+	await loadFile(URL_, file(10), () => {}, { fetch: server(10).fetch, caches });
+	await loadFile(URL_, file(10), (...had) => seen.push(had), { fetch: server(10).fetch, caches });
+	assert.deepEqual(seen, [[10, { kept: true }]]);
+});
+
 test('loadFile downloads again when the cached length differs', async () => {
 	const caches = fakeCaches();
 	await loadFile(URL_, file(10), () => {}, { fetch: server(10).fetch, caches });

@@ -1,0 +1,29 @@
+Video modes: the renderer list shows the renderer that runs, and Apply with another one tells the page (page_renderer, engine-renderer-choice.patch), which starts the game again with it.
+The list wrote r_refdll at every press of an arrow and left it there on Cancel, so what it showed could differ from what drew the picture.
+
+diff --git a/3rdparty/mainui/menus/VideoModes.cpp b/3rdparty/mainui/menus/VideoModes.cpp
+--- a/3rdparty/mainui/menus/VideoModes.cpp
++++ b/3rdparty/mainui/menus/VideoModes.cpp
+@@ -169,8 +169,8 @@
+ 
+ void CMenuVidModes::GetRendererConfig()
+ {
+-	// get current _configured_ renderer
+-	const char *refdll = EngFuncs::GetCvarString( "r_refdll" );
++	// the renderer that runs: the page starts the engine with the one it keeps
++	const char *refdll = EngFuncs::GetCvarString( "r_refdll_loaded" );
+ 
+ 	if( !refdll[0] )
+ 	{
+@@ -275,6 +275,11 @@
+ 		EngFuncs::CvarSetValue( "vid_mode", currentModeIndex );
+ 		vidList.SetCurrentIndex( currentModeIndex );
+ 	}
++
++	// the renderer is chosen as the engine starts: the page keeps the choice and starts the game again with it
++	const char *chosen = renderersModel.GetShortName( renderers.GetCurrentValue( ));
++	if( stricmp( chosen, EngFuncs::GetCvarString( "r_refdll_loaded" )))
++		EngFuncs::ClientCmdF( false, "page_renderer %s\n", chosen );
+ 
+ 	if( !testMode )
+ 		Hide();

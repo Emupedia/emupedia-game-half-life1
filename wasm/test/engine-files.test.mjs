@@ -7,42 +7,68 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { loadEngine } from '../web/engine-files.js';
+import { engineSizes, planEngine } from '../web/engine-files.js';
 import { KEEP_ENGINE } from '../engine-hook.mjs';
 
-// a page that answers for version.json with `answer` and whose engine script, once added, defines the factory
-function fakePage(answer, factory = () => {}) {
-	const page = { asked: [], scripts: [], scope: {} };
-	page.fetchFile = async (url, how) => { page.asked.push([url, how]); return answer(); };
+// a page that answers for version.json with `answer` and for the engine's files with as many bytes as `sizes` says, and whose engine script, once added, defines the factory
+function fakePage(answer, factory = () => {}, sizes = {}) {
+	const page = { asked: [], scripts: [], made: [], scope: {} };
+	page.fetchFile = async (url, how) => {
+		page.asked.push([url, how]);
+		if (url === './version.json') return answer();
+		const name = url.replace(/^\.\//, '').split('?')[0];
+		return new Response(new Uint8Array(sizes[name] ?? 3));
+	};
 	page.addScript = async (src) => { page.scripts.push(src); page.scope.Xash3D = factory; };
+	page.objectURL = (blob) => { page.made.push([blob.type, blob.size]); return `blob:${page.made.length}`; };
 	return page;
 }
-const version = (engine) => () => ({ ok: true, json: async () => ({ engine }) });
+const version = (engine, files) => () => ({ ok: true, json: async () => ({ engine, files }) });
+const FILES = ['./xash3d/raw.js', './xash3d/xash.wasm'];
 
-test('the version is asked for past every cache, the engine script is loaded under it, and so is every file the engine asks for', async () => {
-	const factory = () => {};
-	const page = fakePage(version('a1b2c3'), factory);
-	const engine = await loadEngine(page);
+test('the engine\'s files are counted before any is fetched, then each is fetched once under the version and the engine is given what was fetched', async () => {
+	const factory = () => {}, sizes = { 'xash3d/raw.js': 5, 'xash3d/xash.wasm': 7 };
+	const page = fakePage(version('a1b2c3', sizes), factory, sizes);
+	const plan = await planEngine(FILES, page);
+	assert.equal(plan.bytes, 12);
 	assert.deepEqual(page.asked, [['./version.json', { cache: 'no-store' }]]);
-	assert.deepEqual(page.scripts, ['./xash3d/raw.js?v=a1b2c3']);
+
+	const had = [];
+	const engine = await plan.load((bytes) => had.push(bytes));
+	assert.deepEqual(page.asked.slice(1).map(([url]) => url), ['./xash3d/raw.js?v=a1b2c3', './xash3d/xash.wasm?v=a1b2c3']);
+	assert.equal(had.at(-1), 12);
+	assert.deepEqual([...had].sort((x, y) => x - y), had);
+	assert.deepEqual(page.made, [['text/javascript', 5], ['application/wasm', 7]]); // (a .wasm of another type would not be compiled as it streams)
+	assert.deepEqual(page.scripts, ['blob:1']);
 	assert.equal(engine.factory, factory);
-	assert.equal(engine.address('./xash3d/xash.wasm'), './xash3d/xash.wasm?v=a1b2c3');
-	assert.equal(engine.address('./hlsdk/dlls/hl_emscripten_wasm32.wasm'), './hlsdk/dlls/hl_emscripten_wasm32.wasm?v=a1b2c3');
+	assert.equal(engine.address('./xash3d/xash.wasm'), 'blob:2');
+	assert.equal(engine.address('./hlsdk/dlls/hl_emscripten_wasm32.wasm'), './hlsdk/dlls/hl_emscripten_wasm32.wasm?v=a1b2c3'); // one that was not fetched
 });
 
-test('where no version can be read, the files are asked for by their names and the game still starts', async () => {
+test('how much of the engine each game needs is read once for all of them, and is nothing where it cannot be', async () => {
+	const page = fakePage(version('v', { 'xash3d/raw.js': 5, 'xash3d/xash.wasm': 7 }));
+	assert.deepEqual(await engineSizes([FILES, ['./xash3d/xash.wasm']], page), [12, 7]);
+	assert.equal(page.asked.length, 1);
+	assert.deepEqual(await engineSizes([FILES], fakePage(() => { throw new Error('offline'); })), [0]);
+});
+
+test('where no version can be read, the files are asked for by their names, are not counted, and the game still starts', async () => {
 	for (const answer of [() => ({ ok: false, json: async () => ({}) }), () => { throw new Error('offline'); }, () => ({ ok: true, json: async () => { throw new SyntaxError('not JSON'); } }), version(undefined)]) {
 		const page = fakePage(answer);
-		const engine = await loadEngine(page);
-		assert.deepEqual(page.scripts, ['./xash3d/raw.js']);
-		assert.equal(engine.address('./xash3d/xash.wasm'), './xash3d/xash.wasm');
+		const plan = await planEngine(FILES, page);
+		assert.equal(plan.bytes, 0);
+		const engine = await plan.load(() => {});
+		assert.deepEqual(page.asked.slice(1).map(([url]) => url), ['./xash3d/raw.js', './xash3d/xash.wasm']);
+		assert.equal(engine.address('./xash3d/valve/x.wasm'), './xash3d/valve/x.wasm');
 	}
 });
 
-test('a script that does not load, or that defines no engine, is an error in words the player can act on', async () => {
+test('a file that cannot be fetched, a script that does not load or that defines no engine is an error in words the player can act on', async () => {
 	const words = /The game engine did not load\. Reload the page to try again\./;
-	await assert.rejects(loadEngine({ fetchFile: async () => ({ ok: false }), addScript: async () => { throw new Error('refused'); }, scope: {} }), words);
-	await assert.rejects(loadEngine({ fetchFile: async () => ({ ok: false }), addScript: async () => {}, scope: {} }), words);
+	const start = async (changes) => (await planEngine(FILES, { ...fakePage(version('v', {})), ...changes })).load(() => {});
+	await assert.rejects(start({ fetchFile: async (url) => (url === './version.json' ? { ok: false } : new Response('no', { status: 404 })) }), words);
+	await assert.rejects(start({ addScript: async () => { throw new Error('refused'); } }), words);
+	await assert.rejects(start({ addScript: async () => {} }), words);
 });
 
 test('the checks\' hook keeps the module of a game whose engine script is loaded after it, as the page loads it', async () => {
