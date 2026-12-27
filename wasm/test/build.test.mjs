@@ -53,6 +53,9 @@ test('the build runs in UTC, so that what it zips does not depend on where it is
 	assert.equal(env.TZ, 'UTC0');
 	assert.equal(env.EMCC_CFLAGS, '-s USE_SDL=2 -Wno-builtin-macro-redefined -include "C:/work/build-date.h"');
 	assert.equal(env.PATH, 'x');
+	// the link step (emcc) and its optimiser (wasm-opt) start as many threads as there are processors: --jobs holds for them too
+	const limited = buildEnv({ env: {} }, { tree: '/work/tree', header: '/work/build-date.h', jobs: 3 });
+	assert.deepEqual([limited.EMCC_CORES, limited.BINARYEN_CORES], ['3', '3']);
 });
 
 test('the sums of a built folder are lines that pack-web.mjs reads', () => {

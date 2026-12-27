@@ -6,7 +6,7 @@
 //
 // The results are <work>/patched/dist (the engine), <work>/hlsdk/dist and <work>/opfor/dist (the game libraries), each with a SHA256SUMS; wasm/pack-web.mjs reads them. <work> is ../hl1-engine-build beside the repository. The engine's
 // source is <work>/pristine-src (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree), and the libraries' is wasm/hlsdk-portable: Half-Life's at the commit that is checked out there, Opposing
-// Force's at the one that recipe/versions.env names. All are copied and never written to. Half of the processors compile at once unless --jobs says otherwise.
+// Force's at the one that recipe/versions.env names. All are copied and never written to. Half of the processors are used, for compiling and for linking, unless --jobs says otherwise.
 
 import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -66,11 +66,11 @@ const run = (command, args, options) => new Promise((resolve, reject) => {
 
 /** The environment of a waf run: the SDK's, the compiler given the date header (and what else `flags` says), git kept from taking the copy for a repository's, and the time zone UTC: the engine zips its fonts and
  * pictures (extras.pk3) with the files' times, which a zip holds as local time. */
-export const buildEnv = (tool, { tree, header, flags = '' }) => ({ ...tool.env, TZ: 'UTC0', EMCC_CFLAGS: `${flags} -Wno-builtin-macro-redefined -include "${slashes(header)}"`.trim(), GIT_CEILING_DIRECTORIES: path.dirname(tree) });
+export const buildEnv = (tool, { tree, header, flags = '', jobs }) => ({ ...tool.env, ...(jobs ? { EMCC_CORES: String(jobs), BINARYEN_CORES: String(jobs) } : {}), TZ: 'UTC0', EMCC_CFLAGS: `${flags} -Wno-builtin-macro-redefined -include "${slashes(header)}"`.trim(), GIT_CEILING_DIRECTORIES: path.dirname(tree) });
 
 // configure, build and install a waf tree into its out/
 async function waf({ tool, tree, header, flags, jobs }) {
-	const env = buildEnv(tool, { tree, header, flags });
+	const env = buildEnv(tool, { tree, header, flags, jobs });
 	const xcompile = path.join(tree, 'scripts', 'waifulib', 'xcompile.py');
 	fs.writeFileSync(xcompile, nameCompilers(fs.readFileSync(xcompile, 'utf8')));
 	// (without naming the compiler's family waf asks for Microsoft's first on Windows, and stops at what em++ says to it)
