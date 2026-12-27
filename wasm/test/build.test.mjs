@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEnv, dateHeader, nameCompilers, readVersions, writeSums } from '../build.mjs';
+import { adaptXcompile, buildEnv, dateHeader, patchesToApply, readVersions, unixLines, writeSums } from '../build.mjs';
 import { sdk } from '../emsdk.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -17,14 +17,18 @@ const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const XCOMPILE = ["	elif conf.options.EMSCRIPTEN:", "		conf.environ['CC'] = 'emcc'", "		conf.environ['CXX'] = 'em++'", "		conf.environ['AR'] = 'emar'", "		conf.environ['STRIP'] = 'emstrip'", "		conf.environ['OBJCOPY'] = 'llvm-objcopy'", ''].join('\n');
 
 test('waf is given the compiler\'s whole file name, which on Windows has .exe that it does not add itself', () => {
-	const out = nameCompilers(XCOMPILE);
-	for (const [name, tool] of [['CC', 'emcc'], ['CXX', 'em++'], ['AR', 'emar'], ['STRIP', 'emstrip']]) assert.ok(out.includes(`conf.environ['${name}'] = __import__('shutil').which('${tool}')`), name);
+	const out = adaptXcompile(XCOMPILE);
+	for (const [name, tool] of [['CC', 'emcc'], ['CXX', 'em++'], ['AR', 'emar'], ['STRIP', 'emstrip']]) assert.ok(out.includes(`conf.environ['${name}'] = emsdk_tool('${tool}')`), name);
+	// the launchers of the SDKs before 5 are .bat files, which cmd.exe reads -DALLOCA_H=<alloca.h> in as a redirection: their script is run instead
+	assert.match(out, /def emsdk_tool\(name\):[\s\S]*\.bat[\s\S]*sys\.executable[\s\S]*\.py/);
+	// waf gives the compiler paths with this computer's separator, which __FILE__ keeps: the published package's, built on Linux, has '/'
+	assert.match(out, /Node\.Node\.path_from = [\s\S]*replace\('\\\\', '\/'\)/);
 	assert.ok(out.includes("conf.environ['OBJCOPY'] = 'llvm-objcopy'"));
-	assert.equal(nameCompilers(XCOMPILE.replace(/\n/g, '\r\n')).split('\r\n').length, XCOMPILE.split('\n').length, 'the line ends stay');
+	assert.ok(adaptXcompile(XCOMPILE.replace(/\n/g, '\r\n')).startsWith(XCOMPILE.split('\n')[0] + '\r\n'), 'the line ends stay');
 });
 
 test('a source that names its compiler another way stops the build, rather than leaving waf to fail later', () => {
-	assert.throws(() => nameCompilers('nothing to see'), /xcompile\.py/);
+	assert.throws(() => adaptXcompile('nothing to see'), /xcompile\.py/);
 });
 
 test('the pinned date is written as the compiler writes __DATE__ and __TIME__, and the engine is given its commit\'s date too', () => {
@@ -48,14 +52,32 @@ test('the versions file is read as the shell reads it, and names the compiler th
 });
 
 // the engine zips its fonts and pictures (extras.pk3) with the files' times, which a zip holds as local time
+// to compare with the published package (unpatched), or one patch's effect (the engine built for size: --skip-patch=engine-optimize-speed.patch)
+test('the engine takes every patch in the order of the names, none when built unpatched, and all but those left out by name', () => {
+	const names = ['b.patch', 'a.patch', 'notes.txt'];
+	assert.deepEqual(patchesToApply(names, {}), ['a.patch', 'b.patch']);
+	assert.deepEqual(patchesToApply(names, { unpatched: true }), []);
+	assert.deepEqual(patchesToApply(names, { skip: ['a.patch'] }), ['b.patch']);
+	assert.throws(() => patchesToApply(names, { skip: ['c.patch'] }), /there is no patch c\.patch/);
+});
+
 test('the build runs in UTC, so that what it zips does not depend on where it is built, and gives the compiler the date header', () => {
 	const env = buildEnv({ env: { PATH: 'x' } }, { tree: '/work/tree', header: 'C:\\work\\build-date.h', flags: '-s USE_SDL=2' });
 	assert.equal(env.TZ, 'UTC0');
 	assert.equal(env.EMCC_CFLAGS, '-s USE_SDL=2 -Wno-builtin-macro-redefined -include "C:/work/build-date.h"');
 	assert.equal(env.PATH, 'x');
+	// flags given in the environment are kept, after the build's own
+	assert.match(buildEnv({ env: { EMCC_CFLAGS: '-DX=1' } }, { tree: '/w/tree', header: '/w/h.h' }).EMCC_CFLAGS, /include "\/w\/h\.h" -DX=1$/);
 	// the link step (emcc) and its optimiser (wasm-opt) start as many threads as there are processors: --jobs holds for them too
 	const limited = buildEnv({ env: {} }, { tree: '/work/tree', header: '/work/build-date.h', jobs: 3 });
 	assert.deepEqual([limited.EMCC_CORES, limited.BINARYEN_CORES], ['3', '3']);
+});
+
+test('the engine\'s script is written with Unix line ends on Windows too, as the published one was', () => {
+	const dir = tempFolder('hl-lines-');
+	fs.writeFileSync(path.join(dir, 'raw.js'), 'var Xash3D=1;\r\nif(x){}\r\n');
+	unixLines(path.join(dir, 'raw.js'));
+	assert.equal(fs.readFileSync(path.join(dir, 'raw.js'), 'utf8'), 'var Xash3D=1;\nif(x){}\n');
 });
 
 test('the sums of a built folder are lines that pack-web.mjs reads', () => {

@@ -218,6 +218,23 @@ Results (2026-12-06, Docker Desktop, Windows):
   sound has any business up there: it is what repeated samples add. The peak stayed at 22907 and nothing reached full scale. Hazard Course, Uplink, Day One and Retail start with
   the sound running and no error.
 
+## Why a native build does not give the published bytes, and when it does (2026-12-27)
+
+Docker still gives them: the unpatched engine built as `build-wasm.sh` builds it is, file for file, the published package's. A build on Windows with the SDK of `versions.env` (6.0.12) does not, and the compiler version is why the code differs: of the engine's 8,876 functions 949 came out the same (clang 24 against 22, `wasm-opt` 133 against 125).
+
+With the same version (the Windows release of emsdk 4.0.23 for the engine, 4.0.17 for the game libraries, both downloaded from Google's release bucket into a folder of their own), the code is the same: all four game libraries are identical to the Docker ones byte for byte, and so are `xash.wasm`, `raw.js`, `filesystem_stdio.wasm`, `libref_webgl2.wasm`, `libref_soft.wasm` and `libmenu.wasm` of the unpatched engine, once:
+
+| What differs on Windows | Where it shows | What gave the published bytes again |
+|---|---|---|
+| waf hands the compiler paths with `\` | `__FILE__` in the data of every module | `build.mjs` makes waf use `/` |
+| clang joins an include folder and a header with `\` (`-ffile-reproducible` does not change that, in clang 22 or 24) | 7 header paths in the menu, 1 in the engine | `-ffile-prefix-map` for those folders (given in `EMCC_CFLAGS`) |
+| the SDK's prebuilt system libraries are Google's Windows builds, and its port builder compiles SDL2 with `\` | paths of SDL2, libc++abi and compiler-rt, and one function of compiler-rt (`__multc3`, the order of two variables on the stack) | the libraries of the Docker image copied over the SDK's (`cache/sysroot/lib`) |
+| the engine's script is written with CR LF | `raw.js`, 2 bytes | `build.mjs` writes it with LF |
+| `extras.pk3` keeps the files' times as local time, and the host's kind of file attributes | the zip's headers; its 118 files are the same | the build runs in UTC; the attributes stay |
+| SDKs before 5 start with `.bat` files, and `cmd.exe` reads `-DALLOCA_H=<alloca.h>` as a redirection | the build stops | `build.mjs` runs the script behind the `.bat` |
+
+The game libraries also need the date of `SOURCE_DATE_EPOCH`, which the 1.2.2 build gives them, where `build.mjs` gives its commit's. Node, Python and zlib make no difference to the modules (the native builds ran on Node 24 and Python 3.12, the Docker ones on Node 22.16 and Python 3.10).
+
 ## Limits
 
 - No published 1.2.2 copy of hlsdk-portable or cs16-client exists to compare against. Their only cross-check is the 1.2.1 build (above). Their checksums are in each package's `SHA256SUMS`.
