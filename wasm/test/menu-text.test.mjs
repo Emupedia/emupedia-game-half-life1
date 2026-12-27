@@ -81,3 +81,12 @@ test('the words of the buttons are the words of their pictures', () => {
 	const text = parse(files.get(PATH));
 	assert.deepEqual(PICTURE_WORDS.filter(([name, words]) => text.get(name) !== words).map(([name]) => `${name}: ${text.get(name)}`), []);
 });
+
+test('a mod\'s chapters are named too: the saved games of its levels are listed by name', () => {
+	const chapter = (name, words) => `${name}\n{\n${words}\n}\n`;
+	const files = new Map([['valve/titles.txt', new TextEncoder().encode(chapter('C0A0TITLE', 'ANOMALOUS MATERIALS'))], ['gearbox/titles.txt', new TextEncoder().encode(chapter('OF1A1TITLE', 'WELCOME TO BLACK MESA'))]]);
+	addMenuText(files, 'gearbox');
+	const words = parse(files.get(PATH));
+	assert.equal(words.get('C0A0TITLE'), 'ANOMALOUS MATERIALS');
+	assert.equal(words.get('OF1A1TITLE'), 'WELCOME TO BLACK MESA');
+});

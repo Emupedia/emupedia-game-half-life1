@@ -4,6 +4,10 @@
 
 import { parseDefaults } from './key-lists.js';
 
+// A mod's data is in a folder of its own over the base game's (games.js, folderOf): the engine reads the mod's file where it has one and writes config.cfg there, so the page does both in the same way
+/** The bytes of a game file such as default.cfg: the mod's, or the base game's where it has none; undefined where neither has. */
+export const fileOf = (files, folder, path) => files.get(`${folder}/${path}`) ?? files.get(`valve/${path}`);
+
 // worded exactly as the in-game menu looks them up, so that its Save/load screen can name the keys
 const KEYS = { F6: 'save quick', F7: 'load quick' };
 export const QUICK_KEYS = KEYS;                        // (the game bar's Reset keys binds them too: engine-keys.js)
@@ -12,14 +16,14 @@ export const QUICK_KEYS = KEYS;                        // (the game bar's Reset 
 const binding = (key) => new RegExp(`^[ \\t]*bind[ \\t]+"?${key}"?[ \\t]`, 'im');
 
 /** files maps path -> bytes and is changed in place. Only keys the data's own config.cfg leaves unbound are added. */
-export function addQuickSaveKeys(files) {
-	const config = files.get('valve/config.cfg') ?? new Uint8Array(0);
+export function addQuickSaveKeys(files, folder = 'valve') {
+	const config = files.get(`${folder}/config.cfg`) ?? new Uint8Array(0);
 	const current = new TextDecoder().decode(config);
 	const lines = Object.entries(KEYS)
 		.filter(([key]) => !binding(key).test(current))
 		.map(([key, command]) => `bind "${key}" "${command}"`);
 	if (!lines.length) return;
-	appendToConfig(files, `\n${lines.join('\n')}\n`);
+	appendToConfig(files, `\n${lines.join('\n')}\n`, folder);
 }
 
 // the console's parser reads a backslash in quotes as the start of an escape, so a bind line cannot name that key: the engine takes any key by its hex number too (engine-keys.js)
@@ -32,8 +36,8 @@ const consoleName = (key) => (key === '\\' ? '0x5c' : key);
  * which the engine runs last; the player's own keys replace the file when there are some (settings.js). The quick save keys are left to addQuickSaveKeys, which words them as the
  * menu looks them up. Day One has no kb_def.lst: its valve.rc runs its default.cfg.
  */
-export function addDefaultKeys(files) {
-	const list = files.get(DEFAULTS_PATH);
+export function addDefaultKeys(files, folder = 'valve') {
+	const list = fileOf(files, folder, DEFAULTS_PATH);
 	const quick = Object.keys(KEYS).map((key) => key.toLowerCase());
 	const defaults = list ? parseDefaults(new TextDecoder().decode(list)).filter(({ key }) => !quick.includes(key.toLowerCase())) : [];
 	if (!defaults.length) return;
@@ -41,7 +45,7 @@ export function addDefaultKeys(files) {
 	const bound = new Set(defaults.map(({ key }) => key.toLowerCase()));
 	const pad = GAMEPAD_KEYS.filter(([key]) => !bound.has(key.toLowerCase()));
 	const lines = [...defaults.map(({ key, action }) => [consoleName(key), action]), ...pad].map(([key, action]) => `bind "${key}" "${action}"`);
-	appendToConfig(files, `\nunbindall\n${lines.join('\n')}\n`);
+	appendToConfig(files, `\nunbindall\n${lines.join('\n')}\n`, folder);
 }
 
 // The movement keys of the page: WASD and the arrows walk and step to the sides (the arrows turned, and the comma and the period stepped, in the data of the game), and the comma and the period
@@ -56,8 +60,8 @@ const regex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * binds them to something else is left alone, and so is the config.cfg of the data or the player. The page runs this first, before addDefaultKeys reads the list, and every list that is read
  * after it (the game bar's Reset the keys, How to play) is the changed one.
  */
-export function arrangeMovementKeys(files) {
-	for (const path of [DEFAULTS_PATH, 'valve/default.cfg']) {
+export function arrangeMovementKeys(files, folder = 'valve') {
+	for (const path of [...new Set(['valve', folder])].flatMap((game) => [`${game}/${DEFAULTS_PATH}`, `${game}/default.cfg`])) {
 		const data = files.get(path);
 		if (!data) continue;
 		const before = new TextDecoder().decode(data);
@@ -92,16 +96,16 @@ export const GAMEPAD_KEYS = [
 	['L2_BUTTON', '+speed'], ['R2_BUTTON', '+attack2'], ['LTRIGGER', '+speed'], ['RTRIGGER', '+attack2']
 ];
 
-const DEFAULTS_PATH = 'valve/gfx/shell/kb_def.lst';
+const DEFAULTS_PATH = 'gfx/shell/kb_def.lst';
 
 // appended as bytes, so that what was there stays exactly as it was
-function appendToConfig(files, text) {
-	const config = files.get('valve/config.cfg') ?? new Uint8Array(0);
+function appendToConfig(files, text, folder) {
+	const config = files.get(`${folder}/config.cfg`) ?? new Uint8Array(0);
 	const added = new TextEncoder().encode(text);
 	const patched = new Uint8Array(config.length + added.length);
 	patched.set(config);
 	patched.set(added, config.length);
-	files.set('valve/config.cfg', patched);
+	files.set(`${folder}/config.cfg`, patched);
 }
 
 // ---- a stored config that is the engine's own

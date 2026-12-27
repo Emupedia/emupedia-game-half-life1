@@ -55,9 +55,9 @@ function chapterNames(titles) {
 }
 
 /** files maps path -> bytes and is changed in place. Game data that brings the file keeps its own. */
-export function addMenuText(files) {
+export function addMenuText(files, folder = 'valve') {
 	if (files.has(PATH)) return;
-	const tokens = [...lines('GameUI', GAME_UI), ...lines('Valve', COLOURS), ...BY_WORDS, ...chapterNames(files.get('valve/titles.txt'))];
+	const tokens = [...lines('GameUI', GAME_UI), ...lines('Valve', COLOURS), ...BY_WORDS, ...chapterNames(files.get('valve/titles.txt')), ...(folder === 'valve' ? [] : chapterNames(files.get(`${folder}/titles.txt`)))];
 	const text = ['"lang"', '{', '"Language" "english"', '"Tokens"', '{', ...tokens, '}', '}', ''].join('\n');
 	files.set(PATH, new TextEncoder().encode(text));
 }

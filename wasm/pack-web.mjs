@@ -2,7 +2,7 @@
 // Writes the published site into docs/ at the root of the repository, the folder GitHub Pages serves, and records where every file came
 // from in wasm/docs/published-files.md. The folder is replaced as a whole.
 //
-//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--shell=<the shell's web folder>] [--out=docs]
+//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--opfor=<Opposing Force libraries built here>] [--shell=<the shell's web folder>] [--out=docs]
 //
 // The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js, xash.wasm and libmenu.wasm,
 // which are the engine rebuilt with the sound smoothing restored and the menu's font blur made cheap (wasm/recipe/build-engine.sh). Every one of them is checked against the
@@ -36,6 +36,8 @@ const rebuiltRenderer = {
 };
 const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };
 
+const opforBuild = { source: 'FWGS/hlsdk-portable, branch opfor at 790be1f1 (wasm/recipe/build-opfor.sh)', tools: 'emsdk 4.0.17' };
+
 export const ENGINE_FILES = [
 	// raw.js belongs to xash.wasm: it names the places in it where the engine's inline JavaScript is
 	{ from: 'raw.js', to: 'xash3d/raw.js', rebuilt: true, ...rebuiltEngine },
@@ -47,7 +49,10 @@ export const ENGINE_FILES = [
 	{ from: 'libmenu.wasm', to: 'xash3d/libmenu.wasm', rebuilt: true, ...rebuiltMenu },
 	{ from: 'xash3d/valve/extras.pk3', to: 'xash3d/valve/extras.pk3', ...engineBuild, source: `${engineBuild.source}, fonts and menu pictures from 3rdparty/extras/xash-extras 0c83a63d` },
 	{ from: 'hlsdk/valve/dlls/hl_emscripten_wasm32.wasm', to: 'hlsdk/dlls/hl_emscripten_wasm32.wasm', ...gameBuild },
-	{ from: 'hlsdk/valve/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm', ...gameBuild }
+	{ from: 'hlsdk/valve/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm', ...gameBuild },
+	// Opposing Force's own two, from their build
+	{ from: 'gearbox/dlls/opfor_emscripten_wasm32.wasm', to: 'hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', opfor: true, ...opforBuild },
+	{ from: 'gearbox/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm', opfor: true, ...opforBuild }
 ];
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -134,15 +139,16 @@ function origin(file, shellCommit = '') {
 	return [`wasm/web/${file}`, 'copied'];
 }
 
-export function pack({ engine, rebuilt, shell, shellCommit = '', out, report }) {
+export function pack({ engine, rebuilt, opfor, shell, shellCommit = '', out, report }) {
 	out = path.resolve(out);
 	if (contains(out, root) || contains(wasm, out) || path.dirname(out) === out) throw new Error(`refusing to empty ${out}: it is, or holds, the sources`);
 	// .nojekyll is the mark of a folder this script wrote: anything else that has files in it is someone's work
 	if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, '.nojekyll'))) {
 		throw new Error(`refusing to empty ${out}: it holds files and has no .nojekyll, so this script did not write it`);
 	}
-	checkedBuild(engine, ENGINE_FILES.filter((f) => !f.rebuilt));
+	checkedBuild(engine, ENGINE_FILES.filter((f) => !f.rebuilt && !f.opfor));
 	checkedBuild(rebuilt, ENGINE_FILES.filter((f) => f.rebuilt));
+	checkedBuild(opfor, ENGINE_FILES.filter((f) => f.opfor));
 	const shellList = shellFiles(shell);                   // (before anything is touched: a file the entry needs and the folder lacks stops the pack)
 
 	fs.rmSync(out, { recursive: true, force: true });
@@ -151,9 +157,9 @@ export function pack({ engine, rebuilt, shell, shellCommit = '', out, report }) 
 		fs.mkdirSync(path.dirname(path.join(out, 'shell', file)), { recursive: true });
 		fs.copyFileSync(path.join(shell, file), path.join(out, 'shell', file));
 	}
-	for (const { from, to, rebuilt: isRebuilt } of ENGINE_FILES) {
+	for (const { from, to, rebuilt: isRebuilt, opfor: isOpfor } of ENGINE_FILES) {
 		fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
-		fs.copyFileSync(path.join(isRebuilt ? rebuilt : engine, from), path.join(out, to));
+		fs.copyFileSync(path.join(isOpfor ? opfor : isRebuilt ? rebuilt : engine, from), path.join(out, to));
 	}
 	const page = path.join(out, 'index.html');
 	fs.writeFileSync(page, versionedPage(fs.readFileSync(page, 'utf8'), out));
@@ -185,12 +191,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 	const engine = path.resolve(option('engine', path.join(root, '..', 'xash3d-fwgs-yohimik.git', 'browser-1.2.2')));
 	const rebuilt = path.resolve(option('rebuilt', path.join(root, '..', 'hl1-engine-build', 'patched', 'dist')));
+	const opfor = path.resolve(option('opfor', path.join(root, '..', 'hl1-engine-build', 'opfor', 'dist')));
 	const shell = path.resolve(option('shell', path.join(wasm, 'shell', 'web')));
 	let shellCommit = '';
 	try { shellCommit = execFileSync('git', ['-C', path.dirname(shell), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout: the rows say no commit */ }
 	const out = path.resolve(option('out', path.join(root, 'docs')));
 	try {
-		const count = pack({ engine, rebuilt, shell, shellCommit, out, report: path.join(wasm, 'docs', 'published-files.md') });
+		const count = pack({ engine, rebuilt, opfor, shell, shellCommit, out, report: path.join(wasm, 'docs', 'published-files.md') });
 		console.log(`wrote ${count} files to ${out}`);
 	} catch (error) {
 		console.error(error.message);

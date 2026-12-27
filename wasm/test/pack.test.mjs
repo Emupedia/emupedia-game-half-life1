@@ -27,7 +27,8 @@ function fakeFolder(files, content) {
 }
 
 // the verified 1.2.2 build, and the engine rebuilt here with the sound smoothing restored (raw.js and xash.wasm)
-const fakeBuild = () => fakeFolder(ENGINE_FILES.filter((f) => !f.rebuilt), (from) => `content of ${from}`);
+const fakeBuild = () => fakeFolder(ENGINE_FILES.filter((f) => !f.rebuilt && !f.opfor), (from) => `content of ${from}`);
+const fakeOpfor = () => fakeFolder(ENGINE_FILES.filter((f) => f.opfor), (from) => `opfor ${from}`);
 const fakeRebuilt = () => fakeFolder(ENGINE_FILES.filter((f) => f.rebuilt), (from) => `rebuilt ${from}`);
 // a stand-in for the shell's web/ folder: an entry, its style sheet and nothing else
 function fakeShell() {
@@ -36,7 +37,7 @@ function fakeShell() {
 	fs.writeFileSync(path.join(dir, 'style.css'), 'body {}\n');
 	return dir;
 }
-const build = () => ({ engine: fakeBuild(), rebuilt: fakeRebuilt(), shell: fakeShell() });
+const build = () => ({ engine: fakeBuild(), rebuilt: fakeRebuilt(), opfor: fakeOpfor(), shell: fakeShell() });
 
 const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
 	.filter((e) => e.isFile())
@@ -100,6 +101,14 @@ test('raw.js, xash.wasm, libmenu.wasm and the renderer come from the rebuilt eng
 	assert.match(menu, /mainui-no-update\.patch/);
 	assert.match(menu, /mainui-font-cell-bottom\.patch/);
 	assert.doesNotMatch(menu, /sound smoothing/);
+});
+
+test('the Opposing Force libraries come from their own build, and a changed one stops the pack', () => {
+	const builds = build(), out = path.join(temp(), 'docs');
+	pack({ ...builds, out, report: path.join(temp(), 'r.md') });
+	for (const file of ['hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm']) assert.match(fs.readFileSync(path.join(out, file), 'utf8'), /^opfor gearbox\//, file);
+	fs.writeFileSync(path.join(builds.opfor, 'gearbox/dlls/opfor_emscripten_wasm32.wasm'), 'tampered');
+	assert.throws(() => pack({ ...builds, out, report: path.join(temp(), 'r.md') }), /opfor_emscripten_wasm32\.wasm does not match/);
 });
 
 test('a changed binary stops the pack and leaves the output alone', () => {

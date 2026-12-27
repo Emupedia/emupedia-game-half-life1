@@ -1,6 +1,6 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
-import { ANIMATED_TITLE, DATA_BASE, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from './games.js';
+import { ANIMATED_TITLE, DATA_BASE, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from './games.js';
 import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
@@ -23,7 +23,7 @@ import { bindTouch } from './touch.js';
 import { loadTitleImages, startTitle } from './title-banner.js';
 import { halfLifeShell } from './shell-config.js';
 import { engineKeys } from './engine-keys.js';
-import { QUICK_KEYS } from './keys.js';
+import { fileOf, QUICK_KEYS } from './keys.js';
 import { entryDefaults, parseActions } from './key-lists.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -35,6 +35,7 @@ const mount = $('#shell-mount'), canvas = $('#canvas');
 
 let settings = null; // of the entry that starts
 let saves = null;    // the same: its saved games (an import stops both from writing, see data below)
+let folder = 'valve'; // and its game folder, valve or a mod's
 let running = null;  // { command, binding, cvar, cvarText, savedGames, saveSettings } of the engine, once it is up
 let pageTitle = null; // keeps the title of the page as page-title.js says, while a game runs
 // what the shell may ask of the engine (the volumes' commands, the key bindings): nothing happens until it is up
@@ -72,7 +73,7 @@ const shell = createCanvasShell({
 	...halfLifeShell({
 		canvas,
 		engine,
-		settingsText: () => settings?.text('valve/config.cfg') ?? null,
+		settingsText: () => settings?.text(`${folder}/config.cfg`) ?? null,
 		halt: () => settings?.halt(),
 		keys,
 		data
@@ -221,14 +222,15 @@ const launcher = createLauncher({
 		landing = false;
 		releaseBackdrop(backdrop); // the game has the screen: the picture's 24 MB are given back
 		mount.hidden = false;
-		settings = createSettings(game.id);
-		saves = createSaves(game.id);
+		folder = folderOf(game);
+		settings = createSettings(game.id, { folder });
+		saves = createSaves(game.id, { folder });
 		shell.show();
 		shell.start();
 		shell.refreshVolumes(); // the sliders show what this entry has saved
 		// the entry's own lists of actions and default keys, read before the engine takes the files
-		const text = (path) => new TextDecoder().decode(files.get(path) ?? new Uint8Array(0));
-		const lists = { actions: parseActions(text('valve/gfx/shell/kb_act.lst')), defaults: entryDefaults(text('valve/gfx/shell/kb_def.lst'), text('valve/default.cfg')) };
+		const text = (path) => new TextDecoder().decode(fileOf(files, folder, path) ?? new Uint8Array(0));
+		const lists = { actions: parseActions(text('gfx/shell/kb_act.lst')), defaults: entryDefaults(text('gfx/shell/kb_def.lst'), text('default.cfg')) };
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
 		return loadEngine().then((engine) => startEngine({
 			...engine, // the factory and the address of each of its files, all of one build (engine-files.js)
@@ -249,7 +251,7 @@ const launcher = createLauncher({
 			menuArt.apply();                            // and which background and title it draws (it starts with both)
 			menuCursor.apply();                         // and whether the page holds the mouse (its menu then draws an arrow of its own)
 			touch.apply();                              // and whether its touch controls are used (it starts without)
-			if (settings?.text('valve/touch.cfg')) engine.command('touch_list');   // and to load the touch file the page kept: by itself it does that only when it draws the touch controls
+			if (settings?.text(`${folder}/touch.cfg`)) engine.command('touch_list');   // and to load the touch file the page kept: by itself it does that only when it draws the touch controls
 			const rawInput = shell.prefs.get('rawinput', null);   // Raw input (Mouse controls) as it was last said: what the player chose before this engine was up reaches its m_rawinput now
 			if (rawInput !== null) engine.command(`m_rawinput ${rawInput}`);
 		}, (error) => {

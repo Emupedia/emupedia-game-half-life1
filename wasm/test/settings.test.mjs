@@ -275,3 +275,13 @@ test('after that, VBO switched off by the player stays off', () => {
 	make('hc', { storage }).settings.keep(fakeFS({ '/rodir/valve/opengl.cfg': OLD_VBO }));
 	assert.equal(applied(make('hc', { storage }).settings)['valve/opengl.cfg'], OLD_VBO);
 });
+
+test('a mod keeps and applies the settings of its own folder, and leaves the base game\'s alone', () => {
+	const { settings, storage } = make('opfor', { folder: 'gearbox' });
+	settings.keep(fakeFS({ '/rodir/gearbox/config.cfg': CONFIG, '/rodir/valve/config.cfg': written('sensitivity "1"') }));
+	assert.equal(settings.text('gearbox/config.cfg'), CONFIG);
+	assert.equal(settings.text('valve/config.cfg'), null);
+	const files = new Map();
+	make('opfor', { folder: 'gearbox', storage }).settings.apply(files);
+	assert.deepEqual([...files.keys()], ['gearbox/config.cfg']);
+});
