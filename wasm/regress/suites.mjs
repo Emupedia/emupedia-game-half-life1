@@ -1,0 +1,446 @@
+// The suites of the regression harness (wasm/regress.mjs). Each takes the run's context and adds results: {suite, name, build, status: 'pass' | 'fail' | 'warn' | 'skip' | 'info', detail}. The first build is the
+// baseline; the others are candidates, judged against it.
+
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { waitQuiet } from '../computer-facts.mjs';
+import { folderOf, GAMES } from '../web/games.js';
+import { readZip } from '../web/zip.js';
+import { mapsIn, median, newComplaints, pictureVerdict, speedVerdict } from './analyze.mjs';
+import { keepPicture, openBrowser, sleep } from './browser.mjs';
+
+const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ENTRIES = GAMES.filter((game) => !game.disabled).map((game) => game.id);
+const complaint = (line) => /error|could ?n.t|could not|missing|not found|failed|Host_|warning|Assert/i.test(line);
+const serious = (line) => /Host_Error|Sys_Error|Aborted|out of memory|bad edict|Error:|could not load|failed to load/i.test(line);
+const waits = (n) => Array(n).fill('wait');
+// a `map` or a `load` typed while a game runs has the console down for the load, and under the harness's held clock its backdrop (the loading art) takes many seconds to slide away: every scripted
+// load is preceded by this, or the pictures and the timed frames would be of the console and not of the game
+const CONSOLE_AWAY = 'scr_conspeed 10000000';
+const pct = (ratio) => `${ratio >= 1 ? '+' : ''}${((ratio - 1) * 100).toFixed(1)}%`;
+
+/** The maps that each entry's own archives hold: a mod's are its own, not those of the base game it loads too. */
+export async function entryMaps(data) {
+	const byEntry = {};
+	for (const game of GAMES.filter((g) => !g.disabled)) {
+		const own = game.files.filter((file) => file.zip && !/animated-title|hd-background/.test(file.url));
+		const names = [];
+		for (const file of folderOf(game) === 'valve' ? own : own.slice(-1)) {
+			const entries = await readZip(new Uint8Array(fs.readFileSync(path.join(data, file.url))));
+			names.push(...entries.map((entry) => file.into + entry.path));
+		}
+		byEntry[game.id] = mapsIn(names);
+	}
+	return byEntry;
+}
+
+const wasmFiles = (site) => fs.readdirSync(site, { recursive: true }).map((f) => f.replace(/\\/g, '/')).filter((f) => /^(xash3d|hlsdk)\/.*\.(wasm|js)$/.test(f)).sort();
+
+/** Sizes as downloaded (gzip and brotli), the functions that the page calls, and no names of folders of the computer that built it. */
+export async function staticSuite(ctx) {
+	const totals = {};
+	for (const build of ctx.builds) {
+		let raw = 0, gz = 0, br = 0;
+		for (const file of wasmFiles(build.site)) {
+			const bytes = fs.readFileSync(path.join(build.site, file));
+			raw += bytes.length;
+			gz += zlib.gzipSync(bytes, { level: 9 }).length;
+			br += zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }).length;
+			const local = /(Users[/\\]+[A-Za-z]+|AppData|[/\\]Temp[/\\]|emscripten_temp_[A-Za-z0-9]|[A-Z]:[/\\]+emsdk)/i.exec(bytes.toString('latin1'));
+			ctx.add({ suite: 'static', name: `${file}: no folder names of a computer`, build: build.name, status: local ? 'fail' : 'pass', detail: local ? local[0] : '' });
+		}
+		totals[build.name] = { raw, gz, br };
+		const engine = fs.readFileSync(path.join(build.site, 'xash3d/raw.js'), 'latin1') + fs.readFileSync(path.join(build.site, 'xash3d/xash.wasm'), 'latin1');
+		const missing = ['Wasm_KeyBinding', 'Wasm_CvarValue', 'Wasm_CvarString', 'Wasm_PausePlayingAlone', 'Wasm_ResumePausedByPage'].filter((name) => !engine.includes(name));
+		ctx.add({ suite: 'static', name: 'the functions the page calls', build: build.name, status: missing.length ? 'fail' : 'pass', detail: missing.join(', ') });
+	}
+	const base = totals[ctx.baseline.name];
+	for (const build of ctx.candidates) {
+		const t = totals[build.name];
+		ctx.add({ suite: 'static', name: 'engine and libraries, downloaded', build: build.name, status: t.gz / base.gz > 1.15 ? 'warn' : 'pass', figure: true,
+			detail: `${(t.gz / 1e6).toFixed(2)} MB gzipped (${pct(t.gz / base.gz)}), ${(t.br / 1e6).toFixed(2)} MB brotli (${pct(t.br / base.br)}), ${(t.raw / 1e6).toFixed(2)} MB raw (${pct(t.raw / base.raw)})` });
+	}
+}
+
+/** Every entry starts, says nothing that the baseline does not, and throws nothing. */
+export async function bootSuite(ctx) {
+	const said = {}, times = {};
+	for (const build of ctx.builds) {
+		const session = await openBrowser();
+		try {
+			for (const id of ENTRIES) {
+				const mark = session.chrome.logs.length;
+				try {
+					// (once more when it does not start: a first start downloads the data, and a busy computer can make that long)
+					const took = await session.start(ctx.url(build), id).catch(() => session.start(ctx.url(build), id));
+					await sleep(4000);
+					const lines = (await session.log()).filter(complaint);
+					const thrown = session.thrown(mark);
+					times[`${build.name} ${id}`] = took;
+					if (build === ctx.baseline) {
+						said[id] = lines;
+						ctx.add({ suite: 'boot', name: id, build: build.name, status: thrown.length ? 'warn' : 'pass', detail: thrown[0] ?? `${took.toFixed(1)} s, ${lines.length} complaints` });
+					} else if (!said[id]) {
+						ctx.add({ suite: 'boot', name: id, build: build.name, status: thrown.length ? 'fail' : 'skip', detail: thrown[0] ?? 'the baseline did not start it, so there is nothing to compare with' });
+					} else {
+						const fresh = newComplaints(said[id], lines), bad = fresh.filter(serious);
+						ctx.add({ suite: 'boot', name: id, build: build.name, status: thrown.length || bad.length ? 'fail' : fresh.length ? 'warn' : 'pass',
+							detail: thrown[0] ?? (fresh.length ? `new: ${fresh.slice(0, 4).join(' | ')}` : `${took.toFixed(1)} s`) });
+					}
+				} catch (error) {
+					ctx.add({ suite: 'boot', name: id, build: build.name, status: 'fail', detail: error.message });
+				}
+				ctx.step(`boot ${build.name} ${id}`);
+			}
+		} finally {
+			await session.close();
+		}
+		await stillDraws(ctx, build);
+	}
+	for (const build of ctx.candidates) {
+		const ids = ENTRIES.filter((id) => times[`${build.name} ${id}`] && times[`${ctx.baseline.name} ${id}`]);
+		const speed = speedVerdict(ids.map((id) => times[`${ctx.baseline.name} ${id}`]), ids.map((id) => times[`${build.name} ${id}`]), { tolerance: 0.2, lowerIsBetter: true });
+		ctx.add({ suite: 'boot', name: 'time to the first picture', build: build.name, status: speed.status === 'fail' ? 'warn' : 'pass', figure: true, detail: `${pct(speed.ratio)} as fast (${pct(speed.low)} to ${pct(speed.high)}), one start an entry` });
+	}
+}
+
+// the engine's two own limits of pictures a second: a demo's while one is recorded, and the game bar's Frame rate. Both count time, so the page's clock is left to run here: with it held, neither
+// ever lets the next picture through, and the game would seem to stop
+async function stillDraws(ctx, build) {
+	const checks = [
+		['the game goes on while a demo is recorded', ['record regress_rec'], ['stop']],
+		['the game goes on with a frame rate limit', ['gl_vsync 0', 'fps_max 60'], ['gl_vsync 1']],
+	];
+	let session;
+	try {
+		session = await openBrowser({ freeze: false });
+		await session.start(ctx.url(build), ctx.entries[0]);
+		for (const [name, on, off] of checks) {
+			for (const command of on) await session.command(command);
+			await sleep(5000);
+			const fps = parseInt(await session.chrome.evaluate(`document.getElementById('fps')?.textContent`), 10) || 0;
+			for (const command of off) await session.command(command);
+			await sleep(2000);
+			ctx.add({ suite: 'boot', name, build: build.name, status: fps > 10 ? 'pass' : build === ctx.baseline ? 'warn' : 'fail', detail: fps > 10 ? '' : `${fps} pictures a second` });
+		}
+	} catch (error) {
+		ctx.add({ suite: 'boot', name: 'the frame limits', build: build.name, status: build === ctx.baseline ? 'warn' : 'fail', detail: error.message });
+	} finally {
+		await session?.close();
+	}
+	ctx.step(`boot ${build.name}: recording and frame limit`);
+}
+
+// load a map and let it run 40 fixed steps, then freeze it and name its entities (the first, the world, names the map)
+const mapScript = (map) => ['unpause', 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(40), 'pause', 'entity_info'];
+const worldOf = (lines) => /class: worldspawn, model: maps\/([^\s,]+)\.bsp/i.exec(lines.join('\n'))?.[1].toLowerCase();
+const entitiesOf = (lines) => lines.filter((line) => /^\s*(\[[^\]]*\])?\s*\d+ origin: /.test(line)).length;
+
+// one map in a running session: the lines it said, how long it took and its frozen picture
+async function visit(session, map) {
+	await session.news();
+	const mark = session.chrome.logs.length, began = Date.now();
+	await session.script(mapScript(map), { timeout: 90000 });
+	const ms = Date.now() - began;
+	await sleep(400);
+	const picture = await session.shot();
+	const lines = await session.news();
+	const spawned = worldOf(lines) === map;
+	return { map, ms, picture, entities: entitiesOf(lines), lines: lines.filter(complaint), spawned, thrown: session.thrown(mark) };
+}
+
+/** Every map of every entry loads and runs, with the same picture as the baseline's and nothing new said. */
+export async function mapsSuite(ctx) {
+	const sessions = new Map(), seen = new Map(), loads = {};
+	const session = async (build, id) => {
+		let s = sessions.get(build.name);
+		if (!s) sessions.set(build.name, (s = await openBrowser({ virtual: true })));
+		if (s.entry !== id) await s.start(ctx.url(build), id);
+		return s;
+	};
+	const restart = async (build) => {
+		const s = sessions.get(build.name);
+		sessions.delete(build.name);
+		await s?.close();
+	};
+	const attempt = async (build, id, map) => {
+		let failed;
+		for (let go = 0; go < 2; go++) { // (once more in a new browser before it counts)
+			try {
+				return await visit(await session(build, id), map);
+			} catch (error) {
+				failed = error;
+				await restart(build);
+			}
+		}
+		return { map, error: failed.message, lines: [], thrown: [], spawned: false };
+	};
+	try {
+		for (const id of ctx.entries) {
+			const list = ctx.maps[id];
+			for (const build of ctx.builds) {
+				for (const map of list) {
+					const got = await attempt(build, id, map);
+					const key = `${id}/${map}`;
+					if (build === ctx.baseline) {
+						seen.set(key, got);
+						if (got.error || !got.spawned || got.thrown.length) ctx.add({ suite: 'maps', name: key, build: build.name, status: 'warn', detail: got.error ?? got.thrown[0] ?? 'the map did not start' });
+					} else {
+						const base = seen.get(key);
+						if (base.error || !base.spawned) {
+							ctx.add({ suite: 'maps', name: key, build: build.name, status: 'skip', detail: 'the baseline does not start it' });
+						} else if (got.error || !got.spawned || got.thrown.length) {
+							ctx.add({ suite: 'maps', name: key, build: build.name, status: 'fail', detail: got.error ?? got.thrown[0] ?? 'the map did not start' });
+						} else {
+							loads[`${build.name} ${key}`] = [base.ms, got.ms];
+							const fresh = newComplaints(base.lines, got.lines).filter(serious);
+							const d = await (await session(build, id)).difference(base.picture, got.picture);
+							let status = pictureVerdict(d), detail = `the picture differs: mean ${d.mean.toFixed(2)}, ${(d.changed * 100).toFixed(1)}% of pixels`;
+							if (status === 'fail') {
+								// is it the build, or does the baseline not show this map the same way twice?
+								await restart(build);
+								const again = await attempt(ctx.baseline, id, map);
+								if (again.picture && pictureVerdict(await (await session(ctx.baseline, id)).difference(base.picture, again.picture)) === 'fail') { status = 'warn'; detail += ' (the baseline differs from itself here too)'; }
+								await restart(ctx.baseline);
+								keepPicture(path.join(ctx.out, 'pictures', `${id}-${map}-${ctx.baseline.name}.png`), base.picture);
+								keepPicture(path.join(ctx.out, 'pictures', `${id}-${map}-${build.name}.png`), got.picture);
+							}
+							if (fresh.length) { status = 'fail'; detail = `new errors: ${fresh.slice(0, 3).join(' | ')}`; }
+							if (got.entities !== base.entities) { status = 'fail'; detail = `${got.entities} entities, the baseline has ${base.entities}`; }
+							ctx.add({ suite: 'maps', name: key, build: build.name, status, detail: status === 'pass' ? '' : detail });
+						}
+					}
+				}
+				ctx.step(`maps ${build.name} ${id}: ${list.length}`);
+				await restart(build);
+			}
+		}
+	} finally {
+		for (const s of sessions.values()) await s.close();
+	}
+	for (const build of ctx.candidates) {
+		const pairs = Object.entries(loads).filter(([key]) => key.startsWith(`${build.name} `)).map(([, v]) => v);
+		const speed = speedVerdict(pairs.map((p) => p[0]), pairs.map((p) => p[1]), { tolerance: 0.1, lowerIsBetter: true });
+		ctx.add({ suite: 'maps', name: 'time to load a map', build: build.name, status: speed.status === 'fail' ? 'warn' : 'pass', figure: true, detail: `${pct(speed.ratio)} as fast over ${speed.rounds} maps (${pct(speed.low)} to ${pct(speed.high)})` });
+	}
+}
+
+// the same scripted play: walking, turning, firing three weapons, then the world saved
+const playScript = (map, name) => ['unpause', 'host_framerate 0.02', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(30), 'god', 'impulse 101', ...waits(20), '+forward', ...waits(60), '-forward', '+left', ...waits(20), '-left',
+	'+attack', ...waits(40), '-attack', 'weapon_shotgun', ...waits(30), '+attack', ...waits(30), '-attack', '+back', ...waits(30), '-back', 'weapon_handgrenade', ...waits(20), '+attack', ...waits(20), '-attack', ...waits(150), `save ${name}`, ...waits(5), 'viewpos', 'pause'];
+const PLAYS = { hc: ['t0a0', 't0a0b'], uplink: ['hldemo1'], dayone: ['c1a0', 'c1a2'], hl1: ['c1a0', 'c2a2', 'c2a5', 'c3a1a'], opfor: ['of1a1', 'of1a2'] };
+
+// where the player stands, as viewpos says it
+const positionIn = (lines) => /org \(([^)]*)\)/.exec(lines.filter((line) => line.includes('org (')).pop() ?? '')?.[1].trim() ?? '';
+
+async function play(session, map, name) {
+	await session.news();
+	await session.script(playScript(map, name), { timeout: 120000 });
+	await sleep(400);
+	const lines = await session.news();
+	const save = await session.read(`/rodir/${session.folder}/save/${name}.sav`);
+	return { save, position: positionIn(lines) };
+}
+
+/** The same scripted play, at a fixed step and with the random numbers seeded alike, ends in the same saved world, byte for byte. */
+export async function determinismSuite(ctx) {
+	for (const id of ctx.entries) {
+		const maps = PLAYS[id].filter((map) => ctx.maps[id].includes(map));
+		// the engine runs each play itself as it starts, so it begins on the same frame on every run (a command typed from outside comes whenever it happens to, and each frame before it draws random
+		// numbers), and with no sound: a sound ends when the audio device says so, not after a number of frames, and its end draws random numbers that the game's own logic then does not get
+		const plays = async (build) => {
+			const session = await openBrowser({ virtual: true, args: ['-nosound'] });
+			try {
+				const results = new Map();
+				for (const map of maps) {
+					await session.start(ctx.url(build), id, { lines: playScript(map, 'det') });
+					await sleep(400);
+					results.set(map, { save: await session.read(`/rodir/${session.folder}/save/det.sav`), position: positionIn(await session.log()) });
+				}
+				return results;
+			} finally {
+				await session.close();
+			}
+		};
+		try {
+			const results = await plays(ctx.baseline);
+			// the baseline against itself first: where it does not repeat, a difference says nothing
+			const again = await plays(ctx.baseline);
+			const stable = new Set(maps.filter((map) => again.get(map).save && results.get(map).save?.equals(again.get(map).save)));
+			for (const map of maps.filter((map) => !stable.has(map))) ctx.add({ suite: 'determinism', name: `${id}/${map}: the baseline repeats itself`, build: ctx.baseline.name, status: 'warn', detail: 'two runs of the baseline save different games' });
+			for (const build of ctx.candidates) {
+				const own = await plays(build);
+				for (const map of maps) {
+					const got = own.get(map), want = results.get(map);
+					const name = `${id}/${map}`;
+					if (!want.save) ctx.add({ suite: 'determinism', name, build: build.name, status: 'skip', detail: 'the baseline saved nothing' });
+					else if (!got.save) ctx.add({ suite: 'determinism', name, build: build.name, status: 'fail', detail: 'no saved game' });
+					else if (got.save.equals(want.save)) ctx.add({ suite: 'determinism', name, build: build.name, status: 'pass' });
+					else ctx.add({ suite: 'determinism', name, build: build.name, status: stable.has(map) ? 'fail' : 'warn',
+						detail: `the saved game differs (${want.save.length} and ${got.save.length} bytes; position ${want.position} and ${got.position})${stable.has(map) ? '' : ', and the baseline does not repeat here either'}` });
+				}
+			}
+		} catch (error) {
+			ctx.add({ suite: 'determinism', name: id, build: ctx.candidates.map((b) => b.name).join(','), status: 'fail', detail: error.message });
+		}
+		ctx.step(`determinism ${id}: ${maps.length} plays`);
+	}
+}
+
+/** Saved games made by one build load in the other, where the player stood: a player's saves outlive an update, and a roll back. */
+export async function savesSuite(ctx) {
+	const loaded = (session) => ['unpause', CONSOLE_AWAY, 'load cross', ...waits(40), 'viewpos', 'pause'];
+	for (const id of ctx.entries) {
+		const map = PLAYS[id].filter((m) => ctx.maps[id].includes(m))[0];
+		const sessions = new Map();
+		const of = async (build) => { if (!sessions.has(build.name)) { const s = await openBrowser({ virtual: true }); sessions.set(build.name, s); await s.start(ctx.url(build), id); } return sessions.get(build.name); };
+		try {
+			for (const build of ctx.candidates) {
+				for (const [from, to] of [[ctx.baseline, build], [build, ctx.baseline]]) {
+					const name = `${id}: saved by ${from.name}, loaded by ${to.name}`;
+					const made = await play(await of(from), map, 'cross');
+					if (!made.save) { ctx.add({ suite: 'saves', name, build: build.name, status: 'fail', detail: 'no saved game' }); continue; }
+					const session = await of(to);
+					await session.write(`/rodir/${session.folder}/save/cross.sav`, made.save);
+					await session.news();
+					const mark = session.chrome.logs.length;
+					await session.script(loaded(session), { timeout: 90000 });
+					await sleep(400);
+					const lines = await session.news();
+					const position = positionIn(lines);
+					const spawned = lines.some((line) => /spawn server:|loading game from/i.test(line)), thrown = session.thrown(mark);
+					ctx.add({ suite: 'saves', name, build: build.name, status: thrown.length || !spawned || position !== made.position ? 'fail' : 'pass',
+						detail: thrown[0] ?? (!spawned ? 'the game did not load' : position !== made.position ? `loaded at ${position}, saved at ${made.position}` : '') });
+				}
+			}
+		} catch (error) {
+			ctx.add({ suite: 'saves', name: id, build: ctx.candidates.map((b) => b.name).join(','), status: 'fail', detail: error.message });
+		} finally {
+			for (const s of sessions.values()) await s.close();
+		}
+		ctx.step(`saves ${id}`);
+	}
+}
+
+// frames of the same scripted play on maps of different weight: at a fixed step and with the random numbers seeded alike, every build simulates and draws the same scene, so only the time differs
+const SCENES = [['hl1', 'c1a0'], ['hl1', 'c2a5'], ['hl1', 'c4a1'], ['hc', 't0a0'], ['opfor', 'of1a1']];
+const FRAMES = 1100;
+// (no fps_max or gl_vsync: the browser is told not to wait for the screen, and changing either stops the game in this port)
+const sceneScript = (map) => ['unpause', 'host_framerate 0.02', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(60), 'god', 'impulse 101', ...waits(30), 'echo regress-frames-begin',
+	'+forward', ...waits(120), '-forward', '+left', ...waits(90), '-left', 'weapon_shotgun', ...waits(40), '+attack', ...waits(150), '-attack', '+forward', '+right', ...waits(120), '-right', '-forward', 'weapon_9mmAR', ...waits(40), '+attack', ...waits(150), '-attack', ...waits(390), 'echo regress-frames-end', 'pause'];
+
+const scenesOf = (ctx) => SCENES.filter(([id, map]) => ctx.entries.includes(id) && ctx.maps[id].includes(map));
+
+async function timed(session, map) {
+	await session.news();
+	const ms = await session.timed(sceneScript(map), 'regress-frames-begin', 'regress-frames-end');
+	await sleep(300);
+	return FRAMES / (ms / 1000);
+}
+
+/** How fast each build simulates and draws the same frames, the builds taken in turn and in a changing order, when the computer is quiet. */
+export async function perfSuite(ctx) {
+	const scenes = scenesOf(ctx);
+	const fps = new Map(); // build, map -> a figure a round
+	const note = [];
+	for (let round = 0; round < ctx.rounds; round++) {
+		const order = [...ctx.builds];
+		if (round % 2) order.reverse();
+		for (const build of order) {
+			const busy = await waitQuiet(ctx.quiet, 600);
+			const session = await openBrowser({ uncapped: true, width: 1280, height: 720 });
+			try {
+				for (const [id, map] of scenes) {
+					if (session.entry !== id) await session.start(ctx.url(build), id);
+					await timed(session, map); // (a first pass: the browser compiles what the scene needs)
+					const value = await timed(session, map);
+					const key = `${build.name} ${map}`;
+					if (!fps.has(key)) fps.set(key, []);
+					fps.get(key)[round] = value;
+					note.push({ round, build: build.name, map, fps: value, busy: Math.round(busy) });
+				}
+			} catch (error) {
+				ctx.add({ suite: 'speed', name: `round ${round + 1}`, build: build.name, status: 'warn', detail: error.message });
+			} finally {
+				await session.close();
+			}
+			ctx.step(`speed round ${round + 1}/${ctx.rounds} ${build.name} (computer ${busy.toFixed(0)}% busy): ${scenes.map(([, map]) => fps.get(`${build.name} ${map}`)?.[round]?.toFixed(0)).join(' ')} fps`);
+			fs.writeFileSync(path.join(ctx.out, 'speed-rounds.json'), JSON.stringify(note, null, '\t'));
+		}
+	}
+	for (const build of ctx.candidates) {
+		const overall = [];
+		for (const [id, map] of scenes) {
+			const base = fps.get(`${ctx.baseline.name} ${map}`) ?? [], own = fps.get(`${build.name} ${map}`) ?? [];
+			const speed = speedVerdict(base, own, { tolerance: 0.05 });
+			base.forEach((value, round) => { (overall[round] ??= []).push(own[round] / value); });
+			ctx.add({ suite: 'speed', name: `${id} ${map}`, build: build.name, status: speed.status, figure: true,
+				detail: `${pct(speed.ratio)} (${pct(speed.low)} to ${pct(speed.high)}), median ${median(own.filter(Number.isFinite)).toFixed(0)} against ${median(base.filter(Number.isFinite)).toFixed(0)} fps` });
+		}
+		const geometric = overall.map((ratios) => Math.exp(ratios.reduce((sum, r) => sum + Math.log(r), 0) / ratios.length)).filter(Number.isFinite);
+		const all = speedVerdict(geometric.map(() => 1), geometric, { tolerance: 0.05 });
+		ctx.add({ suite: 'speed', name: 'all scenes', build: build.name, status: all.status, figure: true, detail: `${pct(all.ratio)} (${pct(all.low)} to ${pct(all.high)}) over ${all.rounds} rounds` });
+	}
+}
+
+/** The sound of a scene played: about as loud as the baseline's, and not silent. */
+export async function soundSuite(ctx) {
+	const [scene] = scenesOf(ctx);
+	if (!scene) return;
+	const [id, map] = scene, heard = {};
+	for (const build of ctx.builds) {
+		const session = await openBrowser({ virtual: true });
+		try {
+			await session.start(ctx.url(build), id);
+			await session.soundReset();
+			await session.script(playScript(map, 'sound'), { timeout: 180000 });
+			await sleep(2000);
+			heard[build.name] = await session.sound();
+		} finally {
+			await session.close();
+		}
+		ctx.step(`sound ${build.name}: rms ${heard[build.name].rms.toFixed(4)}`);
+	}
+	const base = heard[ctx.baseline.name];
+	for (const build of ctx.candidates) {
+		const own = heard[build.name], ratio = own.rms / base.rms;
+		ctx.add({ suite: 'sound', name: `${id} ${map}`, build: build.name, status: !base.rms ? 'skip' : ratio > 0.8 && ratio < 1.25 ? 'pass' : 'fail', figure: true,
+			detail: `loudness ${own.rms.toFixed(4)} against ${base.rms.toFixed(4)} (${pct(ratio)}), peak ${own.peak.toFixed(2)} against ${base.peak.toFixed(2)}` });
+	}
+}
+
+// the checks of the repository that look at the patched parts of the engine, run on each candidate's site
+const CHECKS = [['video-options'], ['main-menu'], ['pause'], ['keys', '--profiles=new'], ['controls'], ['cursor'], ['heading-travel'], ['mouse'], ['touch'], ['menu-art'], ['hover'], ['howto-touch'], ['capture'], ['title'], ['video'], ['menu'], ['renderer']];
+
+function runCheck(ctx, build, [name, ...args]) {
+	return new Promise((resolve) => {
+		execFile(process.execPath, [path.join(wasm, `${name}-check.mjs`), `--data=${build.data}`, `--docs=${build.site}`, ...args], { timeout: 45 * 60000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+			const log = `${stdout}${stderr}`;
+			fs.mkdirSync(path.join(ctx.out, 'checks'), { recursive: true });
+			fs.writeFileSync(path.join(ctx.out, 'checks', `${name}-${build.name}.log`), log);
+			const misses = log.split('\n').filter((line) => /^(MISS|FAIL|not ok)|Error:/.test(line));
+			resolve({ ok: !error, detail: error ? misses.slice(0, 2).join(' | ') || error.message.slice(0, 200) : '' });
+		});
+	});
+}
+
+export async function checksSuite(ctx) {
+	const onBaseline = new Map();
+	for (const build of ctx.candidates) {
+		for (const check of CHECKS) {
+			const result = await runCheck(ctx, build, check);
+			let status = result.ok ? 'pass' : 'fail', detail = result.detail;
+			if (!result.ok) {
+				if (!onBaseline.has(check[0])) onBaseline.set(check[0], await runCheck(ctx, ctx.baseline, check));
+				if (!onBaseline.get(check[0]).ok) { status = 'warn'; detail = `fails on the baseline too: ${detail}`; }
+			}
+			ctx.add({ suite: 'checks', name: check[0], build: build.name, status, detail });
+			ctx.step(`check ${check[0]} on ${build.name}: ${status}`);
+		}
+	}
+}
+
+export const SUITES = { static: staticSuite, boot: bootSuite, maps: mapsSuite, determinism: determinismSuite, saves: savesSuite, speed: perfSuite, sound: soundSuite, checks: checksSuite };
