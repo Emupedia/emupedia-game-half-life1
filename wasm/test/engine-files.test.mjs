@@ -82,3 +82,21 @@ test('the checks\' hook keeps the module of a game whose engine script is loaded
 	assert.deepEqual([...vm.runInContext('called', window)], ['module']);
 	assert.equal(vm.runInContext('window.__mod.name', window), 'module');
 });
+
+// a page left open across a publish has the scripts of the build before, which would start the engine of the new one
+const publishedPage = (page) => fakePage(() => ({ ok: true, json: async () => ({ engine: 'e1', page, files: {} }) }));
+
+test('a publish since the page was loaded is said, by the version of the page now published; not where the two agree or either is not known', async () => {
+	const newer = async (page, own) => (await planEngine(FILES, { ...publishedPage(page), own })).newer;
+	assert.equal(await newer('bbb', 'aaa'), 'bbb');
+	assert.equal(await newer('aaa', 'aaa'), '');
+	assert.equal(await newer(undefined, 'aaa'), ''); // a version.json of before this
+	assert.equal(await newer('bbb', ''), '');        // a page served as it is written, whose scripts have no version
+	assert.equal((await planEngine(FILES, { ...fakePage(() => { throw new Error('offline'); }), own: 'aaa' })).newer, '');
+});
+
+test('the version of the page is the one its own script was asked for under, as the import map of the published page asks for it', async () => {
+	const { planEngine: asPublished } = await import('../web/engine-files.js?v=aaa');
+	assert.equal((await asPublished(FILES, publishedPage('aaa'))).newer, '');
+	assert.equal((await asPublished(FILES, publishedPage('bbb'))).newer, 'bbb');
+});

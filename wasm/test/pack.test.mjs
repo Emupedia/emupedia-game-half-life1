@@ -258,6 +258,8 @@ test('the published page asks for each of its scripts and style sheets under the
 	assert.equal(Object.keys(map).length, modules.length);
 	assert.ok(html.indexOf('type="importmap"') < html.indexOf('type="module"'), 'an import map counts only for modules that start after it');
 	assert.ok(fs.readFileSync(path.join(out, '404.html'), 'utf8').includes(`src="app.js?v=${v}"`));
+	// an open page compares the version it was loaded as with this one, when a game starts (web/engine-files.js)
+	assert.equal(readJson(path.join(out, 'version.json')).page, v);
 
 	// a changed script of the page is another version of it
 	const builds = build();
@@ -271,5 +273,6 @@ test('the published site is at the version of the files it holds, and does not n
 	const html = fs.readFileSync(path.join(docs, 'index.html'), 'utf8');
 	const map = importMap(html);
 	for (const file of pageFiles(docs).filter((file) => file.endsWith('.js'))) assert.ok(map[`./${file}`], `${file} is not in the import map`);
+	assert.equal(map['./app.js'], `./app.js?v=${readJson(path.join(docs, 'version.json')).page}`, 'docs/version.json is not of this page: node wasm/pack-web.mjs');
 	for (const file of ['../docs/index.html', '../docs/404.html', 'web/index.html']) assert.doesNotMatch(fs.readFileSync(path.join(wasm, file), 'utf8'), /<script[^>]+raw\.js/, file);
 });

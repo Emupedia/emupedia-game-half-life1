@@ -5,7 +5,7 @@ import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { engineFiles, startEngine } from './engine.js';
-import { removeRestartSave, rendererOf, RENDERERS, restartGame, takeRestart } from './renderer.js';
+import { removeRestartSave, rendererOf, RENDERERS, restartForUpdate, restartGame, takeRestart } from './renderer.js';
 import { engineSizes, planEngine } from './engine-files.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
@@ -239,6 +239,8 @@ const launcher = createLauncher({
 		renderer = chosenRenderer(); // of this start: what is fetched and what the engine is given
 		return planEngine(engineFiles(game, renderer));
 	},
+	// published since the page was loaded: loaded anew, it starts this entry again (renderer.js)
+	renew: (what) => restartForUpdate({ ...what, store: sessionStorage, reload: () => shell.core.reload() }),
 	// (`runtime`, not `engine`: that name is what the page asks of the running engine, which the lines below do)
 	start: ({ game, files, engine: runtime, load }) => {
 		entry = game.id;
@@ -338,7 +340,7 @@ if (reason) {
 	for (const button of menu.querySelectorAll('button')) button.disabled = true;
 	showError(reason);
 } else {
-	const restart = takeRestart(sessionStorage); // (a change of renderer loaded the page anew: the game goes on)
+	const restart = takeRestart(sessionStorage); // (the page was loaded anew, for another renderer or a newer publish: the entry goes on)
 	playIntro();
 	if (restart) launcher.start(restart.entry, { save: restart.save });
 }
