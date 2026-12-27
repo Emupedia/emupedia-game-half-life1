@@ -84,6 +84,7 @@ test('raw.js, xash.wasm, libmenu.wasm and the renderer come from the rebuilt eng
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /functions to read a cvar and its text/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-glconfig-write\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-console-quiet\.patch/);
 	const renderer = rows.find((line) => line.startsWith('| `xash3d/libref_webgl2.wasm` |'));
 	assert.match(renderer, /ref-webgl-vbo-overbright\.patch/);
 	assert.match(renderer, /ref-webgl-vbo-upstream-fixes\.patch/);
