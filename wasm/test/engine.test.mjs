@@ -52,6 +52,13 @@ test('every library the engine asks for is found in the site', async () => {
 	]);
 });
 
+test('every file the engine asks for is asked for at the address the page gives it', async () => {
+	const engine = fakeEngine();
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, address: (url) => `${url}?v=abc`, onStop: () => {}, target: new EventTarget() });
+	const { dynamicLibraries, locateFile } = engine.seen.options;
+	for (const name of [...dynamicLibraries, 'xash.wasm']) assert.match(locateFile(name), /^\.\/(xash3d|hlsdk)\/.+\.wasm\?v=abc$/, name);
+});
+
 test('startEngine fails when the engine cannot be started', async () => {
 	await assert.rejects(startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: () => Promise.reject(new Error('no wasm')), onStop: () => {}, target: new EventTarget() }), /no wasm/);
 });
@@ -332,11 +339,10 @@ test('canUnpack is false without a raw deflate stream', () => {
 
 test('the page says why the game cannot run here, before any download', () => {
 	const gl = (context) => ({ createElement: () => ({ getContext: () => context }) });
-	const fine = { document: gl({}), DecompressionStream: globalThis.DecompressionStream, Xash3D: () => {} };
+	const fine = { document: gl({}), DecompressionStream: globalThis.DecompressionStream };   // (the engine's script comes later, when a game starts: engine-files.js)
 	assert.equal(whyNot(fine), null);
 	assert.match(whyNot({ ...fine, document: gl(null) }), /WebGL2/);
 	assert.match(whyNot({ ...fine, DecompressionStream: undefined }), /unpack/);
-	assert.match(whyNot({ ...fine, Xash3D: undefined }), /engine did not load/);
 });
 
 // without the engine's own fonts and menu pictures the in-game menu draws nothing

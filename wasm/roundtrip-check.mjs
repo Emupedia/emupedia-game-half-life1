@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
 import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
+import { KEEP_ENGINE } from './engine-hook.mjs';
 
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
@@ -54,7 +55,7 @@ async function startGame(chrome) {
 	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('half-life.leave', '0'); } catch { /* storage blocked */ }" });
 	await chrome.navigate(url);
 	await chrome.waitFor(`document.querySelector('.menu button[data-id]')`, 30000, 'the menu');
-	await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+	await chrome.evaluate(KEEP_ENGINE);
 	await chrome.evaluate(`document.querySelector('.menu button[data-id]').click()`, { userGesture: true });
 	await chrome.waitFor(`window.__mod && document.getElementById('canvas').width > 0 && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 240000, 'Hazard Course running');
 	await sleep(4000);

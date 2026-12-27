@@ -51,6 +51,30 @@ export const ENGINE_FILES = [
 ];
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+// ---- versions: the CDN in front of the site keeps a .js or .css file for 10 minutes, and a .wasm file and the page itself not at all, so after a deploy a visitor could be handed files of two publishes.
+// The page asks for the engine's files under the engine's version (web/engine-files.js reads it from version.json), and for its own scripts and style sheets under theirs: the tags carry it, and an import
+// map gives it to every module that another one imports. No file moves and the server ignores the query: it only makes the address one that nothing has kept an older copy of.
+const together = (folder, files) => files.reduce((hash, file) => hash.update(`${file}\0`).update(fs.readFileSync(path.join(folder, file))), crypto.createHash('sha256')).digest('hex').slice(0, 12);
+
+/** The version of the engine published in a folder. */
+export const engineVersion = (folder) => together(folder, ENGINE_FILES.map((file) => file.to).sort());
+
+/** The scripts and style sheets of the page (the shell's with them) in a published folder: not the engine's, and not sw.js, which the page never loads. */
+export const pageFiles = (folder) => filesUnder(folder).filter((file) => /\.(js|css)$/.test(file) && file !== 'sw.js' && !/^(xash3d|hlsdk)\//.test(file));
+
+function versionedPage(html, folder) {
+	const files = pageFiles(folder), version = together(folder, files);
+	const put = (tag, versioned) => {
+		if (!html.includes(tag)) throw new Error(`index.html has no ${tag}, which is given the version of the page`);
+		html = html.replace(tag, versioned);
+	};
+	for (const sheet of ['shell/style.css', 'style.css']) put(`<link rel="stylesheet" href="${sheet}">`, `<link rel="stylesheet" href="${sheet}?v=${version}">`);
+	put('<script type="module" src="app.js"></script>', `<script type="module" src="app.js?v=${version}"></script>`);
+	const imports = Object.fromEntries(files.filter((file) => file.endsWith('.js')).map((file) => [`./${file}`, `./${file}?v=${version}`]));
+	put('</head>', `\t<script type="importmap">${JSON.stringify({ imports })}</script>\n</head>`);
+	return html;
+}
+
 const contains = (folder, other) => {
 	const r = path.relative(folder, other);
 	return r === '' || (!r.startsWith('..') && !path.isAbsolute(r));
@@ -104,7 +128,8 @@ function origin(file, shellCommit = '') {
 	if (built) return [built.source, built.tools];
 	if (file.startsWith('shell/')) return [`wasm/shell${shellCommit ? ` at ${shellCommit}` : ''}`, 'copied'];
 	if (file.startsWith('images/')) return ['the old Emupedia page (emupedia-game-half-life1-old at 77dd4c9)', 'copied'];
-	if (file.startsWith('.')) return ['wasm/pack-web.mjs', 'written'];
+	if (file.startsWith('.') || file === 'version.json') return ['wasm/pack-web.mjs', 'written'];
+	if (file === 'index.html') return ['wasm/web/index.html, with the versions of the page\'s scripts and style sheets', 'written'];
 	if (file === '404.html') return ['wasm/web/index.html, with the lines of wasm/not-found.mjs', 'written'];
 	return [`wasm/web/${file}`, 'copied'];
 }
@@ -130,10 +155,14 @@ export function pack({ engine, rebuilt, shell, shellCommit = '', out, report }) 
 		fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
 		fs.copyFileSync(path.join(isRebuilt ? rebuilt : engine, from), path.join(out, to));
 	}
-	fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'app.js'));
+	const page = path.join(out, 'index.html');
+	fs.writeFileSync(page, versionedPage(fs.readFileSync(page, 'utf8'), out));
+	fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(page, 'utf8'), 'app.js'));
 	// without .nojekyll GitHub Pages runs Jekyll over the folder; and git must not change a byte of what was checked
 	fs.writeFileSync(path.join(out, '.nojekyll'), '');
 	fs.writeFileSync(path.join(out, '.gitattributes'), '* -text\n*.wasm -diff\nxash3d/raw.js -diff\n');
+	// the versions of the engine, which the page reads when a game starts, and of the whole site, which says when a deploy has arrived
+	fs.writeFileSync(path.join(out, 'version.json'), `${JSON.stringify({ engine: engineVersion(out), site: together(out, filesUnder(out)) })}\n`);
 
 	const rows = filesUnder(out).map((file) => {
 		const [source, tools] = origin(file, shellCommit);
