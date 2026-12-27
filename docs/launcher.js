@@ -44,11 +44,11 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 				const files = new Map(), total = ENGINE_EXTRAS.bytes + totalBytes(game);
 				show.status('Downloading…');
 				// first, so that a game whose data brings its own copy replaces it
-				files.set(ENGINE_EXTRAS.into, await load(ENGINE_EXTRAS.url, ENGINE_EXTRAS.bytes, (loaded) => show.progress(loaded, total)));
+				files.set(ENGINE_EXTRAS.into, await load(ENGINE_EXTRAS.url, ENGINE_EXTRAS, (loaded) => show.progress(loaded, total)));
 				let done = ENGINE_EXTRAS.bytes;
 				for (const file of game.files) {
 					show.status('Downloading…');
-					const data = await load(DATA_BASE + file.url, file.bytes, (loaded) => show.progress(done + loaded, total));
+					const data = await load(DATA_BASE + file.url, file, (loaded) => show.progress(done + loaded, total));
 					done += file.bytes;
 
 					if (file.zip) {

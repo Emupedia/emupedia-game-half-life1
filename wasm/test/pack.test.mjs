@@ -197,6 +197,7 @@ test('it only replaces a folder it wrote before', () => {
 
 test('the published extras.pk3 is the size the page asks for', () => {
 	assert.equal(fs.statSync(path.resolve(wasm, '../docs', ENGINE_EXTRAS.url)).size, ENGINE_EXTRAS.bytes);
+	assert.equal(sha(fs.readFileSync(path.resolve(wasm, '../docs', ENGINE_EXTRAS.url))), ENGINE_EXTRAS.sha256);
 });
 
 // ---- versions: a deploy must not hand a visitor files of two publishes (the CDN keeps .js for 10 minutes, and .wasm and the page not at all)
