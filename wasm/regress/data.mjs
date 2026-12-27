@@ -47,8 +47,8 @@ function fromHistory(data, name, { bytes, sha256: wanted }) {
 	throw new Error(`${name}: no version of it in the data folder is the one this build names`);
 }
 
-/** The data folder that the site in `site` can be served with: `data` itself where every file the site names is there as it names it, and otherwise `own`, made with those files (the changed ones
- *  from the history of `data`, which is a git folder) and the intro films. */
+/** The data folder that the site in `site` can be served with: `data` itself where every file the site names is there as it names it, and otherwise `own`, made with that folder's files (those the
+ *  site names otherwise from the history of `data`, which is a git folder) and the intro films. */
 export async function dataFor(site, data, own) {
 	fs.rmSync(own, { recursive: true, force: true });
 	fs.mkdirSync(own, { recursive: true });
@@ -61,10 +61,13 @@ export async function dataFor(site, data, own) {
 		fs.rmSync(own, { recursive: true, force: true });
 		return data;
 	}
-	for (const [name, file] of files) {
-		if (old.some(([other]) => other === name)) fs.writeFileSync(path.join(own, name), fromHistory(data, name, file));
-		else link(path.join(data, name), path.join(own, name));
+	// every other file of the folder's own as it is (the page takes some that games.js does not name, such as the menu's sound), and never a link where an older version goes: writing it would
+	// write into the data folder
+	const changed = new Set(old.map(([name]) => name));
+	for (const entry of fs.readdirSync(data, { withFileTypes: true })) {
+		if (entry.isFile() && !changed.has(entry.name)) link(path.join(data, entry.name), path.join(own, entry.name));
 	}
+	for (const [name, file] of old) fs.writeFileSync(path.join(own, name), fromHistory(data, name, file));
 	if (fs.existsSync(path.join(data, 'media'))) linkTree(path.join(data, 'media'), path.join(own, 'media'));
 	return own;
 }

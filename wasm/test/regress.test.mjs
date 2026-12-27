@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dataFor } from '../regress/data.mjs';
 import { tempFolder } from './temp-fixture.mjs';
-import { complaintKey, mapsIn, median, newComplaints, parseBuild, pictureVerdict, report, speedVerdict, verdict } from '../regress/analyze.mjs';
+import { comparableSave, complaintKey, loudness, mapsIn, mapsOfSave,median, newComplaints, parseBuild, pictureVerdict, report, resultsOf, speedVerdict, verdict } from '../regress/analyze.mjs';
 
 test('a build is named with where it comes from: a commit\'s docs, a build folder to pack, or a site folder', () => {
 	assert.deepEqual(parseBuild('old=rev:b67a830a'), { name: 'old', kind: 'rev', at: 'b67a830a' });
@@ -83,6 +83,49 @@ test('the report says the verdict of each build, its failures and warnings, and 
 	assert.match(text, /1 min 30 s/);
 });
 
+test('a failure of a suite that was trying several builds at once counts against each of them', () => {
+	const results = [{ suite: 'boot', name: 'hc', build: 'speed', status: 'pass' }, { suite: 'boot', name: 'hc', build: 'size', status: 'pass' }, { suite: 'boot', name: 'the suite itself', build: 'speed,size', status: 'fail', detail: 'Chrome did not start' }];
+	const text = report({ baseline: 'old', builds: ['old', 'speed', 'size'], results, seconds: 90 });
+	assert.match(text, /## speed: not ready[\s\S]*boot the suite itself: Chrome did not start[\s\S]*## size: not ready[\s\S]*boot the suite itself: Chrome did not start/);
+	assert.equal(verdict(resultsOf(results, 'size')).word, 'not ready');
+	assert.equal(resultsOf(results, 'siz').length, 0); // (a name that another name begins with is another build)
+});
+
+// a saved game as the engine lays it out: each map's file under its name, with a table of the names of its fields, and each field as its size, the number of its name and its value
+function savedGame(maps) {
+	const int = (value) => { const b = Buffer.alloc(4); b.writeInt32LE(value); return b; };
+	const files = maps.flatMap(({ map, fields }) => {
+		const names = ['', ...Object.keys(fields)], tokens = Buffer.from(names.map((name) => `${name}\0`).join(''), 'latin1');
+		const values = Object.values(fields).map((value, i) => { const b = Buffer.alloc(8); b.writeInt16LE(4, 0); b.writeInt16LE(i + 1, 2); b.writeInt32LE(value, 4); return b; });
+		const body = Buffer.concat([Buffer.from('VALV'), int(113), int(0), int(1), int(names.length), int(tokens.length), tokens, ...values]);
+		const file = (ending, bytes) => {
+			const name = Buffer.alloc(260);
+			name.write(`${map}.${ending}`);
+			return Buffer.concat([name, int(bytes.length), bytes]);
+		};
+		return [file('HL1', body), file('HL2', Buffer.from('the client\'s part'))]; // (the engine keeps others beside it)
+	});
+	const names = Buffer.from('mapName\0'), data = Buffer.from('the header of the save, ending in a name'); // (with no byte between it and what follows that could end a name)
+	return Buffer.concat([Buffer.from('JSAV'), int(113), int(data.length), int(1), int(names.length), names, data, ...files]);
+}
+
+test('a saved game says which maps it holds', () => {
+	assert.deepEqual(mapsOfSave(savedGame([{ map: 'c1a0', fields: { health: 1 } }, { map: 'C2A5', fields: {} }])), ['c1a0', 'c2a5']);
+});
+
+test('two saved games are compared without the map\'s team, which is an address that the game saves as a number; everything else counts', () => {
+	const save = (team, health) => savedGame([{ map: 'of0a0', fields: { team, health } }]);
+	assert.ok(!save(100, 50).equals(save(200, 50)));
+	assert.ok(comparableSave(save(100, 50)).equals(comparableSave(save(200, 50))));
+	assert.ok(!comparableSave(save(100, 50)).equals(comparableSave(save(100, 51))));
+	// (the number of a name is each file's own)
+	const two = (team) => savedGame([{ map: 'a', fields: { health: 7 } }, { map: 'b', fields: { health: 7, team } }]);
+	assert.ok(comparableSave(two(1)).equals(comparableSave(two(2))));
+	const original = save(100, 50), copy = Buffer.from(original);
+	comparableSave(original);
+	assert.ok(original.equals(copy), 'the save itself is not touched');
+});
+
 // a data folder with a history, and a site whose games.js names the files of one moment of it
 function fixture() {
 	const data = tempFolder('regress-data-'), git = (...args) => execFileSync('git', ['-C', data, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args]);
@@ -115,6 +158,26 @@ test('a build that was published with an older file gets a folder of its own, wi
 	assert.equal(fs.readFileSync(path.join(own, 'other.zip'), 'utf8'), 'never changed');
 	assert.equal(fs.readFileSync(path.join(own, 'media', 'a.mp4'), 'utf8'), 'a film');
 	assert.equal(fs.readFileSync(path.join(data, 'hc.zip'), 'utf8'), 'the archive with more in it'); // (the data folder is not touched)
+});
+
+test('a folder of its own also has what the page takes without games.js naming it, and nothing of the data folder is written to', async () => {
+	const { data, site, older, same } = fixture();
+	fs.writeFileSync(path.join(data, 'click.wav'), 'a click'); // (the menu's sound is such a file)
+	const out = tempFolder('regress-out-');
+	const own = await dataFor(site([older, same]), data, path.join(out, 'data'));
+	assert.equal(fs.readFileSync(path.join(own, 'click.wav'), 'utf8'), 'a click');
+	assert.equal(await dataFor(site([older, same]), data, path.join(out, 'data')), own); // (made again over itself)
+	assert.equal(fs.readFileSync(path.join(own, 'hc.zip'), 'utf8'), 'the first archive');
+	assert.equal(fs.readFileSync(path.join(data, 'hc.zip'), 'utf8'), 'the archive with more in it');
+});
+
+test('how loud it is does not fall when another audio context that says nothing reaches the speakers too', () => {
+	const engine = { squares: 40, samples: 1000, peak: 0.9 }, silent = { squares: 0, samples: 1000, peak: 0 };
+	assert.deepEqual(loudness([engine]), { rms: 0.2, peak: 0.9 });
+	assert.deepEqual(loudness([silent, engine]), { rms: 0.2, peak: 0.9 });
+	assert.deepEqual(loudness([engine, { squares: 40, samples: 1000, peak: 0.5 }]), { rms: Math.sqrt(0.08), peak: 0.9 }); // (two that sound are louder than one)
+	assert.deepEqual(loudness([]), { rms: 0, peak: 0 });
+	assert.deepEqual(loudness([{ squares: 0, samples: 0, peak: 0 }]), { rms: 0, peak: 0 });
 });
 
 test('a file that the history never had is an error that names it', async () => {

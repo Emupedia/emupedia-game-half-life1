@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createServer } from '../serve.mjs';
 import { launchChrome, sleep } from '../shell/tools/lib/chrome.mjs';
 import { folderOf, GAMES } from '../web/games.js';
+import { loudness } from './analyze.mjs';
 
 export { sleep };
 
@@ -20,8 +21,8 @@ export async function serveSite(site, data) {
 // Runs before the page's own scripts. The engine seeds its random numbers from the clock (time(), which is Date.now): held still, the same scripted play gives the same game. The frame clock is
 // performance.now: with `virtual`, it moves one step for each frame the browser draws, so that what the engine waits for in real time (connecting after a map loads) takes the same number of frames on
 // every run; without it (for measuring speed) it goes on as it does. The sound that the engine makes is summed, to compare two builds' sound.
-const init = (virtual, freeze) => `(() => {
-	try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch {}
+const init = (virtual, freeze, renderer) => `(() => {
+	try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); localStorage.setItem('half-life.renderer', '${renderer}'); } catch {}
 	const at = 1700000000000;
 	if (${freeze}) Date.now = () => at;
 	if (${virtual}) {
@@ -31,8 +32,9 @@ const init = (virtual, freeze) => `(() => {
 		// (every callback of one frame has the frame's own time: the clock moves once a frame, however many ask)
 		window.requestAnimationFrame = (callback) => request((real) => { if (real !== frame) { frame = real; now += 1000 / 60; } callback(now); });
 	}
-	window.__sound = { squares: 0, samples: 0, peak: 0 };
-	// (what reaches the speakers, however the engine and the page's shell route it: every node connected to a context's output is also connected to a meter of the harness's own)
+	window.__sound = [];
+	// (what reaches the speakers, however the engine and the page's shell route it: every node connected to a context's output is also connected to a meter of the harness's own, one a context:
+	// the engine has one and the menu's click another, and they are added up by loudness() of analyze.mjs)
 	const connect = window.AudioNode?.prototype.connect, meter = window.BaseAudioContext?.prototype.createScriptProcessor;
 	if (connect && meter) window.AudioNode.prototype.connect = function (to, ...rest) {
 		const result = connect.call(this, to, ...rest);
@@ -40,10 +42,12 @@ const init = (virtual, freeze) => `(() => {
 		if (to instanceof window.AudioDestinationNode && this !== context.__meter) {
 			if (!context.__meter) {
 				const node = meter.call(context, 4096, 2, 1);
+				const heard = { squares: 0, samples: 0, peak: 0 };
+				window.__sound.push(heard);
 				node.onaudioprocess = (event) => {
 					const data = event.inputBuffer.getChannelData(0);
-					for (let i = 0; i < data.length; i++) { const v = data[i]; window.__sound.squares += v * v; if (Math.abs(v) > window.__sound.peak) window.__sound.peak = Math.abs(v); }
-					window.__sound.samples += data.length;
+					for (let i = 0; i < data.length; i++) { const v = data[i]; heard.squares += v * v; if (Math.abs(v) > heard.peak) heard.peak = Math.abs(v); }
+					heard.samples += data.length;
 				};
 				context.__meter = node;
 				connect.call(node, context.destination);
@@ -67,12 +71,13 @@ const freePort = () => new Promise((resolve, reject) => {
 	});
 });
 
-export async function openBrowser({ uncapped = false, width = 1280, height = 720, virtual = false, freeze = true, args = [] } = {}) {
-	const chrome = await launchChrome({
+export async function openBrowser({ uncapped = false, width = 1280, height = 720, virtual = false, freeze = true, renderer = 'webgl2', args = [] } = {}) {
+	const launch = async () => launchChrome({
 		port: await freePort(), headless: false,
 		args: ['--window-position=-32000,0', `--window-size=${width},${height + 120}`, '--force-device-scale-factor=1', '--ignore-gpu-blocklist', '--disable-features=CalculateNativeWinOcclusion',
 			'--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])]
 	});
+	const chrome = await launch().catch(launch); // (once more, on another port: in a run of hours a Chrome now and then does not start)
 	const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);
 	const dialogs = [];
 	chrome.onEvent((event) => {
@@ -81,7 +86,7 @@ export async function openBrowser({ uncapped = false, width = 1280, height = 720
 		chrome.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
 	});
 	await chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: init(virtual, freeze) });
+	await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: init(virtual, freeze, renderer) });
 
 	// a browser call that never answers must not hang the whole run
 	const within = (ms, what, work) => {
@@ -127,6 +132,7 @@ export async function openBrowser({ uncapped = false, width = 1280, height = 720
 		},
 
 		command: (text) => evaluate(`window.__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`),
+		cvarText: (name) => evaluate(`window.__mod.ccall('Wasm_CvarString', 'string', ['string'], [${JSON.stringify(name)}])`),
 
 		/** The engine's log from a byte on: its text and its length. */
 		async tail(from) {
@@ -205,8 +211,8 @@ export async function openBrowser({ uncapped = false, width = 1280, height = 720
 			return { mean: sum / (x.length / 4), changed: changed / (x.length / 4) };
 		})()`, undefined, 120000),
 
-		sound: () => evaluate(`(() => { const s = window.__sound; return { rms: s.samples ? Math.sqrt(s.squares / s.samples) : 0, peak: s.peak, samples: s.samples }; })()`),
-		soundReset: () => evaluate(`Object.assign(window.__sound, { squares: 0, samples: 0, peak: 0 })`),
+		sound: async () => loudness(await evaluate(`window.__sound`)),
+		soundReset: () => evaluate(`window.__sound.forEach((heard) => Object.assign(heard, { squares: 0, samples: 0, peak: 0 }))`),
 
 		/** Errors thrown in the page since `from` (an index of chrome.logs). */
 		thrown: (from = 0) => chrome.logs.slice(from).filter((line) => /^exception|Aborted\(|RuntimeError/.test(line)).map((line) => line.slice(0, 300)),
