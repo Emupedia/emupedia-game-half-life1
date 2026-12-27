@@ -2,13 +2,12 @@
 // Writes the published site into docs/ at the root of the repository, the folder GitHub Pages serves, and records where every file came
 // from in wasm/docs/published-files.md. The folder is replaced as a whole.
 //
-//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine rebuilt here>] [--opfor=<Opposing Force libraries built here>] [--shell=<the shell's web folder>] [--out=docs]
+//   node wasm/pack-web.mjs [--engine=<webxash3d 1.2.2 browser build>] [--rebuilt=<engine built here>] [--hlsdk=<game libraries built here>] [--opfor=<Opposing Force's built here>] [--shell=<the shell's web folder>] [--out=docs]
 //
-// The engine and game libraries are not built here: they are the verified 1.2.2 build (see wasm/README.md), except raw.js, xash.wasm and libmenu.wasm,
-// which are the engine rebuilt with the sound smoothing restored and the menu's font blur made cheap (wasm/recipe/build-engine.sh). Every one of them is checked against the
-// SHA256SUMS of its build before anything is touched.  The page's shell (the Emupedia shell, a git submodule at wasm/shell) goes to docs/shell/: only the files that its
-// entry for a game with its own canvas imports.  docs/404.html is what GitHub Pages sends for an address that does not exist: the page itself, with the lines that find the site's root
-// first in its head (wasm/not-found.mjs).
+// The engine and the game libraries are built by wasm/build.mjs on this computer, all with one Emscripten (a library of one version need not load into an engine of another). Only the engine's fonts and
+// menu pictures (extras.pk3) come from the verified 1.2.2 build (see wasm/README.md). Every file is checked against the SHA256SUMS of its build before anything is touched.  The page's shell (the Emupedia
+// shell, a git submodule at wasm/shell) goes to docs/shell/: only the files that its entry for a game with its own canvas imports.  docs/404.html is what GitHub Pages sends for an address that does not
+// exist: the page itself, with the lines that find the site's root first in its head (wasm/not-found.mjs).
 
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -21,35 +20,35 @@ const wasm = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(wasm, '..');
 const web = path.join(wasm, 'web');
 
-const engineBuild = { source: 'this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits)', tools: 'emsdk 4.0.23' };
+const engineBuild = { source: 'this repository at f85aa0c8 (Xash3D FWGS with the webxash3d browser commits), the published 1.2.2 build', tools: 'emsdk 4.0.23' };
 const rebuiltEngine = {
-	source: 'this repository at f85aa0c8 with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch), functions to read a cvar and its text (wasm/recipe/patches/engine-cvar-export.patch) and a function that pauses a game being played alone when the page is hidden (wasm/recipe/patches/engine-pause-export.patch), and the graphics settings written with the others when the page asks (wasm/recipe/patches/engine-glconfig-write.patch), and the loading picture and the screen over play left as they are with the console allowed, outside developer mode (wasm/recipe/patches/engine-console-quiet.patch), and the date of that commit for the build number (wasm/recipe/versions.env)',
-	tools: 'emsdk 4.0.23, wasm/recipe/build-engine.sh'
+	source: 'this repository at f85aa0c8, optimised for speed where upstream builds for size (wasm/recipe/patches/engine-optimize-speed.patch), with the sound smoothing restored (wasm/recipe/patches/engine-sound-smoothing.patch), functions to read a cvar and its text (wasm/recipe/patches/engine-cvar-export.patch) and a function that pauses a game being played alone when the page is hidden (wasm/recipe/patches/engine-pause-export.patch), and the graphics settings written with the others when the page asks (wasm/recipe/patches/engine-glconfig-write.patch), and the loading picture and the screen over play left as they are with the console allowed, outside developer mode (wasm/recipe/patches/engine-console-quiet.patch), and the date of that commit for the build number (wasm/recipe/versions.env)',
+	tools: 'emsdk 6.0.12, wasm/build.mjs'
 };
 const rebuiltMenu = {
-	source: 'this repository at f85aa0c8, menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch), and the cvar ui_render_text for text instead of pictures (wasm/recipe/patches/mainui-menu-text.patch), and the cvar ui_animated_title that switches the animated title off (wasm/recipe/patches/mainui-title-switch.patch), and the hotkey underline and the big heading of the menu in text mode (wasm/recipe/patches/mainui-underline-heading.patch), and the sliders of Video options and Audio that follow the cvars (wasm/recipe/patches/mainui-video-options-live.patch, wasm/recipe/patches/mainui-audio-live.patch), and the arrow that the menu draws while the page holds the mouse, the cvar ui_draw_cursor (wasm/recipe/patches/mainui-software-cursor.patch), and the heading that is drawn once while a button turns into it (wasm/recipe/patches/mainui-banner-travel.patch), and the main menu without the Previews button (wasm/recipe/patches/mainui-no-previews.patch) and the Configuration screen without Update (wasm/recipe/patches/mainui-no-update.patch), and the cells of the glyphs drawn two rows shorter at the bottom, so that a lit button draws no line under its lettering (wasm/recipe/patches/mainui-font-cell-bottom.patch), and the check boxes of Video options that count the web renderer as GL (wasm/recipe/patches/mainui-video-options-webgl.patch)',
+	source: 'this repository at f85aa0c8, optimised for speed where upstream builds for size (wasm/recipe/patches/engine-optimize-speed.patch), menu from 3rdparty/mainui 0659b939 with the font blur in two passes (wasm/recipe/patches/mainui-font-blur.patch) and the old button pictures drawn without a yellow line and zoomed by whole pixels (wasm/recipe/patches/mainui-button-art.patch), and the cvar ui_render_text for text instead of pictures (wasm/recipe/patches/mainui-menu-text.patch), and the cvar ui_animated_title that switches the animated title off (wasm/recipe/patches/mainui-title-switch.patch), and the hotkey underline and the big heading of the menu in text mode (wasm/recipe/patches/mainui-underline-heading.patch), and the sliders of Video options and Audio that follow the cvars (wasm/recipe/patches/mainui-video-options-live.patch, wasm/recipe/patches/mainui-audio-live.patch), and the arrow that the menu draws while the page holds the mouse, the cvar ui_draw_cursor (wasm/recipe/patches/mainui-software-cursor.patch), and the heading that is drawn once while a button turns into it (wasm/recipe/patches/mainui-banner-travel.patch), and the main menu without the Previews button (wasm/recipe/patches/mainui-no-previews.patch) and the Configuration screen without Update (wasm/recipe/patches/mainui-no-update.patch), and the cells of the glyphs drawn two rows shorter at the bottom, so that a lit button draws no line under its lettering (wasm/recipe/patches/mainui-font-cell-bottom.patch), and the check boxes of Video options that count the web renderer as GL (wasm/recipe/patches/mainui-video-options-webgl.patch)',
 	tools: rebuiltEngine.tools
 };
 const rebuiltRenderer = {
-	source: 'this repository at f85aa0c8, renderer from ref/gl with the texture combiner of the VBO overbrights drawn by its shaders (wasm/recipe/patches/ref-webgl-vbo-overbright.patch), the VBO path\'s later fixes (wasm/recipe/patches/ref-webgl-vbo-upstream-fixes.patch) and VBO on by default (wasm/recipe/patches/ref-webgl-vbo-default.patch)',
+	source: 'this repository at f85aa0c8, optimised for speed where upstream builds for size (wasm/recipe/patches/engine-optimize-speed.patch), renderer from ref/gl with the texture combiner of the VBO overbrights drawn by its shaders (wasm/recipe/patches/ref-webgl-vbo-overbright.patch), the VBO path\'s later fixes (wasm/recipe/patches/ref-webgl-vbo-upstream-fixes.patch) and VBO on by default (wasm/recipe/patches/ref-webgl-vbo-default.patch)',
 	tools: rebuiltEngine.tools
 };
-const gameBuild ={ source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: 'emsdk 4.0.17' };
+const gameBuild = { source: 'FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable)', tools: rebuiltEngine.tools };
 
-const opforBuild = { source: 'FWGS/hlsdk-portable, branch opfor at 790be1f1 (wasm/recipe/build-opfor.sh)', tools: 'emsdk 4.0.17' };
+const opforBuild = { source: 'FWGS/hlsdk-portable, branch opfor at 790be1f1', tools: rebuiltEngine.tools };
 
 export const ENGINE_FILES = [
 	// raw.js belongs to xash.wasm: it names the places in it where the engine's inline JavaScript is
 	{ from: 'raw.js', to: 'xash3d/raw.js', rebuilt: true, ...rebuiltEngine },
 	{ from: 'xash.wasm', to: 'xash3d/xash.wasm', rebuilt: true, ...rebuiltEngine },
-	{ from: 'xash3d/filesystem_stdio.wasm', to: 'xash3d/filesystem_stdio.wasm', ...engineBuild },
+	{ from: 'filesystem_stdio.wasm', to: 'xash3d/filesystem_stdio.wasm', rebuilt: true, ...rebuiltEngine },
 	// the renderer too is built by the same run, and is at the top of the rebuilt folder
 	{ from: 'libref_webgl2.wasm', to: 'xash3d/libref_webgl2.wasm', rebuilt: true, ...rebuiltRenderer },
 	// the menu is built by the same run as the engine: the rebuilt folder has it beside raw.js and xash.wasm
 	{ from: 'libmenu.wasm', to: 'xash3d/libmenu.wasm', rebuilt: true, ...rebuiltMenu },
 	{ from: 'xash3d/valve/extras.pk3', to: 'xash3d/valve/extras.pk3', ...engineBuild, source: `${engineBuild.source}, fonts and menu pictures from 3rdparty/extras/xash-extras 0c83a63d` },
-	{ from: 'hlsdk/valve/dlls/hl_emscripten_wasm32.wasm', to: 'hlsdk/dlls/hl_emscripten_wasm32.wasm', ...gameBuild },
-	{ from: 'hlsdk/valve/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm', ...gameBuild },
+	{ from: 'valve/dlls/hl_emscripten_wasm32.wasm', to: 'hlsdk/dlls/hl_emscripten_wasm32.wasm', hlsdk: true, ...gameBuild },
+	{ from: 'valve/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/cl_dlls/client_emscripten_wasm32.wasm', hlsdk: true, ...gameBuild },
 	// Opposing Force's own two, from their build
 	{ from: 'gearbox/dlls/opfor_emscripten_wasm32.wasm', to: 'hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', opfor: true, ...opforBuild },
 	{ from: 'gearbox/cl_dlls/client_emscripten_wasm32.wasm', to: 'hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm', opfor: true, ...opforBuild }
@@ -139,16 +138,16 @@ function origin(file, shellCommit = '') {
 	return [`wasm/web/${file}`, 'copied'];
 }
 
-export function pack({ engine, rebuilt, opfor, shell, shellCommit = '', out, report }) {
+export function pack({ engine, rebuilt, hlsdk, opfor, shell, shellCommit = '', out, report }) {
 	out = path.resolve(out);
 	if (contains(out, root) || contains(wasm, out) || path.dirname(out) === out) throw new Error(`refusing to empty ${out}: it is, or holds, the sources`);
 	// .nojekyll is the mark of a folder this script wrote: anything else that has files in it is someone's work
 	if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, '.nojekyll'))) {
 		throw new Error(`refusing to empty ${out}: it holds files and has no .nojekyll, so this script did not write it`);
 	}
-	checkedBuild(engine, ENGINE_FILES.filter((f) => !f.rebuilt && !f.opfor));
-	checkedBuild(rebuilt, ENGINE_FILES.filter((f) => f.rebuilt));
-	checkedBuild(opfor, ENGINE_FILES.filter((f) => f.opfor));
+	// the folder that each file is taken from
+	const folders = new Map(ENGINE_FILES.map((f) => [f, f.opfor ? opfor : f.hlsdk ? hlsdk : f.rebuilt ? rebuilt : engine]));
+	for (const folder of [engine, rebuilt, hlsdk, opfor]) checkedBuild(folder, ENGINE_FILES.filter((f) => folders.get(f) === folder));
 	const shellList = shellFiles(shell);                   // (before anything is touched: a file the entry needs and the folder lacks stops the pack)
 
 	fs.rmSync(out, { recursive: true, force: true });
@@ -157,9 +156,9 @@ export function pack({ engine, rebuilt, opfor, shell, shellCommit = '', out, rep
 		fs.mkdirSync(path.dirname(path.join(out, 'shell', file)), { recursive: true });
 		fs.copyFileSync(path.join(shell, file), path.join(out, 'shell', file));
 	}
-	for (const { from, to, rebuilt: isRebuilt, opfor: isOpfor } of ENGINE_FILES) {
-		fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
-		fs.copyFileSync(path.join(isOpfor ? opfor : isRebuilt ? rebuilt : engine, from), path.join(out, to));
+	for (const file of ENGINE_FILES) {
+		fs.mkdirSync(path.dirname(path.join(out, file.to)), { recursive: true });
+		fs.copyFileSync(path.join(folders.get(file), file.from), path.join(out, file.to));
 	}
 	const page = path.join(out, 'index.html');
 	fs.writeFileSync(page, versionedPage(fs.readFileSync(page, 'utf8'), out));
@@ -191,13 +190,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 	const engine = path.resolve(option('engine', path.join(root, '..', 'xash3d-fwgs-yohimik.git', 'browser-1.2.2')));
 	const rebuilt = path.resolve(option('rebuilt', path.join(root, '..', 'hl1-engine-build', 'patched', 'dist')));
+	const hlsdk = path.resolve(option('hlsdk', path.join(root, '..', 'hl1-engine-build', 'hlsdk', 'dist')));
 	const opfor = path.resolve(option('opfor', path.join(root, '..', 'hl1-engine-build', 'opfor', 'dist')));
 	const shell = path.resolve(option('shell', path.join(wasm, 'shell', 'web')));
 	let shellCommit = '';
 	try { shellCommit = execFileSync('git', ['-C', path.dirname(shell), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout: the rows say no commit */ }
 	const out = path.resolve(option('out', path.join(root, 'docs')));
 	try {
-		const count = pack({ engine, rebuilt, opfor, shell, shellCommit, out, report: path.join(wasm, 'docs', 'published-files.md') });
+		const count = pack({ engine, rebuilt, hlsdk, opfor, shell, shellCommit, out, report: path.join(wasm, 'docs', 'published-files.md') });
 		console.log(`wrote ${count} files to ${out}`);
 	} catch (error) {
 		console.error(error.message);

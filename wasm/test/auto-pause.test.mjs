@@ -168,7 +168,7 @@ test('the patched C has the message in one line, with an escape for the end of i
 	}
 });
 
-test('the patch applies to the engine of this repository, which is what build-engine.sh builds (and to no other patch\'s file)', () => {
+test('the patch applies to the engine of this repository, which is what build.mjs builds (and to no other patch\'s file)', () => {
 	const root = path.resolve(wasm, '..');
 	execFileSync('git', ['apply', '--check', '-p1', patchFile], { cwd: root });
 	const touched = [...fs.readFileSync(patchFile, 'utf8').matchAll(/^diff --git a\/(\S+)/gm)].map((m) => m[1]);

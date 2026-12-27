@@ -70,7 +70,7 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
-## Engine with the sound smoothing, a key binding export, a cheaper menu font blur, the old button pictures drawn right and a switch for the menu's lettering (`build-engine.sh`)
+## Engine with the sound smoothing, a key binding export, a cheaper menu font blur, the old button pictures drawn right and a switch for the menu's lettering (`wasm/build.mjs engine`)
 
 The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
 
@@ -138,7 +138,7 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   `shouldExit`). In this build the page cannot be opened (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so Ok on the question only quit the game, back to
   the game list, as Quit does, with nothing opened: tried on the real engine with the library from before this patch. The button and its dialog are not made, and Done is the row that Update had.
   `node wasm/main-menu-check.mjs` counts the buttons of Configuration as well (6 now, 7 before).
-- The build number: the engine counts it from the date of its source's commit, and a tree with no `.git` has none, so it called itself "build -1". `build-engine.sh` gives the patched build the date of `f85aa0c8`
+- The build number: the engine counts it from the date of its source's commit, and a tree with no `.git` has none, so it called itself "build -1". `wasm/build.mjs` gives the engine the date of `f85aa0c8`
   (`ENGINE_COMMIT_DATE` in `versions.env`; build 3946), through `build-date.h`. The unpatched build is left without it, so that it still gives the published files of the original.
 - `engine-console-quiet.patch` goes with the page's `-console` argument (`wasm/web/engine.js`), which lets the ` key open the engine's console and puts Console in the game's main menu. An allowed console
   also took the place of the Loading picture, its text over it, and printed every new line over the game for three seconds, missing-file errors among them. Both are for developer mode only now
@@ -176,6 +176,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
 - `mainui-audio-live.patch` does the same for the three sliders of the in-game Audio screen (Sound effects, Music and Suit voice volume: `CMenuAudio::Draw` compares each with `volume`, `MP3Volume` and
   `suitvolume` every frame and reads it again when they are apart); the game bar's volume sliders are typed into the engine, and the other way the screen's sliders write the cvars as they are dragged
   (`WriteCvarCb`). `engine-cvar-export.patch`'s `Wasm_CvarValue` answers NaN for a cvar that does not exist yet, so that the page shows what the saved `config.cfg` has until the engine has made its cvars.
+- `engine-optimize-speed.patch` builds the engine and its libraries for speed (`-O3`) where upstream builds them for size (`-Oz`). With the SDK that `build.mjs` uses, the size build drew the Hazard
+  Course's first view some 7 to 15% slower than the published 1.2.2 build did; for speed it draws it at the same rate (`frame-check.mjs`, uncapped, alternating runs, 2026-12-27; the runs differ by about
+  10% among themselves). It makes `xash.wasm` 57 KB and the renderer 50 KB larger.
 - `mainui-font-blur.patch` makes the menu's heavy font blur (`CBaseFont::ApplyBlur` in `3rdparty/mainui/font/BaseFontBackend.cpp`) two passes, one along the rows and one along the
   columns, instead of a sum over the whole square around every pixel. The kernel is a weight for x times a weight for y, so the result is the same; it costs `2 * (2 * blur)`
   multiplications a pixel instead of `(2 * blur) ^ 2`. The menu builds all its fonts again, in the game as well as in the menu, whenever the screen's height has moved by more than a tenth
@@ -188,14 +191,8 @@ off by default, so for everyone who had not turned it on the engine plays what i
 crackle with `s_lerping 1`; the reporter says GoldSource and earlier Xash3D builds with interpolation did not crackle. The code restored here is from before that rewrite. The same
 issue notes that the oldest sounds, 8-bit at 11025 Hz and many of them under `sound/ambience`, sound poor with or without interpolation: that is what the Hazard Course voice lines are.
 
-```bash
-build-engine.sh <engine-source> <work-dir>               # patched: <work-dir>/patched/dist
-build-engine.sh <engine-source> <work-dir> --unpatched   # the same without the patch, to check the toolchain
-```
-
-`<engine-source>` is `packages/xash3d-fwgs/xash3d-fwgs` of the 1.2.2 tree; it is copied, without its `.git`, and never written to. The script is the xash3d-fwgs step of
-`build-wasm.sh`: the same container, Dockerfile, build date and file times. `raw.js` has to come from the same build as `xash.wasm`, because it names the places in the module where
-the engine's inline JavaScript is.
+`node wasm/build.mjs engine` builds it now, with the SDK on the computer and no container. Until 2026-12-27 a script here (`build-engine.sh`) built it in the container of `build-wasm.sh`, and the results below are of that.
+`raw.js` has to come from the same build as `xash.wasm`, because it names the places in the module where the engine's inline JavaScript is.
 
 Results (2026-12-06, Docker Desktop, Windows):
 
