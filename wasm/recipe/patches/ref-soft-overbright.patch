@@ -1,6 +1,7 @@
 The software renderer drew the world about half as bright as the WebGL one, and the game bar's Brightness and Gamma did next to nothing with it: a texture could not be made brighter than itself
 (WebGL lights a surface up to twice that, gl_overbright), and only the darkest third of the light went through the gamma table. A surface is now lit as ref_gl lights it: the mean of the channels,
 at two thirds, through the table that the two sliders make, and up to twice the texture. The world's surfaces alone: models, sprites and the menu are as they were.
+A lit colour is rounded to the nearest step the renderer stores, not down: red and blue have 32 steps and green 64, so rounding down took more from red and blue and tinted dim places green.
 
 diff --git a/ref/soft/r_surf.c b/ref/soft/r_surf.c
 --- a/ref/soft/r_surf.c
@@ -66,24 +67,36 @@ diff --git a/ref/soft/r_local.h b/ref/soft/r_local.h
 diff --git a/ref/soft/r_glblit.c b/ref/soft/r_glblit.c
 --- a/ref/soft/r_glblit.c
 +++ b/ref/soft/r_glblit.c
-@@ -559,6 +559,20 @@
+@@ -549,15 +549,29 @@
+ 		{
+ 			unsigned int index2 = j << 13;
+ 			unsigned int major, minor;
+-			r = r1 * j / 32;
+-			g = g1 * j / 32;
+-			b = b1 * j / 32;
++			r = ( r1 * j + 16 ) / 32;
++			g = ( g1 * j + 16 ) / 32;
++			b = ( b1 * j + 16 ) / 32;
+ 			major = ((( r >> 2 ) & MASK( 3 )) << 5 ) | (((( g >> 3 ) & MASK( 3 )) << 2 )) | ((( b >> 3 ) & MASK( 2 )));
+ 
+ 			// save minor GBRGBRGB
+ 			minor = MOVE_BIT( r, 1, 5 ) | MOVE_BIT( r, 0, 2 ) | MOVE_BIT( g, 2, 7 ) | MOVE_BIT( g, 1, 4 ) | MOVE_BIT( g, 0, 1 ) | MOVE_BIT( b, 2, 6 ) | MOVE_BIT( b, 1, 3 ) | MOVE_BIT( b, 0, 0 );
  
  			vid.colormap[index2 | index1] = major << 8 | ( minor & 0xFF );
- 		}
++		}
 +		for( j = 0; j < 32; j++ )
 +		{
 +			unsigned int index2 = j << 13;
 +			unsigned int major, minor;
-+			r = Q_min( r1 * j / 16, MASK( 5 ));
-+			g = Q_min( g1 * j / 16, MASK( 6 ));
-+			b = Q_min( b1 * j / 16, MASK( 5 ));
++			r = Q_min(( r1 * j + 8 ) / 16, MASK( 5 ));
++			g = Q_min(( g1 * j + 8 ) / 16, MASK( 6 ));
++			b = Q_min(( b1 * j + 8 ) / 16, MASK( 5 ));
 +			major = ((( r >> 2 ) & MASK( 3 )) << 5 ) | (((( g >> 3 ) & MASK( 3 )) << 2 )) | ((( b >> 3 ) & MASK( 2 )));
 +
 +			// save minor GBRGBRGB
 +			minor = MOVE_BIT( r, 1, 5 ) | MOVE_BIT( r, 0, 2 ) | MOVE_BIT( g, 2, 7 ) | MOVE_BIT( g, 1, 4 ) | MOVE_BIT( g, 0, 1 ) | MOVE_BIT( b, 2, 6 ) | MOVE_BIT( b, 1, 3 ) | MOVE_BIT( b, 0, 0 );
 +
 +			vid.lightcolormap[index2 | index1] = major << 8 | ( minor & 0xFF );
-+		}
+ 		}
  	}
  
- 	for( i = 0; i < 1024; i++ )
