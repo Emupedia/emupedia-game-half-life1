@@ -239,7 +239,8 @@ const launcher = createLauncher({
 		renderer = chosenRenderer(); // of this start: what is fetched and what the engine is given
 		return planEngine(engineFiles(game, renderer));
 	},
-	start: ({ game, files, engine, load }) => {
+	// (`runtime`, not `engine`: that name is what the page asks of the running engine, which the lines below do)
+	start: ({ game, files, engine: runtime, load }) => {
 		entry = game.id;
 		stopFilms();
 		pageTitle?.stop();
@@ -261,7 +262,7 @@ const launcher = createLauncher({
 		const lists = { actions: parseActions(text('gfx/shell/kb_act.lst')), defaults: entryDefaults(text('gfx/shell/kb_def.lst'), text('default.cfg')) };
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
 		return startEngine({
-			...engine, // the factory and the address of each of its files, all of one build (engine-files.js)
+			...runtime, // the factory and the address of each of its files, all of one build (engine-files.js)
 			game,
 			files,
 			canvas,
