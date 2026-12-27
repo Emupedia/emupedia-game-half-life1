@@ -4,14 +4,15 @@
 export const DATA_BASE = '/emupedia-data-halflife1/';
 
 // the engine's own fonts and menu pictures, from the engine build: they ship with the page, not with the game data, and every game needs them
-export const ENGINE_EXTRAS = { url: './xash3d/valve/extras.pk3', into: 'valve/extras.pk3', bytes: 1488559 };
+export const ENGINE_EXTRAS = { url: './xash3d/valve/extras.pk3', into: 'valve/extras.pk3', bytes: 1488559, sha256: '80876298b26f979c1d73caa5257f4d4d3c0c663c28823ac5016eec21ef09b45f' };
 
-const zip = (url, bytes, into = '') => ({ url, bytes, into, zip: true });
+// bytes and sha256 are the file's: the loader takes no other (data.js), and check-data.mjs compares them with the data
+const zip = (url, bytes, sha256, into = '') => ({ url, bytes, sha256, into, zip: true });
 
 // the pictures of the menu's animated title (valve/resource/logo*.tga, 11 files) and of its HD background (valve/resource/HD_BackgroundLayout.txt and 105 tiles under background/), from the
 // Half-Life 25th anniversary update: every entry has them, and first, so that a game whose data brings its own replaces them (animated-title.js and hd-background.js turn them on)
-const TITLE = zip('animated-title.zip', 246279);
-const BACKGROUND = zip('hd-background.zip', 3835465);
+const TITLE = zip('animated-title.zip', 246279, 'bab21b9a5560c403350cbf332c532dbaac7e84c8dcc0ea4fea4c8279bb4a1926');
+const BACKGROUND = zip('hd-background.zip', 3835465, '1be49b986b4c4ee143b862859271962d71e11014b090abed958bb5ef1562f49c');
 // (the page's menu paints it too: backdrop.js)
 export const HD_BACKGROUND = BACKGROUND;
 // and the title (title-banner.js draws it)
@@ -19,11 +20,11 @@ export const ANIMATED_TITLE = TITLE;
 
 export const GAMES = [
 	// hc.zip is the tutorial's own data with what it lacks added: gfx.wad (the one of uplink.zip), which the engine will not start without, and the sounds, models and pictures that the tutorial and impulse 101 ask for
-	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', series: 'Half-Life', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 29344395)] },
-	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', name: 'Uplink', about: 'The demo', series: 'Half-Life', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171)] },
-	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', name: 'Day One', about: 'The extended demo', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629)] },
-	{ id: 'hl1', title: 'Half-Life: Retail', name: 'Retail', about: 'The full game', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457), zip('hl1maps.zip', 72994264, 'valve/maps/')] },
-	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', name: 'Deathmatch', about: 'Multiplayer', series: 'Half-Life', map: 'crossfire', files: [TITLE, BACKGROUND, zip('hldm.zip', 64654514)], disabled: 'Multiplayer is coming later' }
+	{ id: 'hc', title: 'Half-Life: Hazard Course (Tutorial)', name: 'Hazard Course', about: 'The tutorial', series: 'Half-Life', map: 't0a0', files: [TITLE, BACKGROUND, zip('hc.zip', 29344395, '377bd3ff16fdb86007bee9c26b5fb4542886f95098dcc1c212f9cafb45056119')] },
+	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', name: 'Uplink', about: 'The demo', series: 'Half-Life', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171, '3ac735117a99b9a17d3d3a133b86a9f7b48b5ca82ff96ad6f7f764fa327d1088')] },
+	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', name: 'Day One', about: 'The extended demo', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629, '777f69160dc1de413e5c95f6dfe25b49592062fdb55fbad7e6c2c07bc047d67d')] },
+	{ id: 'hl1', title: 'Half-Life: Retail', name: 'Retail', about: 'The full game', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457, 'cb2b97985f602609c66d504207f87d59545c7d2a849efb8a459be6af0190c19b'), zip('hl1maps.zip', 72994264, '1271685be49a5a13f9089704dce6617942e8a40827f5192c82a3e020ba57b450', 'valve/maps/')] },
+	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', name: 'Deathmatch', about: 'Multiplayer', series: 'Half-Life', map: 'crossfire', files: [TITLE, BACKGROUND, zip('hldm.zip', 64654514, '21d425d81aeedef6e0689a78d6abea481142a1325359d559331cf293e719dda2')], disabled: 'Multiplayer is coming later' }
 ];
 
 // the sound that the game's menu makes when a button is pressed (mainui: launch_select2.wav, valve/sound/common of Retail), for the page's menu, which plays it before any game is there (menu-sound.js)

@@ -1,4 +1,4 @@
-// Fetching the game data: with progress, kept in the browser's cache storage, and used again only while its length still matches.
+// Fetching the game data: with progress, kept in the browser's cache storage, and used only while its length and its SHA-256 are the ones games.js says.
 
 const CACHE = 'hl1-data-v1';
 const OLD_CACHE = 'data'; // what the old page's service worker used; other pages on the same site may use the name too
@@ -40,9 +40,19 @@ async function receive(response, onProgress, stallMs) {
 	return all;
 }
 
-/** The bytes of a data file, which must be exactly `bytes` long.
+// what is wrong with data that should be the file that expected ({ bytes, sha256 }) names: '' when nothing is. Only a page at an address that is not secure has no SubtleCrypto: the length then has to do
+async function wrong(data, { bytes, sha256 }, env) {
+	if (data.length !== bytes) return `is ${data.length} bytes, expected ${bytes}`;
+	const subtle = (env.crypto ?? globalThis.crypto)?.subtle;
+	if (!subtle) return '';
+	const hash = [...new Uint8Array(await subtle.digest('SHA-256', data))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+	return hash === sha256 ? '' : 'is not the file the page expects (its SHA-256 differs)';
+}
+
+/** The bytes of a data file, which must be the file that expected names: { bytes: its length, sha256: its hash in hex }.
  * @throws {Error} "Download failed: <name> …" when it cannot be had whole; nothing is cached then */
-export async function loadFile(url, bytes, onProgress, env = globalThis) {
+export async function loadFile(url, expected, onProgress, env = globalThis) {
+	const { bytes, sha256 } = expected;
 	const name = url.split('/').pop();
 	const cache = await openCache(env);
 
@@ -50,7 +60,7 @@ export async function loadFile(url, bytes, onProgress, env = globalThis) {
 		const hit = await cache?.match(url);
 		if (hit) {
 			const data = new Uint8Array(await hit.arrayBuffer());
-			if (data.length === bytes) {
+			if (!(await wrong(data, expected, env))) {
 				onProgress(bytes);
 				return data;
 			}
@@ -63,14 +73,15 @@ export async function loadFile(url, bytes, onProgress, env = globalThis) {
 	const stallMs = env.stallMs ?? STALL_MS, request = new AbortController();
 	try {
 		// ?v=: the CDN in front of the site keeps a .zip for 10 minutes; asked for by its name, a file that has just changed would come back as the old one. The server ignores it, and the copy is kept under the plain address
-		const response = await within(env.fetch(`${url}?v=${bytes}`, { signal: request.signal }), stallMs);
+		const response = await within(env.fetch(`${url}?v=${sha256.slice(0, 12)}`, { signal: request.signal }), stallMs);
 		if (!response.ok) throw new Error(`(HTTP ${response.status})`);
 		data = await receive(response, onProgress, stallMs);
 	} catch (error) {
 		request.abort();
 		throw new Error(`Download failed: ${name} ${error.message}`);
 	}
-	if (data.length !== bytes) throw new Error(`Download failed: ${name} is ${data.length} bytes, expected ${bytes}`);
+	const problem = await wrong(data, expected, env);
+	if (problem) throw new Error(`Download failed: ${name} ${problem}`);
 
 	try {
 		await cache?.put(url, new Response(data));

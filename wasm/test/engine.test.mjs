@@ -137,7 +137,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 	let started;
 	const launcher = createLauncher({
 		games: GAMES,
-		load: async (url, bytes) => { asked.push([url, bytes]); return new Uint8Array(1); },
+		load: async (url, file) => { asked.push([url, file.bytes]); return new Uint8Array(1); },
 		unzip: async () => [],
 		start: async (x) => { started = x; },
 		show: screen()
@@ -350,7 +350,7 @@ test('every game gets extras.pk3 from the site, counted in the progress', async 
 	for (const { id } of GAMES.filter((g) => !g.disabled)) {
 		let started;
 		const show = screen();
-		const load = async (url, bytes, onProgress) => { onProgress(bytes); return new TextEncoder().encode(url); };
+		const load = async (url, file, onProgress) => { onProgress(file.bytes); return new TextEncoder().encode(url); };
 		await createLauncher({ games: GAMES, load, unzip: async () => [], start: async (x) => { started = x; }, show }).start(id);
 		assert.equal(new TextDecoder().decode(started.files.get('valve/extras.pk3')), './xash3d/valve/extras.pk3', id);
 		const [, loaded, total] = show.log.filter(([what]) => what === 'progress').at(-1);
