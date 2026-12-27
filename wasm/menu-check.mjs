@@ -304,13 +304,17 @@ try {
 			now.bands >= 6 && Math.abs(now.height / whole.height - 1) <= 0.3 && Math.abs(now.width / whole.width - 1) <= 0.3, `(${now.size.join('x')}: ${(now.height * 100).toFixed(1)}% tall and ${(now.width * 100).toFixed(1)}% wide of the screen against ${(whole.height * 100).toFixed(1)}% and ${(whole.width * 100).toFixed(1)}% at 1x; ${now.bands} bands)`);
 	}
 
-	// Configuration, opened as a player opens it: a click on its button in the main menu (the heading is then the name of that button, which the menu keeps)
+	// Configuration, opened as a player opens it: a click on its button in the main menu (the heading is then the name of that button, which the menu keeps). It is the fifth from the bottom
+	// (under it: Save/load game, Multiplayer, Custom game, Quit): counted from the top it moved when Console was put above Resume game, and the click opened Hazard course
 	const main = await chrome.evaluate(LOOK(await shot(), BANDS));
-	const configuration = main.bands[3];
+	const configuration = main.bands.at(-5);
 	await click(Math.round((configuration.left + configuration.right) / 2), Math.round((configuration.top + configuration.bottom) / 2));
 	await sleep(3000);
 	const optionsWithPictures = await shot();
 	save('configuration-pictures', optionsWithPictures);
+	// (what follows passed on the wrong screen, or compared nothing with nothing, when the click had not opened this one)
+	const bigPicture = await chrome.evaluate(LOOK(optionsWithPictures, HEADING));
+	check('the click opens Configuration: the picture of a heading is at the top', bigPicture.pixels > 500, `(${bigPicture.pixels} orange pixels there)`);
 	const rows = await chrome.evaluate(LOOK(optionsWithPictures, BANDS));
 	const scale = rows.size[1] / 813;
 	const width = (band) => (band ? band.right - band.left + 1 : 0);
@@ -326,7 +330,7 @@ try {
 	save('configuration-text', optionsWithText);
 	const heading = await chrome.evaluate(LOOK(optionsWithPictures, DIFFER(optionsWithText, [0, 0.05, 0.75, 0.3])));
 	check('the heading of Configuration is written as text, not the old picture', heading.differ > 2000, `(${heading.differ} pixels of the heading differ)`);
-	const bigPicture = await chrome.evaluate(LOOK(optionsWithPictures, HEADING)), bigText = await chrome.evaluate(LOOK(optionsWithText, HEADING));
+	const bigText = await chrome.evaluate(LOOK(optionsWithText, HEADING));
 	check("the heading written as text is as big as the picture", bigText.height >= 0.6 * bigPicture.height && bigText.height >= 0.06 * bigText.size[1], `(${bigText.height} pixels high against ${bigPicture.height} of the picture)`);
 	check("and as bright and blurred: as much orange as the picture", bigText.pixels >= 0.5 * bigPicture.pixels, `(${bigText.pixels} pixels against ${bigPicture.pixels})`);
 	check("the heading is as wide as the picture (within 15%)", Math.abs(bigText.width / bigPicture.width - 1) <= 0.15, `(${bigText.width} pixels wide against ${bigPicture.width})`);
