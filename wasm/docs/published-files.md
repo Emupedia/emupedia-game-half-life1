@@ -23,7 +23,7 @@ Written by `node wasm/pack-web.mjs`; do not edit. See `half-life-family.html` fo
 | `game-rows.js` | wasm/web/game-rows.js | copied | 9d468a9c8bae75a853cfffd8fad5df7463322d86923c836a956e0610bfe9fc2b |
 | `gameinfo-key.js` | wasm/web/gameinfo-key.js | copied | 7135bc9ce2993f778267169e090ffbc8ee21e0f6cfe87825a03406412263dba7 |
 | `gamepad-rows.js` | wasm/web/gamepad-rows.js | copied | b9de5115c8b07d78d180caf9516832681722f86c2325019948769423d21bfca7 |
-| `games.js` | wasm/web/games.js | copied | 7b8ec600ab21bcdb877fbfa4e3c1a2c903d5bede7bdd4a7cea54f1f1c18e76db |
+| `games.js` | wasm/web/games.js | copied | ae203bebe1362507618777ca18001279494a82f050882a1434ebab06dff03ac4 |
 | `hd-background.js` | wasm/web/hd-background.js | copied | 081d1cbacc039bc706736018c31656ea82951de1eaa1eb82deab3cbda46f8183 |
 | `hlsdk/cl_dlls/client_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | 9899131ff1b213f6116d50abe3cdcffbc02d60a41c7d5fbc88d036aeb7f45e2e |
 | `hlsdk/dlls/hl_emscripten_wasm32.wasm` | FWGS/hlsdk-portable at 8f97b6c9 (wasm/hlsdk-portable) | emsdk 4.0.17 | bf0af8180933d71af77e3215328d54029dc2dde359a5dd0ed208d5229d65a99a |
