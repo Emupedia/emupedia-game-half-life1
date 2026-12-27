@@ -11,8 +11,8 @@ const LIBRARIES = {
 	'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/cl_dlls/client_emscripten_wasm32.wasm'
 };
 
-// -console: the engine opens its console on the ` key, which it keeps for that (key-names.js), and its main menu has Console
-export const engineArguments = (game) => ['-windowed', '-console', '-ref', 'webgl2', '+map', game.map];
+// -console: the engine opens its console on the ` key, which it keeps for that (key-names.js), and its main menu has Console.  +sv_cheats 1: cheats are on, set before the map is loaded
+export const engineArguments = (game) => ['-windowed', '-console', '-ref', 'webgl2', '+sv_cheats', '1', '+map', game.map];
 
 // where the engine writes the games it saves (saves.js keeps that folder across reloads)
 const SAVE_DIR = '/rodir/valve/save';
