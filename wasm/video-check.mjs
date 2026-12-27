@@ -29,6 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
 import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
+import { KEEP_ENGINE } from './engine-hook.mjs';
 
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
@@ -107,7 +108,7 @@ try {
 		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.__drawTicks = 0; let flag = false; for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const f = P[name]; if (f) P[name] = function () { flag = true; return f.apply(this, arguments); }; } const tick = () => { if (flag) { window.__drawTicks++; flag = false; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); try { localStorage.setItem('half-life.leave', '0'); localStorage.setItem('hl1-intro-seen', '1'); } catch {} })();` });
 		await chrome.navigate(url);
 		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
-		await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+		await chrome.evaluate(KEEP_ENGINE);
 		await chrome.evaluate(`['aspect', 'wide', 'framerate', 'picturesize'].forEach((key) => localStorage.removeItem('half-life.' + key))`);
 		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
 		const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);

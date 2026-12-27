@@ -1,4 +1,4 @@
-// Starting the Xash3D FWGS engine (xash3d/raw.js) with the game data in its file system.
+// Starting the Xash3D FWGS engine (xash3d/raw.js, which engine-files.js loads) with the game data in its file system.
 // The library list and where each one is found follow browser-1.2.2/index.html of the webxash3d-fwgs 1.2.2 build.
 
 import { pauseWhenHidden, resumeOnClick } from './auto-pause.js';
@@ -28,7 +28,7 @@ const restoreFirst = (saves) => (Module) => {
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, onStop, target = globalThis, saves, settings, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false, engine = null;
 		const stop = () => {
@@ -107,7 +107,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 			arguments: engineArguments(game),
 			canvas,
 			dynamicLibraries: Object.keys(LIBRARIES),
-			locateFile: (name) => LIBRARIES[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name),
+			locateFile: (name) => address(LIBRARIES[name] || (name === 'xash.wasm' ? './xash3d/xash.wasm' : name)),
 			preRun: saves ? [restoreFirst(saves)] : [],
 			// the engine's filesystem library calls this after writing or deleting a file
 			callbacks: {

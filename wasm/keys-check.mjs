@@ -25,6 +25,7 @@ import { GAMEPAD_KEYS, arrangeMovementKeys } from './web/keys.js';
 import { parseDefaults } from './web/key-lists.js';
 import { readZip } from './web/zip.js';
 import { oldConfig } from './test/old-config-fixture.mjs';
+import { KEEP_ENGINE } from './engine-hook.mjs';
 
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
@@ -82,7 +83,7 @@ try {
 		await chrome.navigate(url);
 		await chrome.waitFor(`document.querySelector('.menu button[data-id="${entry}"]')`, 30000, 'the menu');
 		await chrome.evaluate(profile === 'new' ? `localStorage.removeItem('emupedia-half-life-settings/${entry}')` : `localStorage.setItem('emupedia-half-life-settings/${entry}', ${JSON.stringify(JSON.stringify({ 'valve/config.cfg': profile === 'kept' ? kept : oldConfig(), version: 2 }))})`);
-		await chrome.evaluate(`(() => { const orig = globalThis.Xash3D; globalThis.Xash3D = (o) => { const f = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return f.call(this); }; return orig(o); }; })()`);
+		await chrome.evaluate(KEEP_ENGINE);
 		await chrome.evaluate(`document.querySelector('.menu button[data-id="${entry}"]').click()`, { userGesture: true });
 		const awake = setInterval(() => chrome.send('Page.bringToFront').catch(() => {}), 3000);
 		try {

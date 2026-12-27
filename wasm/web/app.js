@@ -5,6 +5,7 @@ import { releaseBackdrop, showBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { startEngine } from './engine.js';
+import { loadEngine } from './engine-files.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
 import { createSettings, readStored, writeStored } from './settings.js';
@@ -229,7 +230,8 @@ const launcher = createLauncher({
 		const text = (path) => new TextDecoder().decode(files.get(path) ?? new Uint8Array(0));
 		const lists = { actions: parseActions(text('valve/gfx/shell/kb_act.lst')), defaults: entryDefaults(text('valve/gfx/shell/kb_def.lst'), text('valve/default.cfg')) };
 		// a game that has quit or died cannot be started again in the same page: back to the menu by loading it anew, without asking
-		return startEngine({
+		return loadEngine().then((engine) => startEngine({
+			...engine, // the factory and the address of each of its files, all of one build (engine-files.js)
 			game,
 			files,
 			canvas,
@@ -239,7 +241,7 @@ const launcher = createLauncher({
 				shell.stop();
 				shell.core.reload();
 			}
-		}).then((started) => {
+		})).then((started) => {
 			running = started;
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
 			shell.picture.apply();                      // the engine is up: it is asked for the Scale the player chose (1x asks nothing)

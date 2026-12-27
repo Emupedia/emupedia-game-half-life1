@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ENGINE_FILES, pack } from '../pack-web.mjs';
+import { ENGINE_FILES, engineVersion, pack, pageFiles } from '../pack-web.mjs';
 import { ENGINE_EXTRAS } from '../web/games.js';
 import { createServer } from '../serve.mjs';
 import { tempFolder } from './temp-fixture.mjs';
@@ -197,4 +197,58 @@ test('it only replaces a folder it wrote before', () => {
 
 test('the published extras.pk3 is the size the page asks for', () => {
 	assert.equal(fs.statSync(path.resolve(wasm, '../docs', ENGINE_EXTRAS.url)).size, ENGINE_EXTRAS.bytes);
+});
+
+// ---- versions: a deploy must not hand a visitor files of two publishes (the CDN keeps .js for 10 minutes, and .wasm and the page not at all)
+const packed = (builds) => {
+	const out = path.join(temp(), 'docs');
+	pack({ ...builds, out, report: path.join(temp(), 'r.md') });
+	return out;
+};
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const importMap = (html) => JSON.parse(/<script type="importmap">([^<]*)<\/script>/.exec(html)[1]).imports;
+
+test('the pack writes the version of the engine and of the whole site, and another engine has another', () => {
+	const builds = build();
+	const first = readJson(path.join(packed(builds), 'version.json'));
+	assert.match(first.engine, /^[0-9a-f]{12}$/);
+	assert.match(first.site, /^[0-9a-f]{12}$/);
+	assert.deepEqual(readJson(path.join(packed(builds), 'version.json')), first, 'the same sources publish the same versions');
+
+	fs.appendFileSync(path.join(builds.shell, 'canvas-shell.js'), '// changed\n');
+	const scripts = readJson(path.join(packed(builds), 'version.json'));
+	assert.equal(scripts.engine, first.engine);
+	assert.notEqual(scripts.site, first.site);
+
+	const other = readJson(path.join(packed({ ...builds, rebuilt: fakeFolder(ENGINE_FILES.filter((f) => f.rebuilt), (from) => `another ${from}`) }), 'version.json'));
+	assert.notEqual(other.engine, first.engine);
+});
+
+test('the published page asks for each of its scripts and style sheets under their version, imports as well as tags', () => {
+	const out = packed(build());
+	const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+	const v = /<script type="module" src="app\.js\?v=([0-9a-f]{12})"><\/script>/.exec(html)?.[1];
+	assert.ok(v, 'the entry script carries the version');
+	for (const sheet of ['style.css', 'shell/style.css']) assert.ok(html.includes(`<link rel="stylesheet" href="${sheet}?v=${v}">`), sheet);
+	const map = importMap(html);
+	const modules = filesUnder(out).filter((file) => file.endsWith('.js') && file !== 'sw.js' && !/^(xash3d|hlsdk)\//.test(file));
+	assert.ok(modules.includes('engine.js') && modules.includes('shell/canvas-shell.js'), modules.join());
+	for (const file of modules) assert.equal(map[`./${file}`], `./${file}?v=${v}`, file);
+	assert.equal(Object.keys(map).length, modules.length);
+	assert.ok(html.indexOf('type="importmap"') < html.indexOf('type="module"'), 'an import map counts only for modules that start after it');
+	assert.ok(fs.readFileSync(path.join(out, '404.html'), 'utf8').includes(`src="app.js?v=${v}"`));
+
+	// a changed script of the page is another version of it
+	const builds = build();
+	fs.appendFileSync(path.join(builds.shell, 'canvas-shell.js'), '// changed\n');
+	assert.notEqual(/app\.js\?v=([0-9a-f]{12})/.exec(fs.readFileSync(path.join(packed(builds), 'index.html'), 'utf8'))[1], v);
+});
+
+test('the published site is at the version of the files it holds, and does not name the engine script, which would be fetched before its version is known', () => {
+	const docs = path.resolve(wasm, '..', 'docs');
+	assert.equal(readJson(path.join(docs, 'version.json')).engine, engineVersion(docs), 'docs/version.json is not of this build: node wasm/pack-web.mjs');
+	const html = fs.readFileSync(path.join(docs, 'index.html'), 'utf8');
+	const map = importMap(html);
+	for (const file of pageFiles(docs).filter((file) => file.endsWith('.js'))) assert.ok(map[`./${file}`], `${file} is not in the import map`);
+	for (const file of ['../docs/index.html', '../docs/404.html', 'web/index.html']) assert.doesNotMatch(fs.readFileSync(path.join(wasm, file), 'utf8'), /<script[^>]+raw\.js/, file);
 });

@@ -23,7 +23,6 @@ export function canUnpack(env) {
 export function whyNot(env) {
 	if (!hasWebGL2(env.document)) return 'This browser does not support WebGL2, which the game needs.';
 	if (!canUnpack(env)) return 'This browser cannot unpack the game files. A newer version of it is needed.';
-	if (typeof env.Xash3D !== 'function') return 'The game engine did not load. Reload the page to try again.';
 	return null;
 }
 
