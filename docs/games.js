@@ -24,11 +24,17 @@ export const GAMES = [
 	{ id: 'uplink', title: 'Half-Life: Uplink (Demo)', name: 'Uplink', about: 'The demo', series: 'Half-Life', map: 'hldemo1', files: [TITLE, BACKGROUND, zip('uplink.zip', 30578171, '3ac735117a99b9a17d3d3a133b86a9f7b48b5ca82ff96ad6f7f764fa327d1088')] },
 	{ id: 'dayone', title: 'Half-Life: Day One (Extended Demo)', name: 'Day One', about: 'The extended demo', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('dayone.zip', 78804629, '777f69160dc1de413e5c95f6dfe25b49592062fdb55fbad7e6c2c07bc047d67d')] },
 	{ id: 'hl1', title: 'Half-Life: Retail', name: 'Retail', about: 'The full game', series: 'Half-Life', map: 'c0a0', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457, 'cb2b97985f602609c66d504207f87d59545c7d2a849efb8a459be6af0190c19b'), zip('hl1maps.zip', 72994264, '1271685be49a5a13f9089704dce6617942e8a40827f5192c82a3e020ba57b450', 'valve/maps/')] },
+	// Opposing Force is a mod of Half-Life: a game folder of its own (gearbox, with its own libraries, saved games and settings) over the base game, whose data it needs. opfor.zip is the demo's files (its kb_def.lst, a leftover of Team Fortress that took the night vision off F, replaced by the base game's with keys 6 and 7), those of its
+	// pak0.pak unpacked among them, so that the page can read its key lists and arrange them as the others
+	{ id: 'opfor', title: 'Half-Life: Opposing Force (Demo)', name: 'Opposing Force', about: 'The demo', series: 'Half-Life', map: 'of0a0', folder: 'gearbox', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457, 'cb2b97985f602609c66d504207f87d59545c7d2a849efb8a459be6af0190c19b'), zip('opfor.zip', 27612708, '6dca093081d6ce1581efa7be73969b2d402b9c638b76e70cdab5ef6ce1137cbc')] },
 	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', name: 'Deathmatch', about: 'Multiplayer', series: 'Half-Life', map: 'crossfire', files: [TITLE, BACKGROUND, zip('hldm.zip', 64654514, '21d425d81aeedef6e0689a78d6abea481142a1325359d559331cf293e719dda2')], disabled: 'Multiplayer is coming later' }
 ];
 
 // the sound that the game's menu makes when a button is pressed (mainui: launch_select2.wav, valve/sound/common of Retail), for the page's menu, which plays it before any game is there (menu-sound.js)
 export const MENU_SOUND = { url: `${DATA_BASE}launch_select2.wav`, bytes: 18086 };
+
+/** The folder that a game's own files, saved games and settings are in: valve, or the mod's. */
+export const folderOf = (game) => game.folder ?? 'valve';
 
 export const totalBytes = (game) => game.files.reduce((sum, file) => sum + file.bytes, 0);
 

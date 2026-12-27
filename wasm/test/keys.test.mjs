@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUICK_KEYS, addDefaultKeys, addQuickSaveKeys, arrangeMovementKeys, arrangeStoredMovementKeys } from '../web/keys.js';
+import { QUICK_KEYS, addDefaultKeys, addQuickSaveKeys, arrangeMovementKeys, arrangeStoredMovementKeys, fileOf } from '../web/keys.js';
 
 const bytes = (text) => new TextEncoder().encode(text);
 const text = (data) => new TextDecoder().decode(data);
@@ -219,4 +219,32 @@ test('a config where a player set any of the four keys otherwise, or that alread
 	assert.equal(arrangeStoredMovementKeys(engineOwn), engineOwn);                             // (the engine\'s own keys have no comma or period of the data\'s: keysFromData\'s)
 	assert.equal(arrangeStoredMovementKeys(''), '');
 	assert.equal(arrangeStoredMovementKeys(undefined), undefined);
+});
+
+// a mod's data is in a folder of its own, over the base game's: the engine reads the mod's file where there is one, and writes its config there
+test('a mod starts with the keys of its own list, arranged as the base game\'s are, in a config of its own folder', () => {
+	const files = new Map([
+		['valve/gfx/shell/kb_def.lst', bytes('"w"\t"+forward"\n"x"\t"+valveonly"\n')],
+		['gearbox/gfx/shell/kb_def.lst', bytes('"w"\t"+forward"\n"LEFTARROW"\t"+left"\n')],
+		['gearbox/default.cfg', bytes('bind "LEFTARROW" "+left"\n')]
+	]);
+	arrangeMovementKeys(files, 'gearbox');
+	addDefaultKeys(files, 'gearbox');
+	addQuickSaveKeys(files, 'gearbox');
+	const config = text(files.get('gearbox/config.cfg'));
+	assert.match(config, /^unbindall$/m);
+	assert.match(config, /bind "w" "\+forward"/);
+	assert.match(config, /bind "LEFTARROW" "\+moveleft"/);
+	assert.match(config, /bind "F6" "save quick"/);
+	assert.doesNotMatch(config, /valveonly/);
+	assert.ok(!files.has('valve/config.cfg'));
+	assert.match(text(files.get('gearbox/default.cfg')), /\+moveleft/);
+});
+
+test('a file that the mod has not is the base game\'s', () => {
+	const files = new Map([['valve/gfx/shell/kb_act.lst', bytes('base')], ['valve/default.cfg', bytes('base')], ['gearbox/default.cfg', bytes('mod')]]);
+	assert.equal(text(fileOf(files, 'gearbox', 'gfx/shell/kb_act.lst')), 'base');
+	assert.equal(text(fileOf(files, 'gearbox', 'default.cfg')), 'mod');
+	assert.equal(text(fileOf(files, 'valve', 'default.cfg')), 'base');
+	assert.equal(fileOf(files, 'gearbox', 'nothing'), undefined);
 });

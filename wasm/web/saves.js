@@ -1,8 +1,6 @@
-// Keeps saved games across reloads. The engine writes them to valve/save, so that folder is made to point at one kept in IndexedDB by
-// Emscripten's IDBFS, a database per menu entry: every entry runs the same game folder, and one must not list another's saves.
+// Keeps saved games across reloads. The engine writes them to the game folder's save (valve/save, a mod's gearbox/save), so that folder is made to point at one kept in IndexedDB by
+// Emscripten's IDBFS, a database per menu entry: entries share a game folder, and one must not list another's saves.
 // IDBFS compares and copies the folder as a whole, which matters here: the engine rotates quick saves by renaming and does not report it.
-
-const SAVE_DIR = '/rodir/valve/save';
 
 // IDBFS names its database after the mount point, and every page of emupedia.net shares the browser's storage
 export const saveStore = (id) => `/emupedia-half-life-saves/${id}`;
@@ -15,7 +13,8 @@ const within = (promise, ms) => new Promise((resolve, reject) => {
 
 /** restore(FS) before the engine runs, changed() whenever it writes or deletes a file, flush() before leaving the page.
  * None of the three rejects: a game whose saves cannot be kept still runs. */
-export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later = (task) => setTimeout(task, 0) } = {}) {
+export function createSaves(id, { folder: game = 'valve', warn = console.warn, timeoutMs = 5000, later = (task) => setTimeout(task, 0) } = {}) {
+	const saveDir = `/rodir/${game}/save`;
 	let fs = null, queued = false, storing = null, again = false, halted = false;
 
 	const sync = (from, populate) => new Promise((resolve, reject) => from.syncfs(populate, (error) => error ? reject(error) : resolve()));
@@ -47,8 +46,8 @@ export function createSaves(id, { warn = console.warn, timeoutMs = 5000, later =
 				const folder = saveStore(id);
 				FS.mkdirTree(folder);
 				FS.mount(FS.filesystems.IDBFS, {}, folder);
-				FS.mkdirTree(SAVE_DIR.slice(0, SAVE_DIR.lastIndexOf('/')));
-				FS.symlink(folder, SAVE_DIR);
+				FS.mkdirTree(saveDir.slice(0, saveDir.lastIndexOf('/')));
+				FS.symlink(folder, saveDir);
 				await within(sync(FS, true), timeoutMs);
 				// only now: storing makes the database match the folder, so after a failed read it would delete what is stored
 				fs = FS;

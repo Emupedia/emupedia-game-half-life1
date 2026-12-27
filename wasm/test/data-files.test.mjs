@@ -353,3 +353,14 @@ test('the touch file is exported and imported with the other settings', async ()
 	assert.deepEqual(read.unusable, []);
 	assert.deepEqual(read.parts.entries[0].configs, { 'valve/touch.cfg': TOUCH });
 });
+
+// a mod's files are named with its own game folder, as a native game's are
+test('a mod\'s saved games and settings are exported under its own folder, and only that folder is taken back', async () => {
+	const { data, stored } = make({ folders: { opfor: { 'a.sav': sav('a') } }, settings: { opfor: { 'gearbox/config.cfg': CONFIG } } });
+	assert.deepEqual(names(await data.files()), ['opfor/gearbox/save/a.sav', 'opfor/gearbox/config.cfg']);
+	for (const ok of ['opfor/gearbox/save/a.sav', 'opfor/gearbox/config.cfg', 'OPFOR/Gearbox/opengl.cfg']) assert.equal(data.importable(ok), true, ok);
+	for (const bad of ['opfor/valve/save/a.sav', 'hc/gearbox/config.cfg', 'gearbox/config.cfg']) assert.equal(data.importable(bad), false, bad);
+	const got = await data.read([{ name: 'opfor/gearbox/config.cfg', bytes: encode(CONFIG.replace('"7"', '"3"')) }, { name: 'opfor/gearbox/save/b.sav', bytes: sav('b') }]);
+	await data.apply(got.parts);
+	assert.match(stored.items.get('opfor')['gearbox/config.cfg'], /sensitivity "3"/);
+});

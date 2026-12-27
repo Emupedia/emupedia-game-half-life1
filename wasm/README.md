@@ -73,6 +73,20 @@ sizes blocked the page for at most 227 ms (with the old menu the same sizes bloc
 
 **A game that is being played alone is paused when the page is hidden** (`web/auto-pause.js`, wired in `web/engine.js`, and `recipe/patches/engine-pause-export.patch`). The browser stops the frames of a hidden page, so the game stands still anyway, but it would go on the moment the page is shown, before the player is back, in the middle of a fight. Xash3D does not pause by itself when its window loses the focus (it lets go of the mouse and the keys and, with `snd_mute_losefocus`, the sound), and the page did nothing when it was hidden but write the settings. The engine now has `Wasm_PausePlayingAlone()` (in `engine/server/sv_client.c`, next to `SV_TogglePause`): it pauses the game, as the pause command does, and answers 1, when a level of a single player game is running and not paused, with the menu and the console closed (they stop the game while they are open, and closing them must not leave it paused), not the menu's background map, a demo or the credits, and the game allows pausing (`sv_pausable`); otherwise it does nothing and answers 0, so that a game the player paused is not turned back on by the page (the pause command toggles, and nothing the page can read says whether the game is paused). The page calls it when it is hidden. The game is left paused when the page is shown again, and a click on the game, the one a player makes to take the mouse again, takes it up (`resumeOnClick` of `web/auto-pause.js` asks the engine a moment after the click, so that the engine has read the press and the release while the game is paused, or the click would fire a shot): `Wasm_ResumePausedByPage()` of the same patch unpauses only a pause that the page made. `SV_TogglePause` clears the page's mark each time the pause is toggled, so a pause that the player made, or the page's that the player ended and made again, stays the player's, and a menu or the console that is open is waited for. The game's own pause works as before: the Pause key (bound at the start, `PAUSE`), the Back button of a gamepad, or any key that the player has bound to `pause` in Redefine keyboard keys (the in-game menu's Resume game does not toggle the pause). Quake II's page does the same, with its own engine. `wasm/test/auto-pause.test.mjs` runs the page's part with a stand-in for the window and the engine, reads the export's conditions and checks that the patch applies; `node wasm/pause-check.mjs --data=<folder>` hides the window for real on the real engine and looks at three games: one that is being played, one that the player paused, one with the in-game menu open.
 
+## Opposing Force
+
+The demo is a mod: an entry of `web/games.js` with a `folder` (`gearbox`). The engine starts with `-game gearbox`, loads that folder's two game libraries (`web/engine.js`) and reads its files over the base game's, and the page does the same wherever it names a file: the mod's saved games, settings, key lists and chapter names are in `gearbox/` (`folderOf`), and its saves are exported as `opfor/gearbox/...`. The entry loads `hl1.zip` and `opfor.zip`, which is the demo's files with those of its `pak0.pak` unpacked, under `gearbox/`. The `kb_def.lst` in it is not the demo's: that one is a leftover of Team Fortress that binds F to a grenade, so the night vision could not be switched on; it is the base game's list with keys 6 and 7 for the mod's two extra weapon slots.
+
+The demo's own files are all it has: the grapple, the displacer, the sniper rifle and the penguin have no models or sounds in it (`impulse 101` hands them out bare).
+
+The two libraries are built by `recipe/build-opfor.sh` from the `opfor` branch of hlsdk-portable, at the commit that `recipe/versions.env` names. It needs Docker and a checkout that has the branch:
+
+```bash
+bash wasm/recipe/build-opfor.sh wasm/hlsdk-portable ../hl1-engine-build     # JOBS=3 to leave processors free
+```
+
+`pack-web.mjs` reads the result from `../hl1-engine-build/opfor/dist` (`--opfor=`) and checks it against its `SHA256SUMS`.
+
 ## Saved games and settings
 
 F6 saves quickly and F7 loads. The page binds both at the end of `valve/config.cfg` after unpacking, making that file where the data brings none (`web/keys.js`): the
@@ -263,7 +277,7 @@ copies as a folder. `web/shell-config.js` adds the page's own row (Esc is the ga
 
 ## Game data
 
-None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`), which needs `animated-title.zip`, `hd-background.zip`, `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip` and `media/`. The sizes and SHA-256 hashes in
+None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`), which needs `animated-title.zip`, `hd-background.zip`, `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `opfor.zip` and `media/`. The sizes and SHA-256 hashes in
 `web/games.js` must be those of the files: change both together, or the page rejects the download. `node wasm/check-data.mjs` says whether they do.
 
 ## Publishing

@@ -208,3 +208,9 @@ test('halt() gives up on a pass that never ends, with the reason', async () => {
 	assert.equal(writes(fs).length, 1);                // (the pass is running and is never answered)
 	await assert.rejects(saves.halt(), /did not answer/);
 });
+
+test('a mod keeps its saved games where the engine writes them for it: in its own folder', async () => {
+	const { fs } = await restored({ folder: 'gearbox' });
+	const links = fs.calls.filter(([what]) => what === 'symlink');
+	assert.deepEqual(links, [['symlink', saveStore('uplink'), '/rodir/gearbox/save']]);
+});
