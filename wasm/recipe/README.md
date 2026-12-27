@@ -138,6 +138,9 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   `shouldExit`). In this build the page cannot be opened (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so Ok on the question only quit the game, back to
   the game list, as Quit does, with nothing opened: tried on the real engine with the library from before this patch. The button and its dialog are not made, and Done is the row that Update had.
   `node wasm/main-menu-check.mjs` counts the buttons of Configuration as well (6 now, 7 before).
+- `engine-console-quiet.patch` goes with the page's `-console` argument (`wasm/web/engine.js`), which lets the ` key open the engine's console and puts Console in the game's main menu. An allowed console
+  also took the place of the Loading picture, its text over it, and printed every new line over the game for three seconds, missing-file errors among them. Both are for developer mode only now
+  (`engine/client/console.c`).
 - `engine-glconfig-write.patch` keeps what the Video options boxes set (`engine/common/con_utils.c`). The engine writes `opengl.cfg` only when a game is disconnected or the engine shuts down, and a closed tab does
   neither; `host_writeconfig`, which the page runs when it is hidden or left, writes it as well now.
 - `mainui-video-options-webgl.patch` lets the boxes of Video options be used (`menus/VideoOptions.cpp`): Detail textures, Use VBO, Water ripples, Overbrights and Texture filtering were greyed, and took no clicks,
