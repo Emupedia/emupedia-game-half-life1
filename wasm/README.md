@@ -19,6 +19,7 @@ Half-Life on Xash3D FWGS, compiled to WebAssembly with a WebGL2 renderer and the
 | `not-found.mjs` | The lines that `docs/404.html` has first in its head (what Pages sends for an address that does not exist: the game, not an error page); `pack-web.mjs` writes it from `index.html` |
 | `serve.mjs` | Local server for `../docs/` and the game data |
 | `engine-hook.mjs` | For the checks on the real engine: keeps the module of the game that starts, whose script the page has not loaded yet while the menu is up |
+| `regress.mjs`, `regress/` | The regression harness: several builds side by side on the real engine (see Comparing builds) |
 | `test/` | Tests |
 | `recipe/` | The patches of the engine, the versions, and the record of how the webxash3d-fwgs 1.2.2 package was built |
 | `hlsdk-portable/` | The game libraries' source (submodule) |
@@ -294,5 +295,26 @@ It needs the [Emscripten SDK](https://emscripten.org/docs/getting_started/downlo
 The engine is built for speed (`recipe/patches/engine-optimize-speed.patch`): built for size, as the 1.2.2 package is, this compiler made it slower than the published one.
 
 The engine and every library are built by one SDK: Emscripten does not promise that a library of one version loads into an engine of another.
+
+## Comparing builds
+
+Before an engine built another way (another compiler, other options) goes to players, `node wasm/regress.mjs` plays several builds side by side and judges each against the first, the baseline:
+
+```bash
+node wasm/regress.mjs --data=<folder> --build=published=rev:<commit> --build=speed=site:docs --build=size=work:../hl1-engine-build/size
+```
+
+A build is a commit's `docs/` (`rev:`), a folder that `build.mjs --work=` wrote into (`work:`, packed for the run) or a site folder (`site:`). A build whose page names an older data file than the one there now gets that version from the data folder's history (`regress/data.mjs`). The suites (`--suites=`, all by default):
+
+- **static**: the modules' sizes as downloaded, the functions the page calls, no names of folders of the computer that built them.
+- **boot**: every entry starts and says nothing that the baseline does not; the game goes on while a demo is recorded and with a frame rate limit.
+- **maps**: every map of every entry loads, runs 40 fixed steps and is frozen: the same picture as the baseline's (`--maps=<n>` takes the first few, for a quick look).
+- **determinism**: the same scripted play, run by the engine as it starts, at a fixed step, the random numbers seeded alike (the page's clock held) and the frame clock moving one step a frame, with no sound, ends in the same saved game, byte for byte.
+- **saves**: saved games made by one build load in the other, where the player stood.
+- **speed**: 1100 frames of the same scripted play on five maps, timed in each build in turn, in a changing order, when the computer is quiet (`--rounds=`, `--quiet=`): a candidate fails when the whole 95% interval is more than 5% slower.
+- **sound**: a scene's sound is about as loud as the baseline's.
+- **checks**: the one-time checks of the patched parts, on each candidate.
+
+A difference in a picture or a saved game is tried against the baseline again before it counts. The report (`report.md`, `results.json`, the differing pictures, the checks' logs) goes to `../hl1-engine-build/regress/`. A full run takes hours and needs a computer doing little else.
 
 `recipe/build-wasm.sh`, `recipe/dockerfiles/` and `recipe/README.md` are the record of how the published 1.2.2 package was built (in containers, with the older SDKs named there). Nothing here runs them, and a build by `build.mjs` does not give that package's bytes.
