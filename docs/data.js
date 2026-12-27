@@ -62,7 +62,8 @@ export async function loadFile(url, bytes, onProgress, env = globalThis) {
 	let data;
 	const stallMs = env.stallMs ?? STALL_MS, request = new AbortController();
 	try {
-		const response = await within(env.fetch(url, { signal: request.signal }), stallMs);
+		// ?v=: the CDN in front of the site keeps a .zip for 10 minutes; asked for by its name, a file that has just changed would come back as the old one. The server ignores it, and the copy is kept under the plain address
+		const response = await within(env.fetch(`${url}?v=${bytes}`, { signal: request.signal }), stallMs);
 		if (!response.ok) throw new Error(`(HTTP ${response.status})`);
 		data = await receive(response, onProgress, stallMs);
 	} catch (error) {

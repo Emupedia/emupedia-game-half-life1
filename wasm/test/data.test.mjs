@@ -35,6 +35,14 @@ test('loadFile downloads again when the cached length differs', async () => {
 	assert.equal(web.calls.length, 1);
 });
 
+// the site's CDN keeps a .zip for 10 minutes: asked for by its name, a file that has just changed would come back as the old one, which the page rejects
+test('loadFile asks the server by an address that changes with the size of the file, and keeps the copy under the plain one', async () => {
+	const web = server(10), caches = fakeCaches();
+	await loadFile(URL_, 10, () => {}, { fetch: web.fetch, caches });
+	assert.deepEqual(web.calls, [`${URL_}?v=10`]);
+	assert.deepEqual([...caches.stores.get('hl1-data-v1').keys()], [new URL(URL_, 'https://emupedia.net/').href]);   // (the cache keys by the full address)
+});
+
 test('loadFile rejects a short download and caches nothing', async () => {
 	const caches = fakeCaches();
 	await assert.rejects(loadFile(URL_, 10, () => {}, { fetch: server(4).fetch, caches }), /Download failed: hc\.zip/);
