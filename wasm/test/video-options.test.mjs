@@ -76,3 +76,80 @@ test('when the page asks the engine for its settings, the graphics settings are 
 	const writer = source.slice(source.indexOf('void Host_WriteConfig( void )'), source.indexOf('Host_WriteServerConfig'));
 	assert.match(writer, /#if XASH_EMSCRIPTEN\n(\t\/\/[^\n]*\n)*\tHost_WriteOpenGLConfig\(\);\n#endif/);
 });
+
+// VBO draws the world from buffers that are uploaded once: far fewer draws a frame, which is what a view of the browser costs.  It is on unless the player switches it off.
+test('the renderer draws the world with VBO by default in WebGL, and only there', () => {
+	const defaultPatch = patchFile('ref-webgl-vbo-default.patch');
+	execFileSync('git', ['apply', '--check', '-p1', defaultPatch], { cwd: root });
+	const work = tempFolder('hl-video-options-');
+	fs.mkdirSync(path.join(work, 'ref', 'gl'), { recursive: true });
+	fs.copyFileSync(path.join(root, 'ref', 'gl', 'gl_opengl.c'), path.join(work, 'ref', 'gl', 'gl_opengl.c'));
+	execFileSync('git', ['apply', '-p1', defaultPatch], { cwd: work });
+	const source = fs.readFileSync(path.join(work, 'ref', 'gl', 'gl_opengl.c'), 'utf8').replace(/\r\n/g, '\n');
+	assert.match(source, /#if XASH_WEBGL\nCVAR_DEFINE\( r_vbo, "gl_vbo", "1", FCVAR_GLCONFIG, [^\n]*\n#else\nCVAR_DEFINE\( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, [^\n]*\n#endif/);
+});
+
+// The fixes of the VBO path (recipe/patches/ref-webgl-vbo-upstream-fixes.patch): the engine project's own, made after our copy of the engine, and one for the shaders' lack of a texture matrix.  The patch is applied on top of the
+// overbright patch, as the build does (in the order of the names).
+const FIX_FILES = ['ref/gl/gl2_shim/fragment.glsl.inc', 'ref/gl/gl2_shim/gl2_shim.c', 'ref/gl/gl_backend.c', 'ref/gl/gl_local.h', 'ref/gl/gl_rsurf.c'];
+function fixedRenderer() {
+	const work = tempFolder('hl-video-options-');
+	for (const file of FIX_FILES) {
+		fs.mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
+		fs.copyFileSync(path.join(root, file), path.join(work, file));
+	}
+	for (const patch of [rendererPatch, patchFile('ref-webgl-vbo-upstream-fixes.patch')]) execFileSync('git', ['apply', '-p1', patch], { cwd: work });
+	const [, shim, backend, , surfaces] = FIX_FILES.map((file) => fs.readFileSync(path.join(work, file), 'utf8').replace(/\r\n/g, '\n'));
+	return { shim, backend, surfaces };
+}
+const count = (text, pattern) => [...text.matchAll(pattern)].length;
+
+// a bullet mark on a grate is cut to the bars by the ordinary path (with the stencil), which the buffers' decal pass does not do; a grate without a mark stays in the buffers
+test('a cut-out surface (a grate, a ladder) is drawn from the buffers until it has a mark on it', () => {
+	const { surfaces } = fixedRenderer();
+	assert.equal(count(surfaces, /SURF_DRAWTURB_QUADS \| SURF_TRANSPARENT/g), 0);
+	const add = surfaces.slice(surfaces.indexOf('qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )\n{'));
+	assert.match(add, /if\( FBitSet\( surf->flags, SURF_TRANSPARENT \) && surf->pdecals \)\n\t\treturn false;/);
+});
+
+// a mark is put into the buffers when it is made; one made before there were buffers (VBO switched on in a running game) has to go in when they are built
+test('marks that are on the walls already are put into the buffers when they are built', () => {
+	const { surfaces } = fixedRenderer();
+	const build = surfaces.slice(surfaces.indexOf('void R_GenerateVBO( void )\n{'), surfaces.indexOf('void R_AddDecalVBO( decal_t *pdecal, msurface_t *surf )\n{'));
+	assert.match(build, /pglBufferDataARB\( GL_ARRAY_BUFFER_ARB, sizeof\( vbovertex_t \) \* DECAL_VERTS_CUT \* MAX_RENDER_DECALS[\s\S]*for\( decal_t \*pdecal = surfaces\[i\]\.pdecals; pdecal; pdecal = pdecal->pnext \)[\s\S]*R_AddDecalVBO\( pdecal, &surfaces\[i\] \);/);
+});
+
+test('every range of vertices ends at its last vertex, in the renderer and in the shader layer', () => {
+	const { surfaces, backend, shim } = fixedRenderer();
+	assert.match(backend, /void GL_DrawRangeElements\( GLenum mode, GLuint start, GLuint end,/);
+	assert.doesNotMatch(surfaces, /pglDrawRangeElements\(/, 'the renderer draws through the helper only');
+	assert.doesNotMatch(surfaces, /GL_DrawRangeElements\( GL_\w+, 0, vbo->array_len,/, 'the end is the last vertex, not one past it');
+	assert.match(surfaces, /GL_DrawRangeElements\( GL_TRIANGLES, 0, max_index - min_index - 1, dlightindex,/);
+	assert.doesNotMatch(shim, /size = end \* stride|\( end - start \) \* stride;|GL2_SetupArrays\( 0, count \);/);
+});
+
+test('the flashlight\'s pass keeps its walk over the decals in step with the surfaces, and a fullbright model has no lightmap in the buffers', () => {
+	const { surfaces } = fixedRenderer();
+	assert.match(surfaces, /if\( !pdecal->texture \)\n\t\t\tcontinue;\n\n\t\tif\( numVerts == -1 \)/);
+	assert.match(surfaces, /R_DrawDlightedDecals\( vbo, newsurf, surf, decalcount, texture \);\n\t\t\t\tnewsurf = surf;/);
+	assert.match(surfaces, /R_AddSurfToVBO\( gpGlobals->draw_surfaces\[i\]\.surf, drawlightmap \)/);
+});
+
+test('after the buffers\' pass the renderer\'s record of the second texture unit is cleared with the unit', () => {
+	const { surfaces } = fixedRenderer();
+	const clear = surfaces.slice(surfaces.indexOf('static void R_ClearVBOState'), surfaces.lastIndexOf('void R_DrawVBO('));
+	assert.match(clear, /GL_CleanUpTextureUnits\( 1 \);/);
+});
+
+// the buffers' draw is one layer of fog.  It set the fog's colour and left its density to whatever the last pass used, which is half of the map's after a detail pass
+test('the buffers are drawn with the map\'s own fog density', () => {
+	const { surfaces } = fixedRenderer();
+	const draw = surfaces.slice(surfaces.lastIndexOf('void R_DrawVBO('));
+	assert.match(draw, /GL_SetupFogColorForSurfacesEx\( 1, 0\.5f, false \);\n(\t\/\/[^\n]*\n)*\tif\( glState\.isFogEnabled \)\n\t\tpglFogf\( GL_FOG_DENSITY, RI\.fogDensity \);/);
+});
+
+test('in WebGL a surface with a detail texture is drawn the ordinary way, and the detail pass leaves the holes of cut-out surfaces open', () => {
+	const { surfaces } = fixedRenderer();
+	assert.match(surfaces, /#if XASH_WEBGL\n\t\/\/[^\n]*\n\tif\( r_detailtextures\.value && surf->texinfo != NULL && R_TextureAnimation\( surf \)->dt_texturenum \)\n\t\treturn false;\n#endif/);
+	assert.match(surfaces, /equal != !!FBitSet\( fa->flags, SURF_TRANSPARENT \)/);
+});
