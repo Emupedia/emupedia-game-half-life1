@@ -21,6 +21,6 @@ test('the published engine holds that date (without it the build number is -1)',
 });
 
 test('the build gives the date of the engine\'s commit to the engine, and not to the game libraries', () => {
-	assert.match(read('build.mjs'), /dateHeader\(epoch, versions\.ENGINE_COMMIT_DATE\)/);
+	assert.match(read('build.mjs'), /dateHeader\(epoch, unpatched \? undefined : versions\.ENGINE_COMMIT_DATE\)/); // (unpatched it is the published build, with none)
 	assert.equal(read('build.mjs').split('ENGINE_COMMIT_DATE').length, 2);
 });
