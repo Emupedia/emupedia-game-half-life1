@@ -491,6 +491,10 @@ TODO: make this non-fatal
 */
 int FS_SetCurrentDirectory( const char *path )
 {
+	// in a page the engine's root is "/" (SDL_GetBasePath), which is "" once its slash is stripped: stay where the page put it
+#if XASH_EMSCRIPTEN
+	return true;
+#endif
 #if XASH_WIN32
 	if( !SetCurrentDirectoryW( FS_PathToWideChar( path )))
 	{
