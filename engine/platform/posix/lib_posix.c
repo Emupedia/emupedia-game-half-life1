@@ -37,10 +37,7 @@ GNU General Public License for more details.
 #include "filesystem.h"
 #include "server.h"
 #include "platform/android/lib_android.h"
-#if XASH_EMSCRIPTEN
 #include "platform/emscripten/lib_emscripten.h"
-#endif
-#include "platform/ios/lib_ios.h"
 
 #ifdef XASH_NO_LIBDL
 void *dlsym( void *handle, const char *symbol )
@@ -80,10 +77,6 @@ qboolean COM_CheckLibraryDirectDependency( const char *name, const char *depname
 
 void *COM_LoadLibrary( const char *dllname, int build_ordinals_table, qboolean directpath )
 {
-	dll_user_t *hInst = NULL;
-	void *pHandle = NULL;
-	char buf[MAX_VA_STRING];
-
 	COM_ResetLibraryError();
 
 	// platforms where gameinfo mechanism is impossible
@@ -93,21 +86,20 @@ void *COM_LoadLibrary( const char *dllname, int build_ordinals_table, qboolean d
 
 	// platforms where gameinfo mechanism is working goes here
 	// and use FS_FindLibrary
-	hInst = FS_FindLibrary( dllname, directpath );
+	dll_user_t *hInst = FS_FindLibrary( dllname, directpath );
+	char buf[MAX_VA_STRING];
+
 	if( !hInst )
 	{
 		// try to find by linker(LD_LIBRARY_PATH, DYLD_LIBRARY_PATH, LD_32_LIBRARY_PATH and so on...)
-		if( !pHandle )
-		{
-			pHandle = dlopen( dllname, RTLD_NOW );
-			if( pHandle )
-				return pHandle;
+		void *pHandle = dlopen( dllname, RTLD_NOW );
+		if( pHandle )
+			return pHandle;
 
-			Q_snprintf( buf, sizeof( buf ), "Failed to find library %s", dllname );
-			COM_PushLibraryError( buf );
-			COM_PushLibraryError( dlerror() );
-			return NULL;
-		}
+		Q_snprintf( buf, sizeof( buf ), "Failed to find library %s", dllname );
+		COM_PushLibraryError( buf );
+		COM_PushLibraryError( dlerror() );
+		return NULL;
 	}
 
 	if( hInst->custom_loader )
@@ -125,7 +117,7 @@ void *COM_LoadLibrary( const char *dllname, int build_ordinals_table, qboolean d
 		return NULL;
 	}
 
-	pHandle = hInst->hInstance;
+	void *pHandle = hInst->hInstance;
 
 	Mem_Free( hInst );
 
@@ -157,7 +149,7 @@ void *COM_FunctionFromName( void *hInstance, const char *pName )
 
 const char *COM_NameForFunction( void *hInstance, void *function )
 {
-#ifdef XASH_EMSCRIPTEN && Platform_POSIX_GetFuncName
+#ifdef Platform_POSIX_GetFuncName
 	{
 		const char *sname = Platform_POSIX_GetFuncName( hInstance, function );
 		if ( sname )

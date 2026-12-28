@@ -55,6 +55,7 @@ CVAR_DEFINE( sv_allow_upload, "sv_allowupload", "1", FCVAR_SERVER, "allow upload
 CVAR_DEFINE( sv_allow_download, "sv_allowdownload", "1", FCVAR_SERVER, "allow downloading custom resources to the client" );
 static CVAR_DEFINE_AUTO( sv_allow_dlfile, "1", 0, "compatibility cvar, does nothing" );
 CVAR_DEFINE_AUTO( sv_uploadmax, "0.5", FCVAR_SERVER, "max size to upload custom resources (500 kB as default)" );
+CVAR_DEFINE_AUTO( sv_upload_penalty_time, "60", FCVAR_ARCHIVE, "allow custom resource updates only once in this timewindow (set 0 to disable)" );
 CVAR_DEFINE_AUTO( sv_downloadurl, "", FCVAR_PROTECTED, "location from which clients can download missing files" );
 CVAR_DEFINE( sv_consistency, "mp_consistency", "1", FCVAR_SERVER, "enbale consistency check in multiplayer" );
 CVAR_DEFINE_AUTO( mp_logecho, "1", 0, "log multiplayer frags to server logfile" );
@@ -124,6 +125,7 @@ static CVAR_DEFINE_AUTO( violence_agibs, "1", 0, "show alien gib entities" );
 // voice chat
 CVAR_DEFINE_AUTO( sv_voiceenable, "1", FCVAR_ARCHIVE|FCVAR_SERVER, "enable voice support" );
 CVAR_DEFINE_AUTO( sv_voicequality, "3", FCVAR_ARCHIVE, "voice chat quality level, from 0 to 5, higher is better" );
+CVAR_DEFINE_AUTO( sv_voice_singleplayer, "0", FCVAR_ARCHIVE|FCVAR_SERVER, "enable voice subsystem in singleplayer games (maxclients == 1)" );
 
 // enttools
 CVAR_DEFINE_AUTO( sv_enttools_enable, "0", FCVAR_ARCHIVE|FCVAR_PROTECTED, "enable powerful and dangerous entity tools" );
@@ -163,12 +165,10 @@ returns true if server have spawned players
 */
 static qboolean SV_HasActivePlayers( void )
 {
-	int	i;
-
 	// server inactive
 	if( !svs.clients ) return false;
 
-	for( i = 0; i < svs.maxclients; i++ )
+	for( int i = 0; i < svs.maxclients; i++ )
 	{
 		if( svs.clients[i].state == cs_spawned )
 			return true;
@@ -221,12 +221,12 @@ void SV_UpdateMovevars( qboolean initialize )
 	svgame.movevars.footsteps = sv_footsteps.value;
 	svgame.movevars.rollangle = sv_rollangle.value;
 	svgame.movevars.rollspeed = sv_rollspeed.value;
-	svgame.movevars.skycolor_r = sv_skycolor_r.value;
-	svgame.movevars.skycolor_g = sv_skycolor_g.value;
-	svgame.movevars.skycolor_b = sv_skycolor_b.value;
-	svgame.movevars.skyvec_x = sv_skyvec_x.value;
-	svgame.movevars.skyvec_y = sv_skyvec_y.value;
-	svgame.movevars.skyvec_z = sv_skyvec_z.value;
+	svgame.movevars.skycolor[0] = sv_skycolor_r.value;
+	svgame.movevars.skycolor[1] = sv_skycolor_g.value;
+	svgame.movevars.skycolor[2] = sv_skycolor_b.value;
+	svgame.movevars.skyvec[0] = sv_skyvec_x.value;
+	svgame.movevars.skyvec[1] = sv_skyvec_y.value;
+	svgame.movevars.skyvec[2] = sv_skyvec_z.value;
 	svgame.movevars.wateralpha = sv_wateralpha.value;
 	svgame.movevars.features = host.features; // just in case. not really need
 	svgame.movevars.entgravity = 1.0f;
@@ -248,7 +248,6 @@ static void SV_CheckCmdTimes( void )
 {
 	sv_client_t	*cl;
 	static double	lastreset = 0;
-	float		diff;
 	int		i;
 
 	if( sv_fps.value != 0.0f )
@@ -260,7 +259,7 @@ static void SV_CheckCmdTimes( void )
 			Cvar_SetValue( "sv_fps", MAX_FPS_HARD );
 	}
 
-	if( Host_IsLocalGame( ))
+	if( Host_IsSinglePlayerGame( ))
 		return;
 
 	if(( host.realtime - lastreset ) < 1.0 )
@@ -278,7 +277,7 @@ static void SV_CheckCmdTimes( void )
 			cl->connecttime = host.realtime;
 		}
 
-		diff = cl->connecttime + cl->cmdtime - host.realtime;
+		float diff = cl->connecttime + cl->cmdtime - host.realtime;
 
 		if( diff > net_clockwindow.value )
 		{
@@ -301,7 +300,6 @@ process incoming file (customization)
 */
 static void SV_ProcessFile( sv_client_t *cl, const char *filename )
 {
-	customization_t	*pList;
 	resource_t	*resource;
 	resource_t	*next;
 	byte		md5[16];
@@ -311,6 +309,12 @@ static void SV_ProcessFile( sv_client_t *cl, const char *filename )
 	if( filename[0] != '!' )
 	{
 		Con_Printf( "Ignoring non-customization file upload of %s\n", filename );
+		return;
+	}
+
+	if( Q_strlen( filename ) < 36 )
+	{
+		Con_Printf( "%s: Malformed customization filename from %s (too short)\n", __func__, cl->name );
 		return;
 	}
 
@@ -343,7 +347,7 @@ static void SV_ProcessFile( sv_client_t *cl, const char *filename )
 	bError = false;
 	bFound = false;
 
-	for( pList = cl->customdata.pNext; pList; pList = pList->pNext )
+	for( customization_t *pList = cl->customdata.pNext; pList; pList = pList->pNext )
 	{
 		if( !memcmp( pList->resource.rgucMD5_hash, resource->rgucMD5_hash, 16 ))
 		{
@@ -373,7 +377,7 @@ SV_ReadPackets
 static void SV_ReadPackets( void )
 {
 	sv_client_t	*cl;
-	int		i, qport;
+	int		i;
 	size_t		curSize;
 
 	while( NET_GetPacket( NS_SERVER, &net_from, net_message_buffer, &curSize ))
@@ -387,13 +391,6 @@ static void SV_ReadPackets( void )
 			continue;
 		}
 
-		// read the qport out of the message so we can fix up
-		// stupid address translating routers
-		MSG_Clear( &net_message );
-		MSG_ReadLong( &net_message );	// sequence number
-		MSG_ReadLong( &net_message );	// sequence number
-		qport = (int)MSG_ReadShort( &net_message ) & 0xffff;
-
 		// check for packets from connected clients
 		for( i = 0, sv.current_client = svs.clients; i < svs.maxclients; i++, sv.current_client++ )
 		{
@@ -405,24 +402,22 @@ static void SV_ReadPackets( void )
 			if( !NET_CompareBaseAdr( net_from, cl->netchan.remote_address ))
 				continue;
 
-			if( cl->netchan.qport != qport )
+			if( !Netchan_Process( &cl->netchan, &net_message ))
 				continue;
 
+			// authenticated; safe to adopt the (possibly NAT-rewritten) source port
 			if( cl->netchan.remote_address.port != net_from.port )
 				cl->netchan.remote_address.port = net_from.port;
 
-			if( Netchan_Process( &cl->netchan, &net_message ))
-			{
-				if(( svs.maxclients == 1 && !host_limitlocal.value ) || ( cl->state != cs_spawned ))
-					SetBits( cl->flags, FCL_SEND_NET_MESSAGE ); // reply at end of frame
+			if(( svs.maxclients == 1 && !host_limitlocal.value ) || ( cl->state != cs_spawned ))
+				SetBits( cl->flags, FCL_SEND_NET_MESSAGE ); // reply at end of frame
 
-				// this is a valid, sequenced packet, so process it
-				if( cl->frames != NULL && cl->state != cs_zombie )
-				{
-					SV_ExecuteClientMessage( cl, &net_message );
-					svgame.globals->frametime = sv.frametime;
-					svgame.globals->time = sv.time;
-				}
+			// this is a valid, sequenced packet, so process it
+			if( cl->frames != NULL && cl->state != cs_zombie )
+			{
+				SV_ExecuteClientMessage( cl, &net_message );
+				svgame.globals->frametime = sv.frametime;
+				svgame.globals->time = sv.time;
 			}
 
 			// fragmentation/reassembly sending takes priority over all game messages, want this in the future?
@@ -547,12 +542,9 @@ player processing happens outside RunWorldFrame
 */
 static void SV_PrepWorldFrame( void )
 {
-	edict_t	*ent;
-	int	i;
-
-	for( i = 1; i < svgame.numEntities; i++ )
+	for( int i = 1; i < svgame.numEntities; i++ )
 	{
-		ent = EDICT_NUM( i );
+		edict_t *ent = SV_EdictNum( i );
 		if( ent->free ) continue;
 
 		ClearBits( ent->v.effects, EF_MUZZLEFLASH|EF_NOINTERP );
@@ -786,7 +778,7 @@ qboolean SV_ProcessUserAgent( netadr_t from, const char *useragent )
 {
 	const char *input_devices_str = Info_ValueForKey( useragent, "d" );
 	const char *id = Info_ValueForKey( useragent, "uuid" );
-	size_t len, i;
+	size_t len;
 
 	len = Q_strlen( id );
 	if( len != 32 )
@@ -795,11 +787,11 @@ qboolean SV_ProcessUserAgent( netadr_t from, const char *useragent )
 		return false;
 	}
 
-	for( i = 0; i < len; i++ )
+	for( size_t i = 0; i < len; i++ )
 	{
 		char c = id[i];
 
-		if( !isdigit( id[i] ) && !( c >= 'a' && c <= 'f' ))
+		if( !isdigit((byte)id[i] ) && !( c >= 'a' && c <= 'f' ))
 		{
 			SV_RejectConnection( from, "invalid authentication certificate\n" );
 			return false;
@@ -864,7 +856,6 @@ void SV_Init( void )
 
 	Cvar_Getf( "protocol", FCVAR_READ_ONLY, "displays server protocol version", "%i", PROTOCOL_VERSION );
 	Cvar_Get( "suitvolume", "0.25", FCVAR_ARCHIVE, "HEV suit volume" );
-	Cvar_Get( "sv_background", "0", FCVAR_READ_ONLY, "indicate what background map is running" );
 	Cvar_Get( "gamedir", GI->gamefolder, FCVAR_READ_ONLY, "game folder" );
 	Cvar_Get( "sv_alltalk", "1", 0, "allow to talking for all players (legacy, unused)" );
 	Cvar_Get( "sv_allow_PhysX", "1", FCVAR_ARCHIVE, "allow XashXT to usage PhysX engine" );			// XashXT cvar
@@ -941,6 +932,7 @@ void SV_Init( void )
 	Cvar_RegisterVariable( &sv_send_logos );
 	Cvar_RegisterVariable( &sv_send_resources );
 	Cvar_RegisterVariable( &sv_uploadmax );
+	Cvar_RegisterVariable( &sv_upload_penalty_time );
 	Cvar_RegisterVariable( &sv_version );
 	Cvar_RegisterVariable( &sv_instancedbaseline );
 	Cvar_RegisterVariable( &sv_contact );
@@ -976,6 +968,7 @@ void SV_Init( void )
 
 	Cvar_RegisterVariable( &sv_voiceenable );
 	Cvar_RegisterVariable( &sv_voicequality );
+	Cvar_RegisterVariable( &sv_voice_singleplayer );
 	Cvar_RegisterVariable( &sv_trace_messages );
 	Cvar_RegisterVariable( &sv_enttools_enable );
 	Cvar_RegisterVariable( &sv_enttools_maxfire );
@@ -1009,7 +1002,7 @@ void SV_Init( void )
 
 	SV_InitFilter();
 	SV_ClearGameState ();	// delete all temporary *.hl files
-	SV_InitGame();
+	SV_InitGame( GI->gamemode != GAME_SINGLEPLAYER_ONLY );
 }
 
 /*
@@ -1031,7 +1024,7 @@ void SV_FinalMessage( const char *message, qboolean reconnect )
 
 	MSG_Init( &msg, "FinalMessage", msg_buf, sizeof( msg_buf ));
 
-	if( COM_CheckString( message ))
+	if( !COM_StringEmptyOrNULL( message ))
 	{
 		MSG_BeginServerCmd( &msg, svc_print );
 		MSG_WriteString( &msg, message );
@@ -1111,9 +1104,9 @@ void SV_Shutdown( const char *finalmsg )
 	}
 
 	// don't forget to reset sv_background state
-	Cvar_FullSet( "sv_background", "0", FCVAR_READ_ONLY );
+	Cvar_DirectFullSet( &sv_background, "0", FCVAR_READ_ONLY );
 
-	if( COM_CheckString( finalmsg ))
+	if( !COM_StringEmptyOrNULL( finalmsg ))
 		Con_Printf( "%s", finalmsg );
 
 	// rcon will be disconnected

@@ -42,7 +42,10 @@
 	url = https://github.com/FWGS/xash3d-maintui.git
 [submodule "3rdparty/library_suffix"]
 	path = 3rdparty/library_suffix
-	url = https://github.com/ololoken/library-suffix
+	url = https://github.com/ololoken/library-suffix.git
+[submodule "3rdparty/mbedtls/mbedtls"]
+	path = 3rdparty/mbedtls/mbedtls
+	url = https://github.com/FWGS/mbedtls-releases.git
 [submodule "wasm/hlsdk-portable"]
 	path = wasm/hlsdk-portable
 	url = https://github.com/FWGS/hlsdk-portable

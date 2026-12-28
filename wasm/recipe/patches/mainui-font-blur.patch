@@ -9,9 +9,10 @@ The weight is a weight for x times a weight for y, so the sum over the square is
 along the columns out of it. Both passes take the same pixels and the same weights as before (the same clipping at the edges of the glyph), so the result is the same up to the
 order of the additions.  GetBlurValueForPixel is left in the file; nothing uses it now.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+Apply it to the engine source of this repository with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/font/BaseFontBackend.cpp b/3rdparty/mainui/font/BaseFontBackend.cpp
-index 212f047..65db1db 100644
+index 011714e..86b405f 100644
 --- a/3rdparty/mainui/font/BaseFontBackend.cpp
 +++ b/3rdparty/mainui/font/BaseFontBackend.cpp
 @@ -323,10 +323,7 @@ void CBaseFont::ApplyBlur(Size rgbaSz, byte *rgba)

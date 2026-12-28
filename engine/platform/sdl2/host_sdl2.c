@@ -72,6 +72,7 @@ static void SDLash_KeyEvent( SDL_KeyboardEvent key )
 	DECLARE_KEY_RANGE( SDL_SCANCODE_A, SDL_SCANCODE_Z, 'a' )
 	else DECLARE_KEY_RANGE( SDL_SCANCODE_1, SDL_SCANCODE_9, '1' )
 	else DECLARE_KEY_RANGE( SDL_SCANCODE_F1, SDL_SCANCODE_F12, K_F1 )
+	else DECLARE_KEY_RANGE( SDL_SCANCODE_INTERNATIONAL1, SDL_SCANCODE_INTERNATIONAL9, K_INTERNATIONAL )
 	else
 	{
 		qboolean numLock = FBitSet( SDL_GetModState(), KMOD_NUM );
@@ -214,11 +215,9 @@ SDLash_InputEvent
 */
 static void SDLash_InputEvent( SDL_TextInputEvent input )
 {
-	const char *text;
-
 	VGui_ReportTextInput( input.text );
 
-	for( text = input.text; *text; text++ )
+	for( const char *text = input.text; *text; text++ )
 	{
 		int ch = (byte)*text;
 
@@ -247,13 +246,6 @@ static void SDLash_ActiveEvent( int gain )
 	}
 	else
 	{
-#if TARGET_OS_IPHONE
-		{
-			// Keep running if ftp server enabled
-			void IOS_StartBackgroundTask( void );
-			IOS_StartBackgroundTask();
-		}
-#endif
 		host.status = HOST_NOFOCUS;
 
 		if( cls.key_dest == key_game )
@@ -374,6 +366,11 @@ static void SDLash_EventHandler( SDL_Event *event )
 #endif
 		SDLash_HandleGameControllerEvent( event );
 		break;
+#if SDL_VERSION_ATLEAST( 2, 0, 14 )
+	case SDL_SENSORUPDATE:
+		SDLash_SensorUpdate( event->sensor );
+		break;
+#endif
 
 	case SDL_WINDOWEVENT:
 		if( event->window.windowID != SDL_GetWindowID( host.hWnd ) )
@@ -385,30 +382,9 @@ static void SDLash_EventHandler( SDL_Event *event )
 		switch( event->window.event )
 		{
 		case SDL_WINDOWEVENT_MOVED:
-		{
-			char val[32];
-			int top, left;
-			int x = event->window.data1;
-			int y = event->window.data2;
-
-			// adjust for window decorations - SDL reports client area position,
-			// but SDL_CreateWindow positions the frame
-			if( SDL_GetWindowBordersSize( host.hWnd, &top, &left, NULL, NULL ) == 0 )
-			{
-				x -= left;
-				y -= top;
-			}
-
-			Q_snprintf( val, sizeof( val ), "%d", x );
-			Cvar_DirectSet( &window_xpos, val );
-
-			Q_snprintf( val, sizeof( val ), "%d", y );
-			Cvar_DirectSet( &window_ypos, val );
-
-			if ( vid_fullscreen.value == WINDOW_MODE_WINDOWED )
+			if( vid_fullscreen.value == WINDOW_MODE_WINDOWED )
 				Cvar_DirectSet( &vid_maximized, "0" );
 			break;
-		}
 		case SDL_WINDOWEVENT_MINIMIZED:
 			host.status = HOST_SLEEP;
 			Cvar_DirectSet( &vid_maximized, "0" );

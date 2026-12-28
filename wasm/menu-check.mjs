@@ -304,10 +304,10 @@ try {
 			now.bands >= 6 && Math.abs(now.height / whole.height - 1) <= 0.3 && Math.abs(now.width / whole.width - 1) <= 0.3, `(${now.size.join('x')}: ${(now.height * 100).toFixed(1)}% tall and ${(now.width * 100).toFixed(1)}% wide of the screen against ${(whole.height * 100).toFixed(1)}% and ${(whole.width * 100).toFixed(1)}% at 1x; ${now.bands} bands)`);
 	}
 
-	// Configuration, opened as a player opens it: a click on its button in the main menu (the heading is then the name of that button, which the menu keeps). It is the fifth from the bottom
-	// (under it: Save/load game, Multiplayer, Custom game, Quit): counted from the top it moved when Console was put above Resume game, and the click opened Hazard course
+	// Configuration, opened as a player opens it: a click on its button in the main menu (the heading is then the name of that button, which the menu keeps). It is the fourth from the bottom
+	// (under it: Save/load game, Multiplayer, Quit): counted from the top it moved when Console was put above Resume game, and the click opened Hazard course
 	const main = await chrome.evaluate(LOOK(await shot(), BANDS));
-	const configuration = main.bands.at(-5);
+	const configuration = main.bands.at(-4);
 	await click(Math.round((configuration.left + configuration.right) / 2), Math.round((configuration.top + configuration.bottom) / 2));
 	await sleep(3000);
 	const optionsWithPictures = await shot();

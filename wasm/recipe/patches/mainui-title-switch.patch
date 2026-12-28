@@ -8,34 +8,35 @@ when the engine starts and whenever it changes, as it does for ui_render_text (m
 The background of the menu needs no change: the cvar ui_prefer_won_background that the menu has (0: the background of the game's resource/*BackgroundLayout.txt, the HD one when the
 gameinfo says hd_background; 1: gfx/shell/splash.bmp) is read every time it draws, and switches the background at once.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-menu-text.patch with `git apply -p1`.
+Apply it to the engine source of this repository after mainui-menu-text.patch with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index 92eafa8..3ebae48 100644
+index 3cd5ff7..1d2415d 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
-@@ -36,6 +36,7 @@ cvar_t		*ui_show_window_stack;
- cvar_t		*ui_borderclip;
- cvar_t		*ui_prefer_won_background;
+@@ -38,6 +38,7 @@ cvar_t		*ui_prefer_won_background;
+ cvar_t		*ui_background_stretch;
+ cvar_t		*ui_logohorizontal;
  cvar_t		*ui_render_text;
 +cvar_t		*ui_animated_title;
  
  uiStatic_t	uiStatic;
  static CMenuEntry	*s_pEntries = NULL;
-@@ -1140,6 +1141,7 @@ void UI_Init( void )
- 	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
- 	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
+@@ -1224,6 +1225,7 @@ void UI_Init( void )
+ 	ui_background_stretch = EngFuncs::CvarRegister( "ui_background_stretch", "0", FCVAR_ARCHIVE );
+ 	ui_logohorizontal = EngFuncs::CvarRegister( "ui_logohorizontal", "0", FCVAR_ARCHIVE );
  	ui_render_text = EngFuncs::CvarRegister( "ui_render_text", "1", 0 );
 +	ui_animated_title = EngFuncs::CvarRegister( "ui_animated_title", "1", 0 );
  
  	// show cl_predict dialog
  	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
 diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
-index 9921531..eee5c67 100644
+index 9545ec1..8bcc8b7 100755
 --- a/3rdparty/mainui/BaseMenu.h
 +++ b/3rdparty/mainui/BaseMenu.h
-@@ -61,6 +61,7 @@ extern cvar_t   *ui_show_window_stack;
- extern cvar_t	*ui_borderclip;
- extern cvar_t	*ui_prefer_won_background;
+@@ -63,6 +63,7 @@ extern cvar_t	*ui_prefer_won_background;
+ extern cvar_t	*ui_background_stretch;
+ extern cvar_t	*ui_logohorizontal;
  extern cvar_t	*ui_render_text;
 +extern cvar_t	*ui_animated_title;
  

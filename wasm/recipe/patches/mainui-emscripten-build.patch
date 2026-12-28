@@ -1,0 +1,26 @@
+The menu library has its own copy of build.h (sdk_includes/public/build.h), and at the commit pinned here it does not know Emscripten: a web build stopped at its #error for an unknown
+platform. These are the lines the engine's header has for it.
+
+Apply it to the engine source of this repository with `git apply -p1`.
+
+diff --git a/3rdparty/mainui/sdk_includes/public/build.h b/3rdparty/mainui/sdk_includes/public/build.h
+index 0b86ad0..40daab2 100644
+--- a/3rdparty/mainui/sdk_includes/public/build.h
++++ b/3rdparty/mainui/sdk_includes/public/build.h
+@@ -62,6 +62,7 @@ Then you can use another oneliner to query all variables:
+ #undef XASH_BIG_ENDIAN
+ #undef XASH_DOS4GW
+ #undef XASH_E2K
++#undef XASH_EMSCRIPTEN
+ #undef XASH_FREEBSD
+ #undef XASH_HAIKU
+ #undef XASH_HURD
+@@ -138,6 +139,8 @@ Then you can use another oneliner to query all variables:
+ 		#define XASH_WASI 1
+ 	#elif defined __sun__
+ 		#define XASH_SUNOS 1
++	#elif defined __EMSCRIPTEN__
++		#define XASH_EMSCRIPTEN 1
+ 	#elif defined __gnu_hurd__
+ 		#define XASH_HURD 1
+ 	#else

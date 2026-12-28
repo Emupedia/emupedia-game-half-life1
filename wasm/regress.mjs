@@ -36,7 +36,7 @@ function siteOf(build, out) {
 		fs.rmSync(path.join(folder, 'docs.tar'));
 	} else {
 		const own = path.resolve(build.at), from = (name) => (fs.existsSync(path.join(own, name, 'dist')) ? path.join(own, name, 'dist') : path.join(engineWork, name, 'dist'));
-		pack({ engine: path.join(root, '..', 'xash3d-fwgs-yohimik.git', 'browser-1.2.2'), rebuilt: from('patched'), hlsdk: from('hlsdk'), opfor: from('opfor'), shell: path.join(wasm, 'shell', 'web'), out: path.join(folder, 'docs'), report: path.join(folder, 'published-files.md') });
+		pack({ rebuilt: from('patched'), hlsdk: from('hlsdk'), opfor: from('opfor'), shell: path.join(wasm, 'shell', 'web'), out: path.join(folder, 'docs'), report: path.join(folder, 'published-files.md') });
 	}
 	return path.join(folder, 'docs');
 }

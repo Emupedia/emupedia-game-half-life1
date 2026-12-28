@@ -28,8 +28,6 @@ CVAR_DEFINE_AUTO( vid_maximized, "0", FCVAR_RENDERINFO, "window maximized state,
 CVAR_DEFINE( vid_fullscreen, "fullscreen", DEFAULT_FULLSCREEN, FCVAR_RENDERINFO|FCVAR_VIDRESTART, "fullscreen state (0 windowed, 1 fullscreen, 2 borderless)" );
 CVAR_DEFINE( window_width, "width", "0", FCVAR_RENDERINFO|FCVAR_VIDRESTART, "screen width" );
 CVAR_DEFINE( window_height, "height", "0", FCVAR_RENDERINFO|FCVAR_VIDRESTART, "screen height" );
-CVAR_DEFINE( window_xpos, "_window_xpos", "-1", FCVAR_RENDERINFO, "window position by horizontal" );
-CVAR_DEFINE( window_ypos, "_window_ypos", "-1", FCVAR_RENDERINFO, "window position by vertical" );
 CVAR_DEFINE( vid_width, "vid_width", "0", FCVAR_READ_ONLY, "actual window viewport size" );
 CVAR_DEFINE( vid_height, "vid_height", "0", FCVAR_READ_ONLY, "actual window viewport size" );
 
@@ -71,11 +69,11 @@ void R_SaveVideoMode( int w, int h, int render_w, int render_h, qboolean maximiz
 	// video subsystem to reapply settings
 	host.renderinfo_changed = false;
 
-	if( refState.width == render_w && refState.height == render_h )
-		return;
-
 	refState.scale_x = (float)render_w / w;
 	refState.scale_y = (float)render_h / h;
+
+	if( refState.width == render_w && refState.height == render_h )
+		return;
 
 	refState.width = render_w;
 	refState.height = render_h;
@@ -93,11 +91,11 @@ VID_GetModeString
 */
 const char *VID_GetModeString( int vid_mode )
 {
-	vidmode_t *vidmode;
 	if( vid_mode < 0 || vid_mode >= R_MaxVideoModes() )
 		return NULL;
 
-	if( !( vidmode = R_GetVideoMode( vid_mode ) ) )
+	vidmode_t *vidmode = R_GetVideoMode( vid_mode );
+	if( !vidmode )
 		return NULL;
 
 	return vidmode->desc;
@@ -178,9 +176,7 @@ static void VID_Mode_f( void )
 	{
 	case 2:
 	{
-		vidmode_t *vidmode;
-
-		vidmode = R_GetVideoMode( Q_atoi( Cmd_Argv( 1 )) );
+		vidmode_t *vidmode = R_GetVideoMode( Q_atoi( Cmd_Argv( 1 )) );
 		if( !vidmode )
 		{
 			Con_Printf( S_ERROR "unable to set mode, backend returned null\n" );
@@ -218,12 +214,13 @@ void VID_Init( void )
 	Cvar_RegisterVariable( &vid_maximized );
 	Cvar_RegisterVariable( &vid_width );
 	Cvar_RegisterVariable( &vid_height );
-	Cvar_RegisterVariable( &window_xpos );
-	Cvar_RegisterVariable( &window_ypos );
+	Cvar_Get( "_window_xpos", "-1", FCVAR_RENDERINFO, "deprecated cvar" );
+	Cvar_Get( "_window_ypos", "-1", FCVAR_RENDERINFO, "deprecated cvar" );
 
 	// a1ba: planned to be named vid_mode for compability
 	// but supported mode list is filled by backends, so numbers are not portable any more
 	Cmd_AddRestrictedCommand( "vid_setmode", VID_Mode_f, "display video mode" );
+	Cmd_AddCommand( "vid_info", VID_Info_f, "show vid component info" );
 
 	V_Init(); // init gamma
 	R_Init(); // init renderer

@@ -70,28 +70,35 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 - **cs16-client** (five files). At the 1.2.2 timestamp, `menu_emscripten_wasm32.wasm` is identical to 1.2.1. The client, cs, and yapb DLLs and `extras.pk3` differ only where the build date and time are embedded. For example, the cs DLL's `Build date: 19:27:33 Oct 22 2025` becomes `Build date: 21:28:49 Jan 19 2026`, and `extras.pk3` carries the new entry times. At the 1.2.1 timestamp, all five files are byte-identical to the 1.2.1 build. So the canonical tree produces the same cs16-client output as the copy the 1.2.1 build used.
 - The cs16-client build logs `fatal: not a git repository` from ReGameDLL's `appversion.sh`, because the tree has no `.git`. The script falls back and the outputs are unaffected, as in 1.2.1.
 
-## Engine with the sound smoothing, a key binding export, a cheaper menu font blur, the old button pictures drawn right and a switch for the menu's lettering (`wasm/build.mjs engine`)
+## The site's engine (`wasm/build.mjs engine`)
 
-The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 files: they are the engine rebuilt with the patches of `patches/`, applied in the order of their names:
+What is above is the record of how the published 1.2.2 package was built. The site's engine is a newer one, and it is this repository's own tree: the branch `yohimik/merged` of github `ludufre/xash3d-fwgs` at
+`c2f2ffca` (2026-06-21), which is the browser commits of its author on Xash3D FWGS `cc388914`, merged into this repository, with one fix that the branch had lost on the way (`filesystem/sys.c`: the engine
+stays in the folder that the page put it in; without it every game shuts down as it starts). Its main menu has no Custom game button: the menu hides it where the engine cannot start itself again, which a
+page's cannot (on the engine before, choosing it shut the game down and left the page as it was). Its submodules that changed from 1.2.2: `3rdparty/mainui` `0659b939` → `a0c8b85c` (with `miniutl` `048a416f`),
+`extras/xash-extras` `0c83a63d` → `9f5b0179`, `MultiEmulator` → `e369abc2`, `libbacktrace` → `b9e40069`; mbedTLS, new in it, is left out of the build (`--disable-mbedtls`: the engine's HTTPS is for a desktop).
+`xash.wasm`, `raw.js`, the renderers, the menu, the file system and `extras.pk3` are all of one build, of that tree with the patches of `patches/`, applied in the order of their names:
 
 - `engine-cvar-export.patch` adds `Wasm_CvarValue(name)` to `engine/common/cvar.c`, exported like `Cmd_ExecuteString`: the value of a cvar (`Cvar_VariableValue`, which answers 0 for one that does not exist). The page reads
   the engine's `brightness` and `gamma` with it, a few times a second, to move the sliders of its game bar with those of the game's own Video options: `ccall('Wasm_CvarValue', 'number', ['string'], [name])`. It also adds
   `Wasm_CvarString(name)`, the text of a cvar (`Cvar_VariableString`; "" for one that does not exist), read with `ccall('Wasm_CvarString', 'string', ['string'], [name])`: the axis binding of the gamepad,
   `joy_axis_binding` ("sfpyrl", a letter for each axis), is text, and the game bar's Gamepad controls show it.
-- `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
+- `engine-key-binding-export.patch` adds `Wasm_KeyBinding(name)` to `engine/client/input/in_keys.c`, exported like `Cmd_ExecuteString`: what a key does, by the name the `bind` command knows it
   by (`Key_StringToKeynum` is static). The page reads the player's bindings with it for the game bar's Redefine keys, with `ccall('Wasm_KeyBinding', 'string', ['string'], [name])`.
-- `engine-sound-smoothing.patch` puts back the linear and cubic upsampling that FWGS/xash3d-fwgs removed in `7217c7f1` (PR 2349, 2025-10-23) and makes cubic (`s_lerping 2`) the default.
+- `engine-sound-smoothing.patch` makes smoothing the default (`s_lerping 1`). The mixer raises 11025 and 22050 Hz sounds to 44100 Hz; without smoothing it repeats each sample, which adds tones that the sounds
+  do not have. This engine's mixer draws a straight line between two samples when asked, and is not asked by default. (The engine before it had no smoothing left, and the patch put the older code back, with a
+  cubic curve: see below.)
+- `engine-endian-define.patch` gives `XASH_BIG_ENDIAN` the value 0: this engine reads it as 0 or 1, and the pinned `3rdparty/library_suffix` defines it only where it is 1.
+- `mainui-emscripten-build.patch` adds the lines that know Emscripten to the menu library's own copy of `build.h`, without which its build for the web stops.
 - `mainui-button-art.patch` makes the menu draw the old button pictures of Retail's data (`gfx/shell/btns_main.bmp`, 156 x 26 pixels a picture, three states each) as they were meant
-  to be drawn. `UI_LoadBmpButtons` (`3rdparty/mainui/Btns.cpp`) cleared a row of every picture and the gaps between them with zeros ("fix misaligned gearbox btns"), which is transparent
+  to be drawn. The menu copies them into an atlas (`CBtnsManager::LoadBmpButtons` in `3rdparty/mainui/Btns.cpp`), which cleared a row of every picture and the gaps between them with zeros ("fix misaligned gearbox btns"), which is transparent
   black in the 32-bit art it was written for. In Retail's 8-bit strip the palette starts with yellow (255, 252, 0; black is 255), so every button had a yellow line under it the width of
   the button: it clears with the darkest colour of the palette now. The pictures were drawn 1.6 times as big or more (they are for 640 x 480 and the menu is laid out for 1024 x 768) by a
   fraction, which smeared every pixel; each pixel is made a square of 2 x 2 or 3 x 3 first (the least whole number that is not smaller than the enlargement), and the menu draws that a
-  little smaller. The pictures are named with their zoom (`#btns_<n>_<zoom>x.bmp`), because the engine finds a picture again by its name and a new size of the window can have another
-  zoom. A button with a picture of its own (Touch, Gamepad: `SetPicture` with a file name, from `extras.pk3`) took the width of its source rectangle from the strip and would have been
-  squashed by the zoom; it takes the width of its own picture (`controls/PicButton.cpp`).
-  A button keeps the picture it got when it was made (`SetPicture`: `hPic = uiStatic.buttonsPics[ID]`) while `UI_LoadBmpButtons` makes the strip anew, with the zoom of the new size and so another name,
-  whenever the screen changes: told to draw at a smaller size (the Scale of the game bar: `width` and `height`), the menu drew the old strip, zoom 2, with the rectangles of the new, zoom 1, and every
-  button was its top left quarter. `CMenuPicButton::DrawButton` takes the picture of the strip that is there each time it draws. `node wasm/menu-check.mjs` measures the buttons at 0.5x, 0.33x and 1x again.
+  little smaller. The atlas is named with its zoom (`#btns_atlas_<page>_<zoom>x.bmp`), because the engine finds a picture again by its name and a new size of the window can have another
+  zoom. So the atlas is made anew when the screen changes (`UI_VidInit`), and `CMenuPicButton::DrawButton` takes the one that is there each time it draws, not the one the button got when it
+  was made (it would draw that with the rectangles of the new one, and every button would be its top left quarter when the menu is told to draw at a smaller size, the Scale of the game bar).
+  `node wasm/menu-check.mjs` measures the buttons at 0.5x, 0.33x and 1x again.
 - `mainui-menu-text.patch` adds the cvar `ui_render_text` (registered with 1, not saved) to the menu library: 1 makes the menu write its buttons and headings itself, in its own font,
   instead of drawing the pictures of the game, 0 makes it draw the pictures. The menu draws a button from the strip of pictures (`CMenuPicButton::Draw`) and a heading from a picture
   of its own (`CMenuBannerBitmap::Draw`) whenever there is one; the only way to ask for text was the gameinfo flag `render_picbutton_text`, read once at start and not covering the headings.
@@ -123,7 +130,8 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   (`CMenuBaseWindow::DrawAnimation`, an alpha factor that grows) and the name of the button is drawn as a heading at a rectangle between the button's and the heading's (`CMenuFramework::DrawAnimation`),
   so that the name seems to travel up and become the heading. The screen that was drawn fading in had its heading in it, at its place, from the first frame: a faint second heading that grew while the first
   was still on its way, and again backwards when the screen closes. `CMenuFramework::Draw` flags the banner hidden for the draw of its items while a banner animation is under way and the window is in
-  transition (and puts the flag back as it was: a banner that a screen hides itself stays hidden); the heading that travels is drawn by `DrawAnimation`, which does not look at the flag. On the real
+  transition (and puts the flag back as it was: a banner that a screen hides itself stays hidden); the heading that travels is drawn by `DrawAnimation`, which does not look at the flag. In the frame where the
+  transition ends, `DrawAnimation` no longer draws it: it drew it once more, a little past its place, under the screen that the menu then draws as usual, so that one frame had two headings. On the real
   engine the box of the heading had 1.7 to 1.8 times as much orange in the frames of the transition as it has settled, in the pictures and in the text, opening and closing, and has 1.0 now:
   `node wasm/heading-travel-check.mjs` reads the frames (the screencast of Chrome).
 - `mainui-font-cell-bottom.patch` stops a lit button from drawing a faint line under its lettering. `CBaseFont::DrawCharacter` drew the whole cell of a glyph out of the atlas of its font. The atlas copies one row less than the height of a cell
@@ -138,8 +146,8 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   `shouldExit`). In this build the page cannot be opened (`Platform_ShellExecute` is a `fork` and an `execvp` of `xdg-open`, and a WebAssembly build cannot fork), so Ok on the question only quit the game, back to
   the game list, as Quit does, with nothing opened: tried on the real engine with the library from before this patch. The button and its dialog are not made, and Done is the row that Update had.
   `node wasm/main-menu-check.mjs` counts the buttons of Configuration as well (6 now, 7 before).
-- The build number: the engine counts it from the date of its source's commit, and a tree with no `.git` has none, so it called itself "build -1". `wasm/build.mjs` gives the engine the date of `f85aa0c8`
-  (`ENGINE_COMMIT_DATE` in `versions.env`; build 3946), through `build-date.h`. The unpatched build is left without it, so that it still gives the published files of the original.
+- The build number: the engine counts it from the date of its source's commit, and a tree with no `.git` has none, so it called itself "build -1". `wasm/build.mjs` gives the engine the date of `c2f2ffca`
+  (`ENGINE_COMMIT_DATE` in `versions.env`; build 4099), through `build-date.h`.
 - `engine-console-quiet.patch` goes with the page's `-console` argument (`wasm/web/engine.js`), which lets the ` key open the engine's console and puts Console in the game's main menu. An allowed console
   also took the place of the Loading picture, its text over it, and printed every new line over the game for three seconds, missing-file errors among them. Both are for developer mode only now
   (`engine/client/console.c`).
@@ -155,8 +163,8 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   there follows the number of draws.
 - `ref-webgl-vbo-upstream-fixes.patch` (on top of the overbright patch) is what was wrong with VBO besides. The engine project's fixes made after this copy of the engine (FWGS/xash3d-fwgs `c7768c48`,
   `bc7e87d6`, `f7a73666`, `ed2239e6`, `ec47aad9`): surfaces could vanish in the light of the flashlight, vertex ranges ended one short or one past, and the renderer's record of a texture unit was left as it was.
-  And this page's own: a bullet mark on a grate was painted across its holes, so a cut-out surface is drawn the ordinary way while it has a mark (the engine project keeps all of them out of the buffers,
-  `e7fa45d5`, which doubled the draws of a view through grates); marks made before VBO was switched on disappeared; the buffers' draw set the fog's colour but not its density, which could be half of the map's;
+  And this page's own: this engine keeps every cut-out surface out of the buffers (`e7fa45d5`), which doubled the draws of a view through grates, so they are taken back in, and one with a bullet mark is drawn
+  the ordinary way while it has it (the buffers' decals are not cut, and a mark was painted across the holes of a grate); marks made before VBO was switched on disappeared; the buffers' draw set the fog's colour but not its density, which could be half of the map's;
   and the buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way (the game data has no detail
   textures; a mod may). One difference is left, and meant: under water the buffers lay the fog once, where the path without them draws three passes that each have some of it and only comes near its colour. With
   fog off the two draw the same picture; in the fog they differ by about 3 of 255.
@@ -185,13 +193,14 @@ The site's `xash.wasm`, `raw.js` and `libmenu.wasm` are not the published 1.2.2 
   of 768 pixels since the last time (`CFontManager::VidInit`, reached from every resize of the window through `SCR_VidInit`), and the two fonts with a blur took most of the 0.3 to 2 s of
   the page's main thread that each new size cost.
 
-Why upstream removed the sound smoothing. The PR says it was "to put upsampling filters out of scope in upcoming mixer rewrite", to get rid of "around 200 lines of code of dubious origin", and that
+Why upstream removed the sound smoothing, as it was found for the engine before this one. The PR says it was "to put upsampling filters out of scope in upcoming mixer rewrite", to get rid of "around 200 lines of code of dubious origin", and that
 "it doesn't mean the feature won't come back". The two developers the maintainer asked had never used it, and a third said he had only seen it in tutorials. `s_lerping` was
 off by default, so for everyone who had not turned it on the engine plays what it played before. Issue 2469 (February 2026, a build after the mixer rewrite) reports
-crackle with `s_lerping 1`; the reporter says GoldSource and earlier Xash3D builds with interpolation did not crackle. The code restored here is from before that rewrite. The same
+crackle with `s_lerping 1`; the reporter says GoldSource and earlier Xash3D builds with interpolation did not crackle. The code restored then was from before that rewrite; the engine here has the
+mixer as rewritten, whose smoothing is the straight line, and it has not been listened to for that crackle. The same
 issue notes that the oldest sounds, 8-bit at 11025 Hz and many of them under `sound/ambience`, sound poor with or without interpolation: that is what the Hazard Course voice lines are.
 
-`node wasm/build.mjs engine` builds it now, with the SDK on the computer and no container. Until 2026-12-27 a script here (`build-engine.sh`) built it in the container of `build-wasm.sh`, and the results below are of that.
+`node wasm/build.mjs engine` builds it now, with the SDK on the computer and no container. Until 2026-12-27 a script here (`build-engine.sh`) built it in the container of `build-wasm.sh`, and the results below, of the 1.2.2 engine, are of that.
 `raw.js` has to come from the same build as `xash.wasm`, because it names the places in the module where the engine's inline JavaScript is.
 
 Results (2026-12-06, Docker Desktop, Windows):
@@ -218,7 +227,7 @@ Results (2026-12-06, Docker Desktop, Windows):
   sound has any business up there: it is what repeated samples add. The peak stayed at 22907 and nothing reached full scale. Hazard Course, Uplink, Day One and Retail start with
   the sound running and no error.
 
-## Why a native build does not give the published bytes, and when it does (2026-12-27)
+## Why a native build does not give the published bytes, and when it does (2026-12-27, the 1.2.2 engine)
 
 Docker still gives them: the unpatched engine built as `build-wasm.sh` builds it is, file for file, the published package's. A build on Windows with the SDK of `versions.env` (6.0.12) does not, and the compiler version is why the code differs: of the engine's 8,876 functions 949 came out the same (clang 24 against 22, `wasm-opt` 133 against 125).
 

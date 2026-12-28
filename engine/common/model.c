@@ -55,15 +55,53 @@ static void Mod_Modellist_f( void )
 
 	for( i = nummodels = 0, mod = mod_known; i < mod_numknown; i++, mod++ )
 	{
+		const char *color_str;
+
 		if( mod->needload == NL_UNREFERENCED )
 			continue; // free slot
-		Con_Printf( "%s\n", mod->name );
+
+		switch( mod->type )
+		{
+		case mod_alias:
+			color_str = S_YELLOW;
+			break;
+		case mod_studio:
+			color_str = S_GREEN;
+			break;
+		case mod_sprite:
+			color_str = S_MAGENTA;
+			break;
+		case mod_brush:
+			color_str = mod->name[0] == '*' ? S_CYAN : S_BLUE;
+			break;
+		default:
+			color_str = S_RED;
+			break;
+		}
+
+		Con_Printf( "%3d:\t%s%s\n" S_DEFAULT, i, color_str, mod->name );
 		nummodels++;
 	}
 
 	Con_Printf( "-----------------------------------\n" );
-	Con_Printf( "%i total models\n", nummodels );
+	Con_Printf( "%i total models, %i total allocated slots\n", nummodels, mod_numknown );
 	Con_Printf( "\n" );
+}
+
+static void Mod_UnloadRenderData( model_t *mod )
+{
+#if !XASH_DEDICATED
+	switch( mod->type )
+	{
+	case mod_sprite:
+		Mod_SpriteUnloadTextures( mod->cache.data );
+		break;
+	default:
+		break;
+	}
+
+	ref.dllFuncs.Mod_ProcessRenderData( mod, false, NULL, 0 );
+#endif
 }
 
 /*
@@ -85,12 +123,10 @@ static void Mod_FreeUserData( model_t *mod )
 			svgame.physFuncs.Mod_ProcessUserData( mod, false, NULL );
 		}
 	}
-#if !XASH_DEDICATED
 	else
 	{
-		ref.dllFuncs.Mod_ProcessRenderData( mod, false, NULL, 0 );
+		Mod_UnloadRenderData( mod );
 	}
-#endif
 }
 
 /*
@@ -159,12 +195,10 @@ Mod_FreeAll
 */
 void Mod_FreeAll( void )
 {
-	int	i;
-
 #if !XASH_DEDICATED
 	Mod_ReleaseHullPolygons();
 #endif
-	for( i = 0; i < mod_numknown; i++ )
+	for( int i = 0; i < mod_numknown; i++ )
 		Mod_FreeModel( &mod_known[i] );
 	mod_numknown = 0;
 }
@@ -176,9 +210,7 @@ Mod_ClearUserData
 */
 void Mod_ClearUserData( void )
 {
-	int	i;
-
-	for( i = 0; i < mod_numknown; i++ )
+	for( int i = 0; i < mod_numknown; i++ )
 		Mod_FreeUserData( &mod_known[i] );
 }
 
@@ -222,7 +254,8 @@ model_t *Mod_FindName( const char *filename, qboolean trackCRC )
 		{
 			if( mod->mempool || mod->name[0] == '*' )
 				mod->needload = NL_PRESENT;
-			else mod->needload = NL_NEEDS_LOADED;
+			else
+				mod->needload = NL_NEEDS_LOADED;
 
 			return mod;
 		}
@@ -259,15 +292,17 @@ Mod_LoadModel
 Loads a model into the cache
 ==================
 */
-model_t *Mod_LoadModel( model_t *mod, qboolean crash )
+static model_t *Mod_LoadModel( model_t *mod, qboolean crash )
 {
 	char		tempname[MAX_QPATH];
 	fs_offset_t		length = 0;
 	qboolean		loaded, loaded2 = false;
-	byte		*buf;
-	model_info_t	*p;
 
-	ASSERT( mod != NULL );
+	if( !mod )
+	{
+		Host_Error( "%s: mod == NULL\n", __func__ );
+		return NULL;
+	}
 
 	// check if already loaded (or inline bmodel)
 	if( mod->mempool || mod->name[0] == '*' )
@@ -276,13 +311,17 @@ model_t *Mod_LoadModel( model_t *mod, qboolean crash )
 		return mod;
 	}
 
-	ASSERT( mod->needload == NL_NEEDS_LOADED );
+	if( mod->needload != NL_NEEDS_LOADED )
+	{
+		Host_Error( "%s: trying to load model not marked for loading (%d)\n", __func__, mod->needload );
+		return NULL;
+	}
 
 	// store modelname to show error
 	Q_strncpy( tempname, mod->name, sizeof( tempname ));
 	COM_FixSlashes( tempname );
 
-	buf = FS_LoadFile( tempname, &length, false );
+	byte *buf = FS_LoadFile( tempname, &length, false );
 
 	if( !buf || length < sizeof( uint ))
 	{
@@ -302,7 +341,7 @@ model_t *Mod_LoadModel( model_t *mod, qboolean crash )
 	switch( *(uint *)buf )
 	{
 	case LittleLong( IDSTUDIOHEADER ):
-		Mod_LoadStudioModel( mod, buf, &loaded );
+		Mod_LoadStudioModel( mod, buf, length, &loaded );
 		break;
 	case LittleLong( IDSPRITEHEADER ):
 		Mod_LoadSpriteModel( mod, buf, length, &loaded );
@@ -362,12 +401,12 @@ model_t *Mod_LoadModel( model_t *mod, qboolean crash )
 		return NULL;
 	}
 
-	p = &mod_crcinfo[mod - mod_known];
+	model_info_t *p = &mod_crcinfo[mod - mod_known];
 	mod->needload = NL_PRESENT;
 
 	if( FBitSet( p->flags, FCRC_SHOULD_CHECKSUM ))
 	{
-		CRC32_t	currentCRC;
+		uint32_t currentCRC;
 
 		CRC32_Init( &currentCRC );
 		CRC32_ProcessBuffer( &currentCRC, buf, length );
@@ -398,12 +437,10 @@ Loads in a model for the given name
 */
 model_t *Mod_ForName( const char *name, qboolean crash, qboolean trackCRC )
 {
-	model_t	*mod;
-
-	if( !COM_CheckString( name ))
+	if( COM_StringEmptyOrNULL( name ))
 		return NULL;
 
-	mod = Mod_FindName( name, trackCRC );
+	model_t *mod = Mod_FindName( name, trackCRC );
 	return Mod_LoadModel( mod, crash );
 }
 
@@ -416,8 +453,6 @@ free studio cache on change level
 */
 static void Mod_PurgeStudioCache( void )
 {
-	int	i;
-
 	// refresh hull data
 	SetBits( r_showhull.flags, FCVAR_CHANGED );
 #if !XASH_DEDICATED
@@ -428,15 +463,18 @@ static void Mod_PurgeStudioCache( void )
 
 	// we should release all the world submodels
 	// and clear studio sequences
-	for( i = 1; i < mod_numknown; i++ )
+	for( int i = 1; i < mod_numknown; i++ )
 	{
+		if( mod_known[i].needload == NL_UNREFERENCED )
+			continue;
+
 		if( mod_known[i].type == mod_studio )
 			mod_known[i].submodels = NULL;
 
 		if( mod_known[i].name[0] == '*' )
 			Mod_FreeModel( &mod_known[i] );
-
-		mod_known[i].needload = NL_FREE_UNUSED;
+		else
+			mod_known[i].needload = NL_FREE_UNUSED;
 	}
 
 	Mem_EmptyPool( com_studiocache );
@@ -452,8 +490,6 @@ Loads in the map and all submodels
 */
 model_t *Mod_LoadWorld( const char *name, qboolean preload )
 {
-	model_t	*pworld;
-
 	// already loaded?
 	if( !Q_stricmp( mod_known->name, name ))
 		return mod_known;
@@ -463,7 +499,7 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
 
 	// load the newmap
 	world.loading = true;
-	pworld = Mod_FindName( name, false );
+	model_t *pworld = Mod_FindName( name, false );
 	if( preload ) Mod_LoadModel( pworld, true );
 	world.loading = false;
 
@@ -505,13 +541,13 @@ Mod_Calloc
 
 ===============
 */
-void *Mod_Calloc( int number, size_t size )
+void *GAME_EXPORT Mod_Calloc( int number, size_t size )
 {
-	cache_user_t	*cu;
+	if( number <= 0 || size <= 0 )
+		return NULL;
 
-	if( number <= 0 || size <= 0 ) return NULL;
-	cu = (cache_user_t *)Mem_Calloc( com_studiocache, sizeof( cache_user_t ) + number * size );
-	cu->data = (void *)cu; // make sure what cu->data is not NULL
+	cache_user_t *cu = (cache_user_t *)Mem_Calloc( com_studiocache, sizeof( cache_user_t ) + number * size );
+	cu->data = (void *)cu; // make sure that cu->data is not NULL
 
 	return cu;
 }
@@ -522,9 +558,15 @@ Mod_CacheCheck
 
 ===============
 */
-void *Mod_CacheCheck( cache_user_t *c )
+void *GAME_EXPORT Mod_CacheCheck( cache_user_t *c )
 {
-	return Cache_Check( com_studiocache, c );
+	if( !c->data )
+		return NULL;
+
+	if( !Mem_IsAllocatedExt( com_studiocache, c->data ))
+		return NULL;
+
+	return c->data;
 }
 
 /*
@@ -533,51 +575,49 @@ Mod_LoadCacheFile
 
 ===============
 */
-void Mod_LoadCacheFile( const char *filename, cache_user_t *cu )
+void GAME_EXPORT Mod_LoadCacheFile( const char *filename, cache_user_t *cu )
 {
 	char	modname[MAX_QPATH];
 	fs_offset_t	size;
-	byte	*buf;
 
 	Assert( cu != NULL );
 
-	if( !COM_CheckString( filename ))
+	if( COM_StringEmptyOrNULL( filename ))
 		return;
 
 	Q_strncpy( modname, filename, sizeof( modname ));
 	COM_FixSlashes( modname );
 
-	buf = FS_LoadFile( modname, &size, false );
+	byte *buf = FS_LoadFile( modname, &size, false );
 	if( !buf || !size ) Host_Error( "LoadCacheFile: ^1can't load %s^7\n", filename );
 	cu->data = Mem_Malloc( com_studiocache, size );
 	memcpy( cu->data, buf, size );
 	Mem_Free( buf );
-}
 
-/*
-===============
-Mod_AliasExtradata
+	// this handles when studio model renderer tries to load sequence files on it's own
+	// which is what they always do in HLSDK
+#if XASH_BIG_ENDIAN
+	if( size >= sizeof( int ) && LittleLong( IDSEQGRPHEADER ) == *(uint *)cu->data )
+	{
+		studiohdr_t *phdr = (studiohdr_t *)REF_GET_PARM( PARM_GET_STUDIO_HDR, 0 );
+		if( !phdr )
+			return;
 
-===============
-*/
-void *Mod_AliasExtradata( model_t *mod )
-{
-	if( mod && mod->type == mod_alias )
-		return mod->cache.data;
-	return NULL;
-}
+		mstudioseqdesc_t *pseq = (mstudioseqdesc_t *)((byte *)phdr + phdr->seqindex );
 
-/*
-===============
-Mod_StudioExtradata
+		for( int i = 0; i < phdr->numseq; i++ )
+		{
+			if( pseq[i].seqgroup == 0 )
+				continue;
 
-===============
-*/
-void *Mod_StudioExtradata( model_t *mod )
-{
-	if( mod && mod->type == mod_studio )
-		return mod->cache.data;
-	return NULL;
+			mstudioseqgroup_t *pgrp = (mstudioseqgroup_t *)((byte *)phdr + phdr->seqgroupindex ) + pseq[i].seqgroup;
+
+			// assuming filename passes seqgroup's name
+			if( !Q_stricmp( pgrp->name, filename ))
+				Mod_SwapStudioSeqGroupAnims( phdr, &pseq[i], (byte *)cu->data );
+		}
+	}
+#endif
 }
 
 /*
@@ -586,13 +626,10 @@ Mod_ValidateCRC
 
 ==================
 */
-qboolean Mod_ValidateCRC( const char *name, CRC32_t crc )
+qboolean Mod_ValidateCRC( const char *name, uint32_t crc )
 {
-	model_info_t	*p;
-	model_t		*mod;
-
-	mod = Mod_FindName( name, true );
-	p = &mod_crcinfo[mod - mod_known];
+	model_t *mod = Mod_FindName( name, true );
+	model_info_t *p = &mod_crcinfo[mod - mod_known];
 
 	if( !FBitSet( p->flags, FCRC_CHECKSUM_DONE ))
 		return true;
@@ -609,11 +646,8 @@ Mod_NeedCRC
 */
 void Mod_NeedCRC( const char *name, qboolean needCRC )
 {
-	model_t		*mod;
-	model_info_t	*p;
-
-	mod = Mod_FindName( name, true );
-	p = &mod_crcinfo[mod - mod_known];
+	model_t *mod = Mod_FindName( name, true );
+	model_info_t *p = &mod_crcinfo[mod - mod_known];
 
 	if( needCRC ) SetBits( p->flags, FCRC_SHOULD_CHECKSUM );
 	else ClearBits( p->flags, FCRC_SHOULD_CHECKSUM );

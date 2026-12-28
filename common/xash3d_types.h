@@ -16,6 +16,10 @@
 #define CS_SIZE       64  // size of one config string
 #define CS_TIME	      16  // size of time string
 
+// FIXME: find better place for the shared definition
+#define MAX_CLIENT_BITS 5
+#define MAX_CLIENTS     (1<<MAX_CLIENT_BITS)// 5 bits == 32 clients ( int32 limit )
+
 // platform-specific alignment for types, to not break ABI
 #if XASH_PSP
 	#define MAYBE_ALIGNED( x ) __attribute__(( aligned( 16 )))
@@ -49,6 +53,12 @@ typedef ssize_t  fs_size_t;
 #endif // !XASH_WIN32
 typedef unsigned int uint;
 typedef void *(*pfnCreateInterface_t)( const char *, int * );
+
+// Quake definition
+typedef struct link_s
+{
+	struct link_s *prev, *next;
+} link_t;
 
 #undef true
 #undef false
@@ -108,10 +118,20 @@ typedef int qboolean;
 	#define FORMAT_CHECK( x )  __attribute__(( format( printf, x, x + 1 )))
 	#define ALLOC_CHECK( x )   __attribute__(( alloc_size( x )))
 	#define WARN_UNUSED_RESULT __attribute__(( warn_unused_result ))
+	#define MAYBE_UNUSED       __attribute__(( unused ))
 	#define RENAME_SYMBOL( x ) asm( x )
+	#if !defined( offsetof )
+		#define offsetof( s, m )   __builtin_offsetof( s, m )
+	#endif // !defined( offsetof )
 #elif defined( _MSC_VER )
 	#define EXPORT __declspec( dllexport )
 #endif
+
+#ifdef ARRAYSIZE
+#undef ARRAYSIZE
+#endif // ARRAYSIZE
+
+#define ARRAYSIZE( p )	( sizeof(( p ))/ sizeof(( p )[0] ))
 
 #if defined( __SANITIZE_ADDRESS__ )
 	#define USE_ASAN 1
@@ -164,27 +184,31 @@ typedef int qboolean;
 #endif // !defined( PFN_RETURNS_NONNULL )
 
 #if !defined( NORETURN )
-        #define NORETURN
+	#define NORETURN
 #endif // !defined( NORETURN )
 
 #if !defined( NONNULL )
-        #define NONNULL
+	#define NONNULL
 #endif // !defined( NONNULL )
 
 #if !defined( FORMAT_CHECK )
-        #define FORMAT_CHECK( x )
+	#define FORMAT_CHECK( x )
 #endif // !defined( FORMAT_CHECK )
 
 #if !defined( ALLOC_CHECK )
-        #define ALLOC_CHECK( x )
+	#define ALLOC_CHECK( x )
 #endif // !defined( ALLOC_CHECK )
 
 #if !defined( WARN_UNUSED_RESULT )
-        #define WARN_UNUSED_RESULT
+	#define WARN_UNUSED_RESULT
 #endif // !defined( WARN_UNUSED_RESULT )
 
+#if !defined( MAYBE_UNUSED )
+	#define MAYBE_UNUSED
+#endif // !defined( MAYBE_UNUSED )
+
 #if !defined( RENAME_SYMBOL )
-        #define RENAME_SYMBOL( x )
+	#define RENAME_SYMBOL( x )
 #endif // !defined( RENAME_SYMBOL )
 
 #if !defined( unlikely ) || !defined( likely )
@@ -195,6 +219,10 @@ typedef int qboolean;
 #if !defined( XASH_RESTRICT )
 	#define XASH_RESTRICT
 #endif
+
+#if !defined( offsetof )
+	#define offsetof( s, m ) (size_t)&(((s *)0)->m )
+#endif // !defined( offsetof )
 
 #if __STDC_VERSION__ >= 202311L || __cplusplus >= 201103L // C23 or C++ static_assert is a keyword
 	#define STATIC_ASSERT_( ignore, x, y ) static_assert( x, y )
@@ -224,7 +252,10 @@ typedef int qboolean;
 #define Swap32Store( x ) ( x = Swap32( x ))
 #define Swap16Store( x ) ( x = Swap16( x ))
 
-#ifdef XASH_BIG_ENDIAN
+#define LittleFourCC( a, b, c, d ) (((uint32_t)( d ) << 24 ) | ((uint32_t)( c ) << 16 ) | ((uint32_t)( b ) << 8 ) | (uint32_t)( a ))
+#define BigFourCC( a, b, c, d )    (((uint32_t)( a ) << 24 ) | ((uint32_t)( b ) << 16 ) | ((uint32_t)( c ) << 8 ) | (uint32_t)( d ))
+
+#if XASH_BIG_ENDIAN
 	#define LittleLong( x )    Swap32( x )
 	#define LittleShort( x )   Swap16( x )
 	#define LittleLongSW( x )  Swap32Store( x )
@@ -233,6 +264,7 @@ typedef int qboolean;
 	#define BigLong( x )  ( x )
 	#define BigShort( x ) ( x )
 	#define BigFloat( x ) ( x )
+	#define HostFourCC( a, b, c, d ) BigFourCC( a, b, c, d )
 #else
 	#define LittleLong( x )  ( x )
 	#define LittleShort( x )  ( x )
@@ -242,6 +274,14 @@ typedef int qboolean;
 	#define BigLong( x )  Swap32( x )
 	#define BigShort( x ) Swap16( x )
 	#define BigFloat( x ) SwapFloat( x )
+	#define HostFourCC( a, b, c, d ) LittleFourCC( a, b, c, d )
 #endif
+
+static inline short UnalignedShort( short *x )
+{
+	short y;
+	memcpy( &y, x, sizeof( y ) );
+	return y;
+}
 
 #endif // XASH_TYPES_H

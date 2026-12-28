@@ -15,13 +15,12 @@ GNU General Public License for more details.
 
 #include <stdio.h>
 #include "crtlib.h"
-#include "buildenums.h"
 
 static const char mond[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
 int Q_buildnum_iso( const char *date )
 {
-	int y, m, d, b, i;
+	int y, m, d;
 
 	if( sscanf( date, "%d-%d-%d", &y, &m, &d ) != 3 || y <= 1900 || m <= 0 || d <= 0 )
 		return -1;
@@ -30,11 +29,11 @@ int Q_buildnum_iso( const char *date )
 	m--;
 	d--;
 
-	for( i = 0; i < m; i++ )
+	for( int i = 0; i < m; i++ )
 		d += mond[i];
 
 	y -= 1900;
-	b = d + (int)((y - 1) * 365.25f );
+	int b = d + (int)((y - 1) * 365.25f );
 
 	if((( y % 4 ) == 0 ) && m > 1 )
 		b += 1;
@@ -60,19 +59,3 @@ int Q_buildnum( void )
 
 	return b;
 }
-
-/*
-=============
-Q_buildnum_compat
-
-Returns a Xash3D build number. This is left for compability with original Xash3D.
-IMPORTANT: this value must be changed ONLY after updating to newer Xash3D base
-IMPORTANT: this value must be acquired through "build" cvar.
-=============
-*/
-int Q_buildnum_compat( void )
-{
-	// do not touch this! Only author of Xash3D can increase buildnumbers!
-	return 4529;
-}
-

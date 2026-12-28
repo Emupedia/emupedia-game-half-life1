@@ -5,7 +5,8 @@ UI_OpenUpdatePage, which gives ShellExecute the releases page of the engine itse
 engine quits after it. In this build Platform_ShellExecute is a fork and an execvp of xdg-open, and a WebAssembly build cannot fork: nothing opened, and Ok only quit the game, back to the game list, as
 Quit does (tried on the real engine). The button and its question are not made, and Done is the row where Update was.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+Apply it to the engine source of this repository with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
 index 6e0a981..525b27b 100644
 --- a/3rdparty/mainui/menus/Configuration.cpp

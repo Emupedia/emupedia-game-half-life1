@@ -2,9 +2,10 @@ Video modes: the renderer list shows the renderer that runs, and Apply with anot
 The list wrote r_refdll at every press of an arrow and left it there on Cancel, so what it showed could differ from what drew the picture.
 
 diff --git a/3rdparty/mainui/menus/VideoModes.cpp b/3rdparty/mainui/menus/VideoModes.cpp
+index bb96ec8..a2ca434 100644
 --- a/3rdparty/mainui/menus/VideoModes.cpp
 +++ b/3rdparty/mainui/menus/VideoModes.cpp
-@@ -169,8 +169,8 @@
+@@ -169,8 +169,8 @@ void CMenuRenderersModel::Update()
  
  void CMenuVidModes::GetRendererConfig()
  {
@@ -15,15 +16,15 @@ diff --git a/3rdparty/mainui/menus/VideoModes.cpp b/3rdparty/mainui/menus/VideoM
  
  	if( !refdll[0] )
  	{
-@@ -275,6 +275,11 @@
- 		EngFuncs::CvarSetValue( "vid_mode", currentModeIndex );
+@@ -276,6 +276,11 @@ void CMenuVidModes::SetConfig( )
  		vidList.SetCurrentIndex( currentModeIndex );
  	}
-+
+ 
 +	// the renderer is chosen as the engine starts: the page keeps the choice and starts the game again with it
 +	const char *chosen = renderersModel.GetShortName( renderers.GetCurrentValue( ));
 +	if( stricmp( chosen, EngFuncs::GetCvarString( "r_refdll_loaded" )))
 +		EngFuncs::ClientCmdF( false, "page_renderer %s\n", chosen );
- 
++
  	if( !testMode )
  		Hide();
+ }

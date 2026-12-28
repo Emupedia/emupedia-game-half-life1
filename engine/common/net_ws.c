@@ -25,9 +25,7 @@ GNU General Public License for more details.
 #include <SDL_thread.h>
 #endif
 
-#if XASH_LIB_OUTPUT
-#include "platform/lib/net_lib.h"
-#elif XASH_EMSCRIPTEN
+#if XASH_EMSCRIPTEN
 #include "platform/emscripten/net_emscripten.h"
 #endif
 
@@ -81,16 +79,16 @@ typedef struct
 #pragma pack(push, 1)
 typedef struct
 {
-	int		net_id;
-	int		sequence_number;
-	short		packet_id;
+	int            net_id;
+	int            sequence_number;
+	unsigned short packet_id;
 } SPLITPACKET;
 
 typedef struct
 {
-	int		net_id;
-	int		sequence_number;
-	unsigned char	packet_id;
+	int           net_id;
+	int           sequence_number;
+	unsigned char packet_id;
 } SPLITPACKETGS;
 #pragma pack(pop)
 
@@ -105,6 +103,7 @@ typedef struct
 	int		sequence_number;
 	int		ip_sockets[NS_COUNT];
 	int		ip6_sockets[NS_COUNT];
+	qboolean		rr_state[NS_COUNT];
 	qboolean		initialized;
 	qboolean		threads_initialized;
 	qboolean		configured;
@@ -138,7 +137,7 @@ static CVAR_DEFINE_AUTO( net6_address, "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "c
 
 static void NET_ClearLagData( qboolean bClient, qboolean bServer );
 
-static inline qboolean NET_IsSocketError( int retval )
+qboolean NET_IsSocketError( int retval )
 {
 #if XASH_WIN32 || XASH_DOS4GW
 	return retval == SOCKET_ERROR ? true : false;
@@ -147,13 +146,37 @@ static inline qboolean NET_IsSocketError( int retval )
 #endif
 }
 
-static inline qboolean NET_IsSocketValid( int socket )
+qboolean NET_IsSocketValid( int socket )
 {
 #if XASH_WIN32 || XASH_DOS4GW
 	return socket != INVALID_SOCKET;
 #else
 	return socket >= 0;
 #endif
+}
+
+qboolean NET_MakeSocketNonBlocking( int socket_fd )
+{
+#if XASH_LINUX
+	int res = fcntl( socket_fd, F_GETFL, 0 );
+	if( NET_IsSocketError( res ))
+		return false;
+
+	// SOCK_NONBLOCK is not portable, so use fcntl
+	if( NET_IsSocketError( fcntl( socket_fd, F_SETFL, res | O_NONBLOCK )))
+		return false;
+#else
+	uint mode = 1;
+	if( NET_IsSocketError( ioctlsocket( socket_fd, FIONBIO, (void*)&mode )))
+		return false;
+#endif
+	return true;
+}
+
+qboolean NET_MakeSocketReuseAddr( int socket_fd )
+{
+	uint opt = 1;
+	return !NET_IsSocketError( setsockopt( socket_fd, SOL_SOCKET, SO_REUSEADDR, (const char *)&opt, sizeof( opt )));
 }
 
 void NET_NetadrToIP6Bytes( uint8_t *ip6, const netadr_t *adr )
@@ -183,7 +206,7 @@ static int NET_NetadrIP6Compare( const netadr_t *a, const netadr_t *b )
 NET_NetadrToSockadr
 ====================
 */
-static void NET_NetadrToSockadr( netadr_t *a, struct sockaddr_storage *s )
+void NET_NetadrToSockadr( netadr_t *a, struct sockaddr_storage *s )
 {
 	netadrtype_t type = NET_NetadrType( a );
 
@@ -220,7 +243,7 @@ static void NET_NetadrToSockadr( netadr_t *a, struct sockaddr_storage *s )
 NET_SockadrToNetAdr
 ====================
 */
-static void NET_SockadrToNetadr( const struct sockaddr_storage *s, netadr_t *a )
+void NET_SockadrToNetadr( const struct sockaddr_storage *s, netadr_t *a )
 {
 	if( s->ss_family == AF_INET )
 	{
@@ -244,7 +267,6 @@ NET_GetHostByName
 static qboolean NET_GetHostByName( const char *hostname, int family, struct sockaddr_storage *addr )
 {
 	struct addrinfo *ai = NULL, *cur;
-	struct addrinfo hints;
 	qboolean ret = false;
 
 #if XASH_NO_IPV6_RESOLVE
@@ -252,8 +274,10 @@ static qboolean NET_GetHostByName( const char *hostname, int family, struct sock
 		return false;
 #endif
 
-	memset( &hints, 0, sizeof( hints ));
-	hints.ai_family = family;
+	struct addrinfo hints =
+	{
+		.ai_family = family,
+	};
 
 	if( !getaddrinfo( hostname, NULL, &hints, &ai ))
 	{
@@ -392,8 +416,8 @@ idnewt:28000
 */
 net_gai_state_t NET_StringToSockaddr( const char *s, struct sockaddr_storage *sadr, qboolean nonblocking, int family )
 {
-	int ret = 0, port;
-	char	*colon;
+	int ret = 0;
+	int port;
 	char	copy[128];
 	byte ip6[16];
 	struct sockaddr_storage temp;
@@ -417,7 +441,7 @@ net_gai_state_t NET_StringToSockaddr( const char *s, struct sockaddr_storage *sa
 
 	// strip off a trailing :port if present
 	((struct sockaddr_in *)sadr)->sin_port = 0;
-	for( colon = copy; *colon; colon++ )
+	for( char *colon = copy; *colon; colon++ )
 	{
 		if( *colon == ':' )
 		{
@@ -508,19 +532,19 @@ NET_StringToFilterAdr
 */
 qboolean NET_StringToFilterAdr( const char *s, netadr_t *adr, uint *prefixlen )
 {
-	char copy[128], *temp;
+	char copy[128];
 	qboolean hasCIDR = false;
 	byte ip6[16];
 	uint len;
 
-	if( !COM_CheckStringEmpty( s ))
+	if( COM_StringEmpty( s ))
 		return false;
 
 	memset( adr, 0, sizeof( *adr ));
 
 	// copy the string and remove CIDR prefix
 	Q_strncpy( copy, s, sizeof( copy ));
-	temp = Q_strrchr( copy, '/' );
+	char *temp = Q_strrchr( copy, '/' );
 
 	if( temp )
 	{
@@ -582,11 +606,9 @@ qboolean NET_StringToFilterAdr( const char *s, netadr_t *adr, uint *prefixlen )
 
 		if( !hasCIDR )
 		{
-			int i;
-
 			*prefixlen = 32;
 
-			for( i = 3; i >= 0; i-- )
+			for( int i = 3; i >= 0; i-- )
 			{
 				if( !adr->ip[i] )
 					*prefixlen -= 8;
@@ -596,13 +618,11 @@ qboolean NET_StringToFilterAdr( const char *s, netadr_t *adr, uint *prefixlen )
 		}
 		else
 		{
-			uint32_t mask;
-
 			len = bound( 0, len, 32 );
 			*prefixlen = len;
 
 			// drop unneeded bits
-			mask = htonl( adr->ip4 ) & ( 0xFFFFFFFF << ( 32 - len ));
+			uint32_t mask = htonl( adr->ip4 ) & ( 0xFFFFFFFF << ( 32 - len ));
 			adr->ip4 = ntohl( mask );
 		}
 
@@ -760,6 +780,16 @@ NET_IsReservedAdr
 Check for reserved ip's
 ====================
 */
+static qboolean NET_IsReservedIPv4( const uint8_t ip[4] )
+{
+	// Following checks was imported from GameNetworkingSockets library
+	return ( ip[0] == 10 ) // 10.x.x.x is reserved
+		|| ( ip[0] == 127 ) // 127.x.x.x
+		|| ( ip[0] == 169 && ip[1] == 254 ) // 169.254.x.x is link-local ipv4
+		|| ( ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31 ) // 172.16.x.x - 172.31.x.x
+		|| ( ip[0] == 192 && ip[1] == 168 ); // 192.168.x.x
+}
+
 qboolean NET_IsReservedAdr( netadr_t a )
 {
 	netadrtype_t type_a = NET_NetadrType( &a );
@@ -767,18 +797,8 @@ qboolean NET_IsReservedAdr( netadr_t a )
 	if( type_a == NA_LOOPBACK )
 		return true;
 
-	// Following checks was imported from GameNetworkingSockets library
 	if( type_a == NA_IP )
-	{
-		if(( a.ip[0] == 10 ) || // 10.x.x.x is reserved
-			( a.ip[0] == 127 ) || // 127.x.x.x
-			( a.ip[0] == 169 && a.ip[1] == 254 ) || // 169.254.x.x is link-local ipv4
-			( a.ip[0] == 172 && a.ip[1] >= 16 && a.ip[1] <= 31 ) || // 172.16.x.x  - 172.31.x.x
-			( a.ip[0] == 192 && a.ip[1] >= 168 )) // 192.168.x.x
-		{
-			return true;
-		}
-	}
+		return NET_IsReservedIPv4( a.ip );
 
 	if( type_a == NA_IP6 )
 	{
@@ -786,19 +806,18 @@ qboolean NET_IsReservedAdr( netadr_t a )
 
 		NET_NetadrToIP6Bytes( ip6, &a );
 
+		// IPv4-mapped IPv6 (::ffff:0:0/96) — defer to IPv4 reservation check
+		static const uint8_t v4mapped_prefix[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF };
+		if( !memcmp( ip6, v4mapped_prefix, sizeof( v4mapped_prefix )))
+			return NET_IsReservedIPv4( &ip6[12] );
+
 		// Private addresses, fc00::/7
-		// Range is fc00:: to fdff:ffff:etc
-		if( ip6[0] >= 0xFC && ip6[1] <= 0xFD )
-		{
+		if(( ip6[0] & 0xFE ) == 0xFC )
 			return true;
-		}
 
 		// Link-local fe80::/10
-		// Range is fe80:: to febf::
-		if( ip6[0] == 0xFE && ( ip6[1] >= 0x80 && ip6[1] <= 0xBF ))
-		{
+		if( ip6[0] == 0xFE && ( ip6[1] & 0xC0 ) == 0x80 )
 			return true;
-		}
 	}
 
 	return false;
@@ -851,17 +870,17 @@ guaranteed to return -1, 0 or 1
 int NET_CompareAdrSort( const void *_a, const void *_b )
 {
 	const netadr_t *a = _a, *b = _b;
-	int porta, portb, portdiff, addrdiff;
-	netadrtype_t type_a, type_b;
+	int addrdiff;
 
-	type_a = NET_NetadrType( a );
-	type_b = NET_NetadrType( b );
+	netadrtype_t type_a = NET_NetadrType( a );
+	netadrtype_t type_b = NET_NetadrType( b );
 
 	if( type_a != type_b )
 		return bound( -1, (int)type_a - (int)type_b, 1 );
 
-	porta = ntohs( a->port );
-	portb = ntohs( b->port );
+	int porta = ntohs( a->port );
+	int portb = ntohs( b->port );
+	int portdiff;
 	if( porta < portb )
 		portdiff = -1;
 	else if( porta > portb )
@@ -931,7 +950,6 @@ qboolean NET_StringToAdr( const char *string, netadr_t *adr )
 net_gai_state_t NET_StringToAdrNB( const char *string, netadr_t *adr, qboolean v6only )
 {
 	struct sockaddr_storage s;
-	net_gai_state_t res;
 
 	memset( adr, 0, sizeof( netadr_t ));
 
@@ -941,7 +959,7 @@ net_gai_state_t NET_StringToAdrNB( const char *string, netadr_t *adr, qboolean v
 		return NET_EAI_OK;
 	}
 
-	res = NET_StringToSockaddr( string, &s, true, v6only ? AF_INET6 : AF_UNSPEC );
+	net_gai_state_t res = NET_StringToSockaddr( string, &s, true, v6only ? AF_INET6 : AF_UNSPEC );
 
 	if( res == NET_EAI_OK )
 		NET_SockadrToNetadr( &s, adr );
@@ -963,20 +981,17 @@ NET_GetLoopPacket
 */
 static qboolean NET_GetLoopPacket( netsrc_t sock, netadr_t *from, byte *data, size_t *length )
 {
-	net_loopback_t	*loop;
-	int		i;
-
 	if( !data || !length )
 		return false;
 
-	loop = &net.loopbacks[sock];
+	net_loopback_t *loop = &net.loopbacks[sock];
 
 	if( loop->send - loop->get > MAX_LOOPBACK )
 		loop->get = loop->send - MAX_LOOPBACK;
 
 	if( loop->get >= loop->send )
 		return false;
-	i = loop->get & MASK_LOOPBACK;
+	int i = loop->get & MASK_LOOPBACK;
 	loop->get++;
 
 	memcpy( data, loop->msgs[i].data, loop->msgs[i].datalen );
@@ -995,12 +1010,9 @@ NET_SendLoopPacket
 */
 static void NET_SendLoopPacket( netsrc_t sock, size_t length, const void *data, netadr_t to )
 {
-	net_loopback_t	*loop;
-	int		i;
+	net_loopback_t *loop = &net.loopbacks[sock^1];
 
-	loop = &net.loopbacks[sock^1];
-
-	i = loop->send & MASK_LOOPBACK;
+	int i = loop->send & MASK_LOOPBACK;
 	loop->send++;
 
 	memcpy( loop->msgs[i].data, data, length );
@@ -1049,12 +1061,10 @@ double linked list remove queue
 */
 static void NET_ClearLaggedList( packetlag_t *list )
 {
-	packetlag_t	*p, *n;
-
-	p = list->next;
+	packetlag_t *p = list->next;
 	while( p && p != list )
 	{
-		n = p->next;
+		packetlag_t *n = p->next;
 
 		NET_RemoveFromPacketList( p );
 
@@ -1081,8 +1091,6 @@ add lagged packet to stream
 */
 static void NET_AddToLagged( netsrc_t sock, packetlag_t *list, packetlag_t *packet, netadr_t *from, size_t length, const void *data, float timestamp )
 {
-	byte	*pStart;
-
 	if( packet->prev || packet->next )
 		return;
 
@@ -1091,7 +1099,7 @@ static void NET_AddToLagged( netsrc_t sock, packetlag_t *list, packetlag_t *pack
 	list->prev = packet;
 	packet->next = list;
 
-	pStart = (byte *)Z_Malloc( length );
+	byte *pStart = (byte *)Z_Malloc( length );
 	memcpy( pStart, data, length );
 	packet->data = pStart;
 	packet->size = length;
@@ -1109,10 +1117,8 @@ adjust time to next fake lag
 static void NET_AdjustLag( void )
 {
 	static double	lasttime = 0.0;
-	float		diff, converge;
-	double		dt;
 
-	dt = host.realtime - lasttime;
+	double dt = host.realtime - lasttime;
 	dt = bound( 0.0, dt, 0.1 );
 	lasttime = host.realtime;
 
@@ -1120,8 +1126,8 @@ static void NET_AdjustLag( void )
 	{
 		if( net_fakelag.value != net.fakelag )
 		{
-			diff = net_fakelag.value - net.fakelag;
-			converge = dt * 200.0f;
+			float diff = net_fakelag.value - net.fakelag;
+			float converge = dt * 200.0f;
 			if( fabs( diff ) < converge )
 				converge = fabs( diff );
 			if( diff < 0.0f )
@@ -1146,18 +1152,13 @@ add fake lagged packet into rececived message
 */
 static qboolean NET_LagPacket( qboolean newdata, netsrc_t sock, netadr_t *from, size_t *length, void *data )
 {
-	packetlag_t	*pNewPacketLag;
-	packetlag_t	*pPacket;
-	int		ninterval;
-	float		curtime;
-
 	if( net.fakelag <= 0.0f )
 	{
 		NET_ClearLagData( true, true );
 		return newdata;
 	}
 
-	curtime = host.realtime;
+	float curtime = host.realtime;
 
 	if( newdata )
 	{
@@ -1168,7 +1169,7 @@ static qboolean NET_LagPacket( qboolean newdata, netsrc_t sock, netadr_t *from, 
 				net.losscount[sock]++;
 				if( net_fakeloss.value <= 0.0f )
 				{
-					ninterval = fabs( net_fakeloss.value );
+					int ninterval = fabs( net_fakeloss.value );
 					if( ninterval < 2 ) ninterval = 2;
 
 					if(( net.losscount[sock] % ninterval ) == 0 )
@@ -1186,12 +1187,12 @@ static qboolean NET_LagPacket( qboolean newdata, netsrc_t sock, netadr_t *from, 
 			}
 		}
 
-		pNewPacketLag = (packetlag_t *)Z_Malloc( sizeof( packetlag_t ));
+		packetlag_t *pNewPacketLag = (packetlag_t *)Z_Malloc( sizeof( packetlag_t ));
 		// queue packet to simulate fake lag
 		NET_AddToLagged( sock, &net.lagdata[sock], pNewPacketLag, from, *length, data, curtime );
 	}
 
-	pPacket = net.lagdata[sock].next;
+	packetlag_t *pPacket = net.lagdata[sock].next;
 
 	while( pPacket != &net.lagdata[sock] )
 	{
@@ -1226,25 +1227,21 @@ NET_GetLong
 receive long packet from network
 ==================
 */
-static qboolean NET_GetLong( byte *pData, int size, size_t *outSize, int splitsize, connprotocol_t proto )
+static qboolean NET_GetLong( byte *pData, size_t size, size_t *outSize, size_t splitsize, connprotocol_t proto )
 {
-	int		i, sequence_number, offset;
-	int		packet_number;
-	int		packet_count;
-	short		packet_id;
-	size_t header_size = proto == PROTO_GOLDSRC ? sizeof( SPLITPACKETGS ) : sizeof( SPLITPACKET );
-	int body_size = splitsize - header_size;
-	int max_splits;
+	const size_t header_size = proto == PROTO_GOLDSRC ? sizeof( SPLITPACKETGS ) : sizeof( SPLITPACKET );
 
-	if( body_size < 0 )
+	if( splitsize < header_size )
 		return false;
 
 	if( size < header_size )
 	{
-		Con_Printf( S_ERROR "invalid split packet length %i\n", size );
+		Con_Printf( S_ERROR "invalid split packet length %zu\n", size );
 		return false;
 	}
 
+	int sequence_number, packet_count, packet_number, max_splits;
+	unsigned short packet_id;
 	if( proto == PROTO_GOLDSRC )
 	{
 		SPLITPACKETGS *pHeader = (SPLITPACKETGS *)pData;
@@ -1268,7 +1265,7 @@ static qboolean NET_GetLong( byte *pData, int size, size_t *outSize, int splitsi
 		max_splits = ARRAYSIZE( net.split_flags );
 	}
 
-	if( packet_number >= max_splits || packet_count > max_splits )
+	if( packet_number < 0 || packet_count <= 0 || packet_number >= max_splits || packet_count > max_splits || packet_number >= packet_count )
 	{
 		Con_Printf( S_ERROR "malformed packet number (%i/%i)\n", packet_number + 1, packet_count );
 		return false;
@@ -1281,7 +1278,7 @@ static qboolean NET_GetLong( byte *pData, int size, size_t *outSize, int splitsi
 		net.split.total_size = 0;
 
 		// clear part's sequence
-		for( i = 0; i < ARRAYSIZE( net.split_flags ); i++ )
+		for( int i = 0; i < ARRAYSIZE( net.split_flags ); i++ )
 			net.split_flags[i] = -1;
 
 		if( net_showpackets.value == 4.0f )
@@ -1289,6 +1286,15 @@ static qboolean NET_GetLong( byte *pData, int size, size_t *outSize, int splitsi
 	}
 
 	size -= header_size;
+
+	size_t body_size = splitsize - header_size;
+	size_t offset = (size_t)packet_number * body_size;
+	if( offset + size > sizeof( net.split.buffer ))
+	{
+		Con_Printf( S_ERROR "%s: split packet would overflow reassembly buffer (offset %zu + size %zu > %zu)\n",
+			__func__, offset, size, sizeof( net.split.buffer ));
+		return false;
+	}
 
 	if( net.split_flags[packet_number] != sequence_number )
 	{
@@ -1299,14 +1305,13 @@ static qboolean NET_GetLong( byte *pData, int size, size_t *outSize, int splitsi
 		net.split_flags[packet_number] = sequence_number;
 
 		if( net_showpackets.value == 4.0f )
-			Con_Printf( "<-- Split packet %i of %i, %i bytes %i seq\n", packet_number + 1, packet_count, size, sequence_number );
+			Con_Printf( "<-- Split packet %i of %i, %zu bytes %i seq\n", packet_number + 1, packet_count, size, sequence_number );
 	}
 	else
 	{
-		Con_DPrintf( "%s: Ignoring duplicated split packet %i of %i ( %i bytes )\n", __func__, packet_number + 1, packet_count, size );
+		Con_DPrintf( "%s: Ignoring duplicated split packet %i of %i ( %zu bytes )\n", __func__, packet_number + 1, packet_count, size );
 	}
 
-	offset = (packet_number * body_size);
 	memcpy( net.split.buffer + offset, pData + header_size, size );
 
 	// have we received all of the pieces to the packet?
@@ -1336,70 +1341,62 @@ NET_QueuePacket
 queue normal and lagged packets
 ==================
 */
-static qboolean NET_QueuePacket( netsrc_t sock, netadr_t *from, byte *data, size_t *length )
+static qboolean NET_QueuePacket( int net_socket, netsrc_t sock, netadr_t *from, byte *data, size_t *length )
 {
 	byte		buf[NET_MAX_FRAGMENT];
-	int		ret, protocol;
-	int		net_socket;
-	WSAsize_t	addr_len;
 	struct sockaddr_storage	addr = { 0 };
 
 	*length = 0;
 
-	for( protocol = 0; protocol < 2; protocol++ )
+	if( !NET_IsSocketValid( net_socket ))
+		return NET_LagPacket( false, sock, from, length, data );
+
+	WSAsize_t addr_len = sizeof( addr );
+	int ret = recvfrom( net_socket, buf, sizeof( buf ), 0, (struct sockaddr *)&addr, &addr_len );
+
+	NET_SockadrToNetadr( &addr, from );
+
+	if( !NET_IsSocketError( ret ))
 	{
-		switch( protocol )
+		if( ret < NET_MAX_FRAGMENT )
 		{
-		case 0: net_socket = net.ip_sockets[sock]; break;
-		case 1: net_socket = net.ip6_sockets[sock]; break;
-		}
-
-		if( !NET_IsSocketValid( net_socket ))
-			continue;
-
-		addr_len = sizeof( addr );
-		ret = recvfrom( net_socket, buf, sizeof( buf ), 0, (struct sockaddr *)&addr, &addr_len );
-
-		NET_SockadrToNetadr( &addr, from );
-
-		if( !NET_IsSocketError( ret ))
-		{
-			if( ret < NET_MAX_FRAGMENT )
-			{
-				// Transfer data
-				memcpy( data, buf, ret );
-				*length = ret;
+			// Transfer data
+			memcpy( data, buf, ret );
+			*length = ret;
 
 #if !XASH_DEDICATED
-				// check for split message
-				if( sock == NS_CLIENT && *(int *)data == NET_HEADER_SPLITPACKET )
-					return NET_GetLong( data, ret, length, CL_GetSplitSize( ), CL_Protocol( ));
+			// check for split message
+			if( sock == NS_CLIENT && *(int *)data == NET_HEADER_SPLITPACKET )
+			{
+				if( !CL_IsFromConnectingServer( *from ))
+					return false;
+				return NET_GetLong( data, ret, length, CL_GetSplitSize( ), CL_Protocol( ));
+			}
 #endif
 
-				// lag the packet, if needed
-				return NET_LagPacket( true, sock, from, length, data );
-			}
-			else
-			{
-				Con_Reportf( "%s: oversize packet from %s\n", __func__, NET_AdrToString( *from ));
-			}
+			// lag the packet, if needed
+			return NET_LagPacket( true, sock, from, length, data );
 		}
 		else
 		{
-			int	err = WSAGetLastError();
+			Con_Reportf( "%s: oversize packet from %s\n", __func__, NET_AdrToString( *from ));
+		}
+	}
+	else
+	{
+		int err = WSAGetLastError();
 
-			switch( err )
-			{
-			case WSAEWOULDBLOCK:
-			case WSAECONNRESET:
-			case WSAECONNREFUSED:
-			case WSAEMSGSIZE:
-			case WSAETIMEDOUT:
-				break;
-			default:	// let's continue even after errors
-				Con_DPrintf( S_ERROR "%s: %s from %s\n", __func__, NET_ErrorString(), NET_AdrToString( *from ));
-				break;
-			}
+		switch( err )
+		{
+		case WSAEWOULDBLOCK:
+		case WSAECONNRESET:
+		case WSAECONNREFUSED:
+		case WSAEMSGSIZE:
+		case WSAETIMEDOUT:
+			break;
+		default:	// let's continue even after errors
+			Con_DPrintf( S_ERROR "%s: %s from %s\n", __func__, NET_ErrorString(), NET_AdrToString( *from ));
+			break;
 		}
 	}
 
@@ -1426,59 +1423,22 @@ qboolean NET_GetPacket( netsrc_t sock, netadr_t *from, byte *data, size_t *lengt
 	}
 	else
 	{
-		return NET_QueuePacket( sock, from, data, length );
+		// Round-robin the socket to prevent constant activity on one starving the other.
+		int i = net.rr_state[sock];
+		int net_socket = i ? net.ip_sockets[sock] : net.ip6_sockets[sock];
+
+		if( NET_QueuePacket( net_socket, sock, from, data, length ))
+		{
+			net.rr_state[sock] = !i;
+			return true;
+		}
+
+		// try the other one before giving up
+		net_socket = i ? net.ip6_sockets[sock] : net.ip_sockets[sock];
+		net.rr_state[sock] = !i;
+		return NET_QueuePacket( net_socket, sock, from, data, length );
 	}
 }
-
-#if (!XASH_LIB_OUTPUT && !XASH_EMSCRIPTEN) && NET_USE_SEND_BATCH
-int sendto_batch(int sock,
-                 char *fragments[],
-                 int sizes[],
-                 int count,
-                 int flags,
-                 const struct sockaddr *to,
-                 int tolen)
-{
-    register int i;
-    register int total_sent = 0;
-    register int ret;
-
-    /* Fast sanity check */
-    if (sock < 0 || fragments == NULL || sizes == NULL ||
-        count <= 0 || to == NULL || tolen <= 0)
-    {
-        return -1;
-    }
-
-    /* Tight inner loop — relies on CPU branch prediction */
-    for (i = 0; i < count; ++i)
-    {
-        register char *frag = fragments[i];
-        register int len = sizes[i];
-
-        /* Skip invalid entries fast */
-        if (frag == NULL || len <= 0)
-            continue;
-
-        /* Direct call — avoid indirect function overhead */
-        ret = sendto(sock, frag, len, flags, to, tolen);
-        if (ret < 0)
-        {
-            /* Immediately stop on first error */
-            return ret;
-        }
-
-        /* Compute payload-only count; guard against undersized sends */
-        if (ret >= len)
-            total_sent += (len - (int)sizeof(SPLITPACKET));
-        else if (ret > (int)sizeof(SPLITPACKET))
-            total_sent += (ret - (int)sizeof(SPLITPACKET));
-        /* else: ignore if header-only was sent */
-    }
-
-    return total_sent;
-}
-#endif
 
 /*
 ==================
@@ -1487,180 +1447,61 @@ NET_SendLong
 Fragment long packets, send short directly
 ==================
 */
-static int NET_SendLong(
-    netsrc_t sock,
-    int net_socket,
-    const char *buf,
-    size_t len,
-    int flags,
-    const struct sockaddr_storage *to,
-    size_t tolen,
-    size_t splitsize)
+static int NET_SendLong( netsrc_t sock, int net_socket, const char *buf, size_t len, int flags, const struct sockaddr_storage *to, size_t tolen, size_t splitsize )
 {
-    /* Early validation */
-    if (!buf || !to || len == 0)
-        return -1;
+#ifdef NET_USE_FRAGMENTS
+	// do we need to break this packet up?
+	if( splitsize > sizeof( SPLITPACKET ) && sock == NS_SERVER && len > splitsize )
+	{
+		char		packet[SPLITPACKET_MAX_SIZE];
+		int body_size = splitsize - sizeof( SPLITPACKET );
 
-    /* Fast path for short packets */
-    if (splitsize <= sizeof(SPLITPACKET) || sock != NS_SERVER || len <= splitsize)
-    {
-        if (len > (size_t)INT_MAX)
-            return -1;
-        return sendto(net_socket, buf, (int)len, flags,
-                      (const struct sockaddr *)to, (int)tolen);
-    }
+		net.sequence_number++;
+		if( net.sequence_number <= 0 )
+			net.sequence_number = 1;
 
-#ifndef NET_USE_FRAGMENTS
-    /* Fallback if fragments disabled */
-    if (len > (size_t)INT_MAX)
-        return -1;
-    return sendto(net_socket, buf, (int)len, flags,
-                  (const struct sockaddr *)to, (int)tolen);
-#else /* NET_USE_FRAGMENTS defined */
+		SPLITPACKET *pPacket = (SPLITPACKET *)packet;
+		pPacket->sequence_number = net.sequence_number;
+		pPacket->net_id = NET_HEADER_SPLITPACKET;
+		int packet_number = 0;
+		int total_sent = 0;
+		int packet_count = (len + body_size - 1) / body_size;
 
-    const size_t hdr_size = sizeof(SPLITPACKET);
-    int body_size;
-    size_t packet_count;
-    SPLITPACKET base_hdr;
+		while( len > 0 )
+		{
+			int size = Q_min( body_size, len );
+			pPacket->packet_id = (packet_number << 8) + packet_count;
+			memcpy( packet + sizeof( SPLITPACKET ), buf + ( packet_number * body_size ), size );
 
-    body_size = (int)(splitsize - hdr_size);
-    if (body_size <= 0)
-        return -1;
+			if( net_showpackets.value == 3.0f )
+			{
+				netadr_t	adr;
 
-    packet_count = (len + (size_t)body_size - 1u) / (size_t)body_size;
-    if (packet_count == 0 || packet_count > 8192u)
-        return -1;
+				memset( &adr, 0, sizeof( adr ));
+				NET_SockadrToNetadr( to, &adr );
 
-    base_hdr.sequence_number = ++net.sequence_number;
-    if (base_hdr.sequence_number <= 0)
-        base_hdr.sequence_number = 1;
-    base_hdr.net_id = NET_HEADER_SPLITPACKET;
+				Con_Printf( "Sending split %i of %i with %i bytes and seq %i to %s\n",
+					packet_number + 1, packet_count, size, net.sequence_number, NET_AdrToString( adr ));
+			}
 
-#ifdef NET_USE_SEND_BATCH
-    {
-        /* ---- BATCH MODE ---- */
-        size_t meta_size;
-        size_t per_packet_size;
-        size_t data_size;
-        size_t total_alloc;
-        char *mem;
-        char **fragments;
-        int *sizes;
-        char *packet_data;
-        const char *src;
-        char *dst;
-        size_t remain;
-        size_t i;
-        int ret;
-        int total_sent;
+			int ret = sendto( net_socket, packet, size + sizeof( SPLITPACKET ), flags, (const struct sockaddr *)to, tolen );
+			if( ret < 0 ) return ret; // error
 
-        meta_size = packet_count * (sizeof(char *) + sizeof(int));
-        per_packet_size = hdr_size + (size_t)body_size;
-        data_size = packet_count * per_packet_size;
-        total_alloc = meta_size + data_size;
+			if( ret >= size )
+				total_sent += size;
+			len -= size;
+			packet_number++;
+			Platform_NanoSleep( 100 * 1000 );
+		}
 
-#if defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200112L
-        if (posix_memalign((void **)&mem, 64, total_alloc) != 0)
-            return -1;
-#else
-        mem = (char *)malloc(total_alloc);
-        if (!mem)
-            return -1;
+		return total_sent;
+	}
+	else
 #endif
-
-        fragments = (char **)mem;
-        sizes = (int *)(mem + packet_count * sizeof(char *));
-        packet_data = mem + meta_size;
-        src = buf;
-        dst = packet_data;
-        remain = len;
-
-        for (i = 0; i < packet_count; ++i)
-        {
-            int chunk;
-            SPLITPACKET *hdr;
-
-            chunk = (remain < (size_t)body_size) ? (int)remain : body_size;
-
-            hdr = (SPLITPACKET *)dst;
-            memcpy(hdr, &base_hdr, hdr_size);
-            hdr->packet_id = ((int)i << 8) + (int)packet_count;
-
-            memcpy(dst + hdr_size, src, (size_t)chunk);
-
-            fragments[i] = dst;
-            sizes[i] = chunk + (int)hdr_size;
-
-            src += (size_t)chunk;
-            dst += per_packet_size;
-            remain -= (size_t)chunk;
-        }
-
-        ret = sendto_batch(net_socket, fragments, sizes,
-                           (int)packet_count, flags,
-                           (const struct sockaddr_storage *)to, (int)tolen);
-
-        if (ret >= 0)
-        {
-            total_sent = ret - (int)packet_count * (int)hdr_size;
-            if (total_sent < 0)
-                total_sent = 0;
-        }
-        else
-        {
-            total_sent = ret;
-        }
-
-        free(mem);
-        return (ret < 0) ? ret : total_sent;
-    }
-#else /* no NET_USE_SEND_BATCH */
-    {
-        /* ---- NON-BATCH MODE ---- */
-        const char *src;
-        size_t remain;
-        int total_sent;
-        int i;
-        char packet[SPLITPACKET_MAX_SIZE];
-        SPLITPACKET *hdr;
-        int chunk;
-        int ret;
-
-        if ((int)(hdr_size + (size_t)body_size) > SPLITPACKET_MAX_SIZE)
-            return -1;
-
-        total_sent = 0;
-        src = buf;
-        remain = len;
-
-        for (i = 0; i < (int)packet_count; ++i)
-        {
-            chunk = (remain < (size_t)body_size) ? (int)remain : body_size;
-
-            hdr = (SPLITPACKET *)packet;
-            memcpy(hdr, &base_hdr, hdr_size);
-            hdr->packet_id = (i << 8) + (int)packet_count;
-
-            memcpy(packet + hdr_size, src, (size_t)chunk);
-
-            ret = sendto(net_socket, packet, chunk + (int)hdr_size,
-                         flags, (const struct sockaddr *)to, (int)tolen);
-            if (ret < 0)
-                return ret;
-
-            total_sent += chunk;
-            src += (size_t)chunk;
-            remain -= (size_t)chunk;
-        }
-
-        return total_sent;
-    }
-#endif /* NET_USE_SEND_BATCH */
-
-#endif /* NET_USE_FRAGMENTS */
-
-    /* Defensive fallback */
-    return -1;
+	{
+		// no fragmenantion for client connection
+		return sendto( net_socket, buf, len, flags, (const struct sockaddr *)to, tolen );
+	}
 }
 
 /*
@@ -1670,7 +1511,6 @@ NET_SendPacketEx
 */
 void NET_SendPacketEx( netsrc_t sock, size_t length, const void *data, netadr_t to, size_t splitsize )
 {
-	int		ret;
 	struct sockaddr_storage	addr = { 0 };
 	SOCKET		net_socket = 0;
 	netadrtype_t type = NET_NetadrType( &to );
@@ -1699,7 +1539,7 @@ void NET_SendPacketEx( netsrc_t sock, size_t length, const void *data, netadr_t 
 
 	NET_NetadrToSockadr( &to, &addr );
 
-	ret = NET_SendLong( sock, net_socket, data, length, 0, &addr, NET_SockAddrLen( &addr ), splitsize );
+	int ret = NET_SendLong( sock, net_socket, data, length, 0, &addr, NET_SockAddrLen( &addr ), splitsize );
 
 	if( NET_IsSocketError( ret ))
 	{
@@ -1747,7 +1587,7 @@ NET_IPSocket
 static int NET_IPSocket( const char *net_iface, int port, int family )
 {
 	struct sockaddr_storage	addr = { 0 };
-	int		err, net_socket;
+	int		net_socket;
 	uint		optval = 1;
 	dword		_true = 1;
 	int pfamily = PF_INET;
@@ -1757,13 +1597,13 @@ static int NET_IPSocket( const char *net_iface, int port, int family )
 
 	if( NET_IsSocketError(( net_socket = socket( pfamily, SOCK_DGRAM, IPPROTO_UDP ))))
 	{
-		err = WSAGetLastError();
+		int err = WSAGetLastError();
 		if( err != WSAEAFNOSUPPORT )
 			Con_DPrintf( S_WARN "%s: port: %d socket: %s\n", __func__, port, NET_ErrorString( ));
 		return INVALID_SOCKET;
 	}
 
-	if( NET_IsSocketError( ioctlsocket( net_socket, FIONBIO, (void*)&_true )))
+	if( !NET_MakeSocketNonBlocking( net_socket ))
 	{
 		struct timeval timeout;
 
@@ -1779,7 +1619,7 @@ static int NET_IPSocket( const char *net_iface, int port, int family )
 		Con_DPrintf( S_WARN "%s: port: %d setsockopt SO_BROADCAST: %s\n", __func__, port, NET_ErrorString( ));
 	}
 
-	if( NET_IsSocketError( setsockopt( net_socket, SOL_SOCKET, SO_REUSEADDR, (const char *)&optval, sizeof( optval ))))
+	if( !NET_MakeSocketReuseAddr( net_socket ))
 	{
 		Con_DPrintf( S_WARN "%s: port: %d setsockopt SO_REUSEADDR: %s\n", __func__, port, NET_ErrorString( ));
 		closesocket( net_socket );
@@ -1803,7 +1643,7 @@ static int NET_IPSocket( const char *net_iface, int port, int family )
 				Con_DPrintf( S_WARN "%s: port %d setsockopt IPV6_MULTICAST_LOOP: %s\n", __func__, port, NET_ErrorString( ));
 		}
 
-		if( COM_CheckStringEmpty( net_iface ) && Q_stricmp( net_iface, "localhost" ))
+		if( !COM_StringEmpty( net_iface ) && Q_stricmp( net_iface, "localhost" ))
 			NET_StringToSockaddr( net_iface, &addr, false, AF_INET6 );
 		else ((struct sockaddr_in6 *)&addr)->sin6_addr = in6addr_any;
 
@@ -1826,7 +1666,7 @@ static int NET_IPSocket( const char *net_iface, int port, int family )
 
 			if( NET_IsSocketError( setsockopt( net_socket, IPPROTO_IP, IP_TOS, (const char *)&optval, sizeof( optval ))))
 			{
-				err = WSAGetLastError();
+				int err = WSAGetLastError();
 				if( err != WSAENOPROTOOPT )
 					Con_Printf( S_WARN "%s: port: %d  setsockopt IP_TOS: %s\n", __func__, port, NET_ErrorString( ));
 				closesocket( net_socket );
@@ -1840,7 +1680,7 @@ static int NET_IPSocket( const char *net_iface, int port, int family )
 				Con_DPrintf( S_WARN "%s: port %d setsockopt IP_MULTICAST_LOOP: %s\n", __func__, port, NET_ErrorString( ));
 		}
 
-		if( COM_CheckStringEmpty( net_iface ) && Q_stricmp( net_iface, "localhost" ))
+		if( !COM_StringEmpty( net_iface ) && Q_stricmp( net_iface, "localhost" ))
 			NET_StringToSockaddr( net_iface, &addr, false, AF_INET );
 		else ((struct sockaddr_in *)&addr)->sin_addr.s_addr = INADDR_ANY;
 
@@ -1940,10 +1780,9 @@ static void NET_DetermineLocalAddress( void )
 	char		buff[512];
 	struct sockaddr_storage	address;
 	WSAsize_t		namelen;
-	const char		*net_addr_string;
 
-	memset( &net_local, 0, sizeof( netadr_t ));
-	memset( &net6_local, 0, sizeof( netadr_t ));
+	memset( &net_local, 0, sizeof( net_local ));
+	memset( &net6_local, 0, sizeof( net6_local ));
 
 	if( !net.allow_ip && !net.allow_ip6 )
 	{
@@ -1968,7 +1807,7 @@ static void NET_DetermineLocalAddress( void )
 			if( !NET_IsSocketError( getsockname( net.ip_sockets[NS_SERVER], (struct sockaddr *)&address, &namelen )))
 			{
 				net_local.port = ((struct sockaddr_in *)&address)->sin_port;
-				net_addr_string = NET_AdrToString( net_local );
+				const char *net_addr_string = NET_AdrToString( net_local );
 				Con_Printf( "Server IPv4 address %s\n", net_addr_string );
 				Cvar_FullSet( "net_address", net_addr_string, net_address.flags );
 			}
@@ -1991,7 +1830,7 @@ static void NET_DetermineLocalAddress( void )
 			if( !NET_IsSocketError( getsockname( net.ip6_sockets[NS_SERVER], (struct sockaddr *)&address, &namelen )))
 			{
 				net6_local.port = ((struct sockaddr_in6 *)&address)->sin6_port;
-				net_addr_string = NET_AdrToString( net6_local );
+				const char *net_addr_string = NET_AdrToString( net6_local );
 				Con_Printf( "Server IPv6 address %s\n", net_addr_string );
 				Cvar_FullSet( "net6_address", net_addr_string, net6_address.flags );
 			}
@@ -2033,9 +1872,8 @@ void NET_Config( qboolean multiplayer, qboolean changeport )
 		// validate sockets for dedicated
 		if( Host_IsDedicated( ))
 		{
-			qboolean nov4, nov6;
-			nov4 = net.allow_ip  && NET_IsSocketError( net.ip_sockets[NS_SERVER] );
-			nov6 = net.allow_ip6 && NET_IsSocketError( net.ip6_sockets[NS_SERVER] );
+			qboolean nov4 = net.allow_ip  && NET_IsSocketError( net.ip_sockets[NS_SERVER] );
+			qboolean nov6 = net.allow_ip6 && NET_IsSocketError( net.ip6_sockets[NS_SERVER] );
 
 			if( nov4 && nov6 )
 				Host_Error( "Couldn't allocate IPv4 and IPv6 server ports.\n" );
@@ -2054,10 +1892,8 @@ void NET_Config( qboolean multiplayer, qboolean changeport )
 	}
 	else
 	{
-		int	i;
-
 		// shut down any existing sockets
-		for( i = 0; i < NS_COUNT; i++ )
+		for( int i = 0; i < NS_COUNT; i++ )
 		{
 			if( NET_IsSocketValid( net.ip_sockets[i] ))
 			{
@@ -2080,55 +1916,12 @@ void NET_Config( qboolean multiplayer, qboolean changeport )
 
 /*
 ====================
-NET_IsConfigured
-
-Is winsock ip initialized?
-====================
-*/
-qboolean NET_IsConfigured( void )
-{
-	return net.configured;
-}
-
-/*
-====================
 NET_IsActive
 ====================
 */
 qboolean NET_IsActive( void )
 {
 	return net.initialized;
-}
-
-/*
-====================
-NET_Sleep
-
-sleeps msec or until net socket is ready
-====================
-*/
-void NET_Sleep( int msec )
-{
-#ifndef XASH_NO_NETWORK
-	struct timeval	timeout;
-	fd_set		fdset;
-	int		i = 0;
-
-	if( !net.initialized || host.type == HOST_NORMAL )
-		return; // we're not a dedicated server, just run full speed
-
-	FD_ZERO( &fdset );
-
-	if( net.ip_sockets[NS_SERVER] != INVALID_SOCKET )
-	{
-		FD_SET( net.ip_sockets[NS_SERVER], &fdset ); // network socket
-		i = net.ip_sockets[NS_SERVER];
-	}
-
-	timeout.tv_sec = msec / 1000;
-	timeout.tv_usec = (msec % 1000) * 1000;
-	select( i+1, &fdset, NULL, NULL, &timeout );
-#endif
 }
 
 /*
@@ -2178,7 +1971,6 @@ NET_Init
 void NET_Init( void )
 {
 	char	cmd[64];
-	int	i = 1;
 
 	if( net.initialized ) return;
 
@@ -2203,12 +1995,13 @@ void NET_Init( void )
 	Cvar_RegisterVariable( &net6_address );
 
 	// prepare some network data
-	for( i = 0; i < NS_COUNT; i++ )
+	for( int i = 0; i < NS_COUNT; i++ )
 	{
 		net.lagdata[i].prev = &net.lagdata[i];
 		net.lagdata[i].next = &net.lagdata[i];
 		net.ip_sockets[i]  = INVALID_SOCKET;
 		net.ip6_sockets[i] = INVALID_SOCKET;
+		net.rr_state[i] = false;
 	}
 
 #if XASH_WIN32

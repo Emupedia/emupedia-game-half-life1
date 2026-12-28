@@ -128,7 +128,7 @@ test('the engine export pauses only a level of a single player game that is bein
 	const patch = fs.readFileSync(patchFile, 'utf8');
 	assert.match(patch, /\+EMSCRIPTEN_KEEPALIVE int Wasm_PausePlayingAlone\( void \)/);
 	assert.match(patch, /#if XASH_EMSCRIPTEN/);
-	for (const condition of ['!SV_Active()', 'sv.background', 'sv.paused', '!Host_IsLocalGame()', '!CL_Active()', '!CL_IsInGame()', '!sv_pausable.value', 'CL_IsPlaybackDemo()', 'UI_CreditsActive()']) {
+	for (const condition of ['!SV_Active()', 'sv.background', 'sv.paused', '!Host_IsSinglePlayerGame()', '!CL_Active()', '!CL_IsInGame()', '!sv_pausable.value', 'CL_IsPlaybackDemo()', 'UI_CreditsActive()']) {
 		assert.ok(patch.includes(condition), `${condition}: a case where the page does not pause`);
 	}
 	assert.ok(patch.indexOf('SV_TogglePause( "Paused: the page is hidden.') > patch.indexOf('UI_CreditsActive()'), 'and pauses after all of them');
@@ -141,7 +141,7 @@ test('the engine takes up only a pause that the page made and no toggle has chan
 	assert.match(patch, /\+EMSCRIPTEN_KEEPALIVE int Wasm_ResumePausedByPage\( void \)/);
 	const resume = patch.slice(patch.indexOf('+EMSCRIPTEN_KEEPALIVE int Wasm_ResumePausedByPage'));
 	assert.ok(resume.indexOf('!wasm_paused_by_page') < resume.indexOf('SV_TogglePause( NULL )'), 'nothing that the page did not pause');
-	for (const condition of ['!SV_Active()', 'sv.background', '!sv.paused', '!Host_IsLocalGame()', '!CL_Active()', '!CL_IsInGame()']) assert.ok(resume.includes(condition), condition);
+	for (const condition of ['!SV_Active()', 'sv.background', '!sv.paused', '!Host_IsSinglePlayerGame()', '!CL_Active()', '!CL_IsInGame()']) assert.ok(resume.includes(condition), condition);
 	assert.ok(resume.indexOf('wasm_paused_by_page = false') < resume.indexOf('!CL_IsInGame()') && resume.indexOf('!CL_IsInGame()') < resume.indexOf('SV_TogglePause( NULL )'), 'a pause that is gone is forgotten; the menu or the console that is open is waited for; then the game goes on');
 	// every toggle of the pause clears the mark: it is done in SV_TogglePause itself, and the page's pause sets it after its own toggle
 	assert.match(patch, /\+static qboolean wasm_paused_by_page;/);
