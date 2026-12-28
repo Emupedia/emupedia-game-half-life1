@@ -14,12 +14,8 @@ GNU General Public License for more details.
 */
 
 #include <string.h>
-#include "xash3d_types.h"
-#include "const.h"
 #include "cvardef.h"
-#include "xash3d_mathlib.h"
-#include "ref_api.h"
-#include "crtlib.h"
+#include "r_local.h"
 
 /*
  * this initially was made to be able to run full client
@@ -27,20 +23,14 @@ GNU General Public License for more details.
  * but might be a starting point for new renderers as well
  */
 
-static ref_api_t      gEngfuncs;
+ref_api_t gEngfuncs;
 static ref_globals_t *gpGlobals;
 
 #define NULLTEX_MAX 8192
 
-typedef struct nulltex_s
-{
-	int  width;
-	int  height;
-	char name[256];
-} nulltex_t;
 static nulltex_t nulltex[NULLTEX_MAX];
 
-static int R_AllocNullTexture( const char *name, int width, int height )
+int R_AllocNullTexture( const char *name, int width, int height )
 {
 	for( int i = 0; i < ARRAYSIZE( nulltex ); i++ )
 	{
@@ -56,7 +46,7 @@ static int R_AllocNullTexture( const char *name, int width, int height )
 	return 0;
 }
 
-static nulltex_t *R_TextureForID( unsigned int texnum )
+nulltex_t *R_TextureForID( unsigned int texnum )
 {
 	if( texnum == 0 || texnum > ARRAYSIZE( nulltex ))
 		return NULL;
@@ -79,11 +69,6 @@ static void R_SimpleStubBool( qboolean unused )
 	;
 }
 
-static qboolean R_StudioFillAPI( struct engine_studio_api_s *api, struct r_studio_interface_s *pDefaultDraw )
-{
-	return false;
-}
-
 static void R_StudioSetDrawInterface( struct r_studio_interface_s *pDraw )
 {
 	;
@@ -96,16 +81,6 @@ static void R_GetDetailScaleForTexture( int texture, float *xScale, float *yScal
 }
 
 static void R_SetDetailScaleForTexture( int texture, float xScale, float yScale )
-{
-	;
-}
-
-static void R_FillRenderAPI( render_api_t *api )
-{
-	;
-}
-
-static void R_FillTriAPI( triangleapi_t *api )
 {
 	;
 }
@@ -322,7 +297,7 @@ static int GL_LoadTexture( const char *name, const byte *buf, size_t size, int f
 	return texnum;
 }
 
-static int GL_CreateTexture( const char *name, int width, int height, const void *buffer, texFlags_t flags )
+int GL_CreateTexture( const char *name, int width, int height, const void *buffer, texFlags_t flags )
 {
 	// no encoded image to decode here; the caller supplies the dimensions
 	return R_AllocNullTexture( name, width, height );
