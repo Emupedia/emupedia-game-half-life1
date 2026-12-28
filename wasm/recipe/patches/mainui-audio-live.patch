@@ -3,8 +3,9 @@ while it is open (the game bar of the Half-Life page has sliders for the same th
 game's (the page reads the cvars, see engine-cvar-export.patch: the game's sliders write them as they are dragged already). CMenuAudio::Draw compares each slider with its cvar on every
 frame (the range of the sliders is 0 to 1) and reads it again (LinkCvar) when they are apart by more than half a thousandth.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after the other patches with `git apply -p1`. build-engine.sh applies every patch of this
+Apply it to the engine source of this repository after the other patches with `git apply -p1`. wasm/build.mjs applies every patch of this
 folder in the order of their names; it touches a file that no other patch does.
+
 diff --git a/3rdparty/mainui/menus/Audio.cpp b/3rdparty/mainui/menus/Audio.cpp
 index 152fb47..51c3a44 100644
 --- a/3rdparty/mainui/menus/Audio.cpp

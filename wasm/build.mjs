@@ -2,12 +2,12 @@
 // Builds what this repository builds from source, with the Emscripten SDK on this computer (emsdk.mjs): the engine, with the patches of recipe/patches, the two game libraries of Half-Life and the two of Opposing
 // Force. All with one compiler: a library built by one Emscripten need not load into an engine built by another.
 //
-//   node wasm/build.mjs [engine] [hlsdk] [opfor] [--work=<folder>] [--engine-source=<folder>] [--jobs=<n>] [--unpatched] [--skip-patch=<name>[,<name>]]        all three when none is named
+//   node wasm/build.mjs [engine] [hlsdk] [opfor] [--work=<folder>] [--engine-source=<folder>] [--jobs=<n>] [--skip-patch=<name>[,<name>]]        all three when none is named
 //
-// --unpatched builds the engine without patches, as the published 1.2.2 package was built; --skip-patch leaves some out (for comparing builds, see regress.mjs).
+// --skip-patch leaves some of the engine's patches out (for comparing builds, see regress.mjs).
 //
 // The results are <work>/patched/dist (the engine), <work>/hlsdk/dist and <work>/opfor/dist (the game libraries), each with a SHA256SUMS; wasm/pack-web.mjs reads them. <work> is ../hl1-engine-build beside the repository. The engine's
-// source is <work>/pristine-src (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree), and the libraries' is wasm/hlsdk-portable: Half-Life's at the commit that is checked out there, Opposing
+// source is this repository itself (what git tracks of it outside wasm/ and docs/, with its submodules; --engine-source takes another tree), and the libraries' is wasm/hlsdk-portable: Half-Life's at the commit that is checked out there, Opposing
 // Force's at the one that recipe/versions.env names. All are copied and never written to. Half of the processors are used, for compiling and for linking, unless --jobs says otherwise.
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -87,46 +87,87 @@ const run = (command, args, options) => new Promise((resolve, reject) => {
  * pictures (extras.pk3) with the files' times, which a zip holds as local time. */
 export const buildEnv = (tool, { tree, header, flags = '', jobs }) => ({ ...tool.env, ...(jobs ? { EMCC_CORES: String(jobs), BINARYEN_CORES: String(jobs) } : {}), TZ: 'UTC0', EMCC_CFLAGS: `${flags} -Wno-builtin-macro-redefined -include "${slashes(header)}" ${tool.env.EMCC_CFLAGS ?? ''}`.trim(), GIT_CEILING_DIRECTORIES: path.dirname(tree) });
 
-/** The patches that the engine gets, in the order of their names: all of the folder's, none when unpatched (as the published 1.2.2 package was built), and all but those left out by name. */
-export function patchesToApply(names, { unpatched = false, skip = [] } = {}) {
+/** The patches that the engine gets, in the order of their names: all of the folder's but those left out by name. */
+export function patchesToApply(names, { skip = [] } = {}) {
 	const patches = names.filter((name) => name.endsWith('.patch')).sort();
 	const unknown = skip.find((name) => !patches.includes(name));
 	if (unknown) throw new Error(`there is no patch ${unknown} to leave out`);
-	return unpatched ? [] : patches.filter((name) => !skip.includes(name));
+	return patches.filter((name) => !skip.includes(name));
 }
+
+/** The submodules of the engine that a build for the web compiles. A build leaves a part whose folder is empty out without a word, so each of these has to be checked out. */
+export const WEB_SUBMODULES = ['3rdparty/MultiEmulator', '3rdparty/bzip2/bzip2', '3rdparty/extras/xash-extras', '3rdparty/libbacktrace/libbacktrace', '3rdparty/libogg/libogg', '3rdparty/library_suffix',
+	'3rdparty/mainui', '3rdparty/mainui/miniutl', '3rdparty/opus/opus', '3rdparty/opusfile/opusfile', '3rdparty/vorbis/vorbis-src'];
+
+/** Those of `needed` that `git submodule status --recursive` does not report at the commit the tree names (the first column of such a line is a space). */
+export function missingSubmodules(status, needed = WEB_SUBMODULES) {
+	const ready = new Set(status.split('\n').filter((line) => line.startsWith(' ')).map((line) => line.trim().split(' ')[1]));
+	return needed.filter((name) => !ready.has(name));
+}
+
+/** What of the repository's tracked files is the engine's source: all but the port's own folders. */
+export const engineFiles = (tracked) => tracked.filter((file) => !/^(wasm|docs)(\/|$)/.test(file));
+
+const gitAt = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });
+
+// the engine's files of the repository, once the libraries it needs are there: at their commits, and none of their files gone
+function repositoryFiles(repo) {
+	const missing = missingSubmodules(gitAt(repo, 'submodule', 'status', '--recursive', '--', '3rdparty'));
+	const emptied = WEB_SUBMODULES.filter((name) => !missing.includes(name) && gitAt(path.join(repo, name), 'diff', '--name-only', '--diff-filter=D', 'HEAD').trim());
+	if (missing.length || emptied.length) {
+		throw new Error(`the engine needs these submodules, ${missing.length ? 'checked out at their pinned commits' : 'with all their files'}: ${[...missing, ...emptied].join(', ')}\n  git submodule update --init --recursive --force -- <those folders>`);
+	}
+	return engineFiles(gitAt(repo, 'ls-files', '-z', '--recurse-submodules').split('\0').filter(Boolean));
+}
+
+// copies the named files of one folder into another (a name with no file, as of a submodule that the build does not need, is passed over)
+function copyFiles(from, to, files) {
+	for (const file of files) {
+		const source = path.join(from, file);
+		if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) continue;
+		const target = path.join(to, file);
+		fs.mkdirSync(path.dirname(target), { recursive: true });
+		fs.copyFileSync(source, target);
+	}
+}
+
+/** What the engine's configure is told beyond the target: a tree that brings mbedTLS is built without it (its HTTPS is for a desktop, and its sources are a submodule that a web build does not need). */
+export const engineOptions = (tree, exists = fs.existsSync) => (exists(path.join(tree, '3rdparty', 'mbedtls', 'wscript')) ? ['--disable-mbedtls'] : []);
 
 /** Rewrites a text file with Unix line ends: the compiler writes the engine's script with CR LF on Windows, and the published one has LF. */
 export const unixLines = (file) => fs.writeFileSync(file, fs.readFileSync(file, 'latin1').replace(/\r\n/g, '\n'), 'latin1');
 
 // configure, build and install a waf tree into its out/
-async function waf({ tool, tree, header, flags, jobs }) {
+async function waf({ tool, tree, header, flags, jobs, options = [] }) {
 	const env = buildEnv(tool, { tree, header, flags, jobs });
 	const xcompile = path.join(tree, 'scripts', 'waifulib', 'xcompile.py');
 	fs.writeFileSync(xcompile, adaptXcompile(fs.readFileSync(xcompile, 'utf8')));
 	// (without naming the compiler's family waf asks for Microsoft's first on Windows, and stops at what em++ says to it)
-	for (const args of [['configure', '--emscripten', '-T', 'release', '--check-c-compiler=clang', '--check-cxx-compiler=clang'], ['build', `-j${jobs}`], ['install', '--destdir', 'out']]) {
+	for (const args of [['configure', '--emscripten', '-T', 'release', '--check-c-compiler=clang', '--check-cxx-compiler=clang', ...options], ['build', `-j${jobs}`], ['install', '--destdir', 'out']]) {
 		step(`waf ${args[0]}`);
 		await run(tool.python, ['waf', ...args], { cwd: tree, env });
 	}
 }
 
-async function buildEngine({ tool, work, source, versions, jobs, unpatched, skip }) {
+async function buildEngine({ tool, work, source, versions, jobs, skip }) {
 	if (!fs.existsSync(path.join(source, 'engine', 'client'))) throw new Error(`${source} is not an engine source tree (--engine-source=)`);
 	const ctx = path.join(work, 'patched'), tree = path.join(ctx, 'xash3d-fwgs'), dist = path.join(ctx, 'dist');
+	const files = source === root ? repositoryFiles(root) : null; // (before the last build is removed: a library that is missing stops here)
 	step(`copy the engine source to ${tree}`);
 	fs.rmSync(ctx, { recursive: true, force: true });
-	fs.cpSync(source, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' });
+	if (files) copyFiles(root, tree, files);
+	else fs.cpSync(source, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' });
 	const patches = path.join(wasm, 'recipe', 'patches');
 	// every patch of the folder, in the order of their names (of those that touch the same files, ref-webgl-vbo-upstream-fixes.patch goes on top of ref-webgl-vbo-overbright.patch)
-	for (const patch of patchesToApply(fs.readdirSync(patches), { unpatched, skip })) {
+	for (const patch of patchesToApply(fs.readdirSync(patches), { skip })) {
 		step(`apply patches/${patch}`);
 		await run('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: ctx } }); // (the copy is no repository's)
 	}
-	const epoch = Number(versions.SOURCE_DATE_EPOCH);
+	const epoch = Number(versions.ENGINE_SOURCE_DATE_EPOCH);
 	for (const file of filesUnder(tree)) fs.utimesSync(path.join(tree, file), epoch, epoch); // (the engine's own zip, extras.pk3, keeps the files' times)
 	const header = path.join(ctx, 'build-date.h');
-	fs.writeFileSync(header, dateHeader(epoch, unpatched ? undefined : versions.ENGINE_COMMIT_DATE)); // (unpatched, it gives the published files their date again)
-	await waf({ tool, tree, header, flags: '-s USE_SDL=2', jobs });
+	fs.writeFileSync(header, dateHeader(epoch, versions.ENGINE_COMMIT_DATE));
+	await waf({ tool, tree, header, flags: '-s USE_SDL=2', jobs, options: engineOptions(tree) });
 	fs.renameSync(path.join(tree, 'out', 'xash.js'), path.join(tree, 'out', 'raw.js'));
 	unixLines(path.join(tree, 'out', 'raw.js'));
 	fs.cpSync(path.join(tree, 'out'), dist, { recursive: true });
@@ -176,14 +217,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 		const tool = sdk();
 		if (tool.version !== versions.EMCC_VERSION) console.warn(`The builds were tried with Emscripten ${versions.EMCC_VERSION}; this SDK is ${tool.version}.`);
 		const work = path.resolve(option('work', path.join(root, '..', 'hl1-engine-build')));
-		const source = path.resolve(option('engine-source', path.join(work, 'pristine-src')));
+		const source = path.resolve(option('engine-source', root));
 		const jobs = Number(option('jobs', Math.max(1, Math.floor(os.availableParallelism() / 2))));
-		const unpatched = process.argv.includes('--unpatched');
 		const skip = option('skip-patch', '').split(',').filter(Boolean);
 		const took = [];
 		for (const target of targets) {
 			const began = Date.now();
-			const dist = await TARGETS[target]({ tool, work, source, versions, jobs, unpatched, skip });
+			const dist = await TARGETS[target]({ tool, work, source, versions, jobs, skip });
 			took.push(`${target}: ${Math.round((Date.now() - began) / 1000)} s, ${dist}`);
 		}
 		step(`done\n${took.join('\n')}`);

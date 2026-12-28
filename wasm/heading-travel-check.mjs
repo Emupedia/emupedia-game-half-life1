@@ -8,8 +8,9 @@
 // The engine moves the name of the button to the place of the heading in 200 ms (CMenuFramework::DrawAnimation: the heading is drawn at a rectangle between the button's and its own) while the
 // screen is drawn fading in or out. The screen's own heading is part of it, and was drawn at its place from the first frame: two headings, one that travelled and one that was already there.
 // The frames of the page (the screencast of Chrome) are read, the engine's menu open (Escape), the pointer on Configuration, then a click on it and, after the screen is up, Escape:
-//   - there is a heading, which is the same (within 10%) in the last frames as it was settled;
-//   - while it travels it is never more than 1.3 times as much as when it is settled (a heading that is drawn twice, where it is, is about 1.7 times), in the pictures and in the text, opening and closing.
+//   - there is a heading, settled: a picture of the screen taken once it is up;
+//   - no frame of the way there or back has more than 1.1 times as much as that (a heading drawn twice, where it is, is 1.2 to 1.7 times, also when it is for one frame only), in the pictures and in the text.
+// A frame is placed before or after the Escape by the time it was drawn, not by the time it arrived, which is later on a busy computer.
 // Exit code 1 on a MISS.
 
 import fs from 'node:fs';
@@ -45,7 +46,7 @@ const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok 
 const frames = [];
 chrome.onEvent((e) => {
 	if (e.method !== 'Page.screencastFrame') return;
-	frames.push({ at: Date.now(), data: e.params.data });
+	frames.push({ at: e.params.metadata.timestamp * 1000, data: e.params.data });
 	chrome.send('Page.screencastFrameAck', { sessionId: e.params.sessionId }).catch(() => {});
 });
 
@@ -73,15 +74,16 @@ const mouse = (type, x, y, extra = {}) => chrome.send('Input.dispatchMouseEvent'
 async function travel(look) {
 	await chrome.evaluate(`(() => { const s = document.getElementById('menulook'); s.value = '${look}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 	await sleep(1500);
-	await mouse('mouseMoved', 200, 497);
+	await mouse('mouseMoved', 200, 549);
 	await sleep(700);
 	frames.length = 0;
 	await chrome.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
 	await sleep(300);
 	const clicked = Date.now();
-	await mouse('mousePressed', 200, 497, { button: 'left', buttons: 1, clickCount: 1 });
-	await mouse('mouseReleased', 200, 497, { button: 'left', buttons: 0, clickCount: 1 });
+	await mouse('mousePressed', 200, 549, { button: 'left', buttons: 1, clickCount: 1 });
+	await mouse('mouseReleased', 200, 549, { button: 'left', buttons: 0, clickCount: 1 });
 	await sleep(1200);
+	const still = (await chrome.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).data;
 	const opened = Date.now();
 	await key('Escape', 'Escape', 27);
 	await sleep(1200);
@@ -92,9 +94,9 @@ async function travel(look) {
 		fs.mkdirSync(keep, { recursive: true });
 		all.forEach((f, i) => fs.writeFileSync(path.join(keep, `travel-${look}-${String(i).padStart(3, '0')}.jpg`), Buffer.from(f.data, 'base64')));
 	}
-	const counts = await chrome.evaluate(ANALYSE(all.map((f) => f.data)));
+	const [settled, ...counts] = await chrome.evaluate(ANALYSE([still, ...all.map((f) => f.data)]));
 	const tagged = all.map((f, i) => ({ ms: f.at - clicked, n: counts[i] }));
-	return { opening: tagged.filter((f) => f.ms >= 0 && f.at < 0 || (f.ms >= 0 && f.ms <= opened - clicked)), closing: tagged.filter((f) => f.ms > opened - clicked), clicked, opened };
+	return { settled, opening: tagged.filter((f) => f.ms >= 0 && f.ms <= opened - clicked), closing: tagged.filter((f) => f.ms > opened - clicked) };
 }
 
 try {
@@ -114,13 +116,13 @@ try {
 	for (const look of ['text', 'pictures']) {
 		const run = await travel(look);
 		const label = look === 'text' ? 'text' : 'pictures';
-		const settled = [...run.opening.map((f) => f.n)].slice(-12).sort((a, b) => a - b)[6];
-		const peak = Math.max(...run.opening.map((f) => f.n));
+		const settled = run.settled;
+		const peak = Math.max(0, ...run.opening.map((f) => f.n));
 		check(`${label}: the screen has a heading, settled`, settled > 3000, `(${settled} orange pixels where it is)`);
-		check(`${label}, opening: the heading is never more than 1.3 times what it is settled (it is not drawn twice while it travels)`, peak <= 1.3 * settled, `(${peak} at most, against ${settled}: ${(peak / settled).toFixed(2)} times)`);
+		check(`${label}, opening: the heading is never more than 1.1 times what it is settled (it is not drawn twice while it travels)`, run.opening.length > 0 && peak <= 1.1 * settled, `(${peak} at most, against ${settled}: ${(peak / settled).toFixed(2)} times)`);
 		const closing = run.closing.map((f) => f.n);
 		const closingPeak = Math.max(0, ...closing.slice(0, 40));
-		check(`${label}, closing: the heading is not drawn twice while it goes back into the button`, closingPeak <= 1.3 * settled, `(${closingPeak} at most, against ${settled}: ${(closingPeak / settled).toFixed(2)} times)`);
+		check(`${label}, closing: the heading is not drawn twice while it goes back into the button`, closing.length > 0 && closingPeak <= 1.1 * settled, `(${closingPeak} at most, against ${settled}: ${(closingPeak / settled).toFixed(2)} times)`);
 	}
 } catch (error) {
 	console.error(`check failed: ${error.message}`);

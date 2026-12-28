@@ -27,7 +27,7 @@ test('the console patch applies to this repository and touches only the console'
 });
 
 test('recent console lines are printed over the game in developer mode only', () => {
-	assert.match(body(patchedConsole(), 'static void Con_DrawNotify( void )\n{'), /if\( host\.allow_console && host_developer\.value && \( !Cvar_VariableInteger/);
+	assert.match(body(patchedConsole(), 'static void Con_DrawNotify( void )\n{'), /if\( host\.allow_console && host_developer\.value && !Con_BackgroundMapActive\( \)\)/);
 });
 
 // the loading screen is the console pulled all the way down, which slides away once the map is in: the picture all that time, until the player opens the console

@@ -7,12 +7,13 @@ uiStatic.cursorX and uiStatic.cursorY, with FillRGBA, over what the menu has dra
 registered with 0 when the menu first draws and is not saved (FCVAR_ARCHIVE is not set): the page sets it to 1 when it holds the pointer, and to 0 when it lets go (web/menu-cursor.js).
 In a game the menu is not drawn, so nothing changes there.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+Apply it to the engine source of this repository with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index 9d72bd2..d61d012 100644
+index a546907..3cd5ff7 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
-@@ -535,6 +535,72 @@ void UI_DrawMouseCursor( void )
+@@ -538,6 +538,72 @@ void UI_DrawMouseCursor( void )
  	EngFuncs::SetCursor( hCursor );
  }
  
@@ -85,7 +86,7 @@ index 9d72bd2..d61d012 100644
  // =====================================================================
  
  /*
-@@ -682,6 +748,9 @@ void UI_UpdateMenu( float flTime )
+@@ -685,6 +751,9 @@ void UI_UpdateMenu( float flTime )
  	uiStatic.enableAlphaFactor = enableAlphaFactor;
  
  	uiStatic.menu.Update();

@@ -1,10 +1,11 @@
 The renderer draws the world from vertex buffers (gl_vbo, the Use VBO box of Video options) by default in WebGL: a view that was some 1,200 draws a frame is about 130.  A player who unticks the box keeps that
-(the setting is kept in opengl.cfg).  Other renderers keep the engine's default.  Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+(the setting is kept in opengl.cfg).  Other renderers keep the engine's default.  Apply it to the engine source of this repository.
 
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index c6e37a32..b421abbc 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
-@@ -30,7 +30,11 @@ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (p
+@@ -31,7 +31,11 @@ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (p
  CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
  CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
  CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );

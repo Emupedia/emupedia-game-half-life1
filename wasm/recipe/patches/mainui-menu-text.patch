@@ -8,40 +8,41 @@ UI_RenderMenuText() is that flag or ui_render_text, which is read every time som
 (FCVAR_ARCHIVE is not set): the page that runs the engine keeps the choice of the player and sets it when the engine starts and whenever it changes. The pictures stay loaded, so
 the switch needs nothing to be loaded again. A heading written as text is the name of the button that opened its screen, which the menu keeps (banner.szName) as it does when there is no picture.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) after mainui-button-art.patch with `git apply -p1`.
+Apply it to the engine source of this repository after mainui-button-art.patch with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index 9d72bd2..92eafa8 100644
+index abc7f0f..a546907 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
-@@ -35,6 +35,7 @@ cvar_t		*ui_showmodels;
- cvar_t		*ui_show_window_stack;
- cvar_t		*ui_borderclip;
+@@ -37,6 +37,7 @@ cvar_t		*ui_borderclip;
  cvar_t		*ui_prefer_won_background;
+ cvar_t		*ui_background_stretch;
+ cvar_t		*ui_logohorizontal;
 +cvar_t		*ui_render_text;
  
  uiStatic_t	uiStatic;
  static CMenuEntry	*s_pEntries = NULL;
-@@ -1138,6 +1139,7 @@ void UI_Init( void )
- 	ui_show_window_stack = EngFuncs::CvarRegister( "ui_show_window_stack", "0", FCVAR_ARCHIVE );
- 	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
+@@ -1153,6 +1154,7 @@ void UI_Init( void )
  	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
+ 	ui_background_stretch = EngFuncs::CvarRegister( "ui_background_stretch", "0", FCVAR_ARCHIVE );
+ 	ui_logohorizontal = EngFuncs::CvarRegister( "ui_logohorizontal", "0", FCVAR_ARCHIVE );
 +	ui_render_text = EngFuncs::CvarRegister( "ui_render_text", "1", 0 );
  
  	// show cl_predict dialog
  	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
 diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
-index aa333ab..9921531 100644
+index 4d663ef..9545ec1 100755
 --- a/3rdparty/mainui/BaseMenu.h
 +++ b/3rdparty/mainui/BaseMenu.h
-@@ -60,6 +60,7 @@ extern cvar_t	*ui_showmodels;
- extern cvar_t   *ui_show_window_stack;
- extern cvar_t	*ui_borderclip;
+@@ -62,6 +62,7 @@ extern cvar_t	*ui_borderclip;
  extern cvar_t	*ui_prefer_won_background;
+ extern cvar_t	*ui_background_stretch;
+ extern cvar_t	*ui_logohorizontal;
 +extern cvar_t	*ui_render_text;
  
  enum EUISounds
  {
-@@ -138,6 +139,14 @@ extern float	cursorDY;			// use for touch scroll
+@@ -135,6 +136,14 @@ extern float	cursorDY;			// use for touch scroll
  extern bool g_bCursorDown;
  extern uiStatic_t		uiStatic;
  
@@ -57,10 +58,10 @@ index aa333ab..9921531 100644
  
  extern unsigned int	uiColorHelp;
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index 425ba72..b96c22a 100644
+index 5e0ddd4..f7c55cc 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
-@@ -231,7 +231,7 @@ void CMenuFramework::CMenuBannerBitmap::SetPicture(const char *pic)
+@@ -243,7 +243,7 @@ void CMenuFramework::CMenuBannerBitmap::SetPicture(const char *pic)
  
  void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
  {
@@ -70,10 +71,10 @@ index 425ba72..b96c22a 100644
  		UI_DrawPic( pt, sz, uiColorWhite, image, QM_DRAWADDITIVE );
  	}
 diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
-index 0de6800..dc93831 100644
+index 7b545dc..e46124f 100644
 --- a/3rdparty/mainui/controls/PicButton.cpp
 +++ b/3rdparty/mainui/controls/PicButton.cpp
-@@ -266,7 +266,7 @@ void CMenuPicButton::Draw( )
+@@ -258,7 +258,7 @@ void CMenuPicButton::Draw( )
  
  	int a = (512 - (uiStatic.realTime - m_iLastFocusTime)) >> 1;
  

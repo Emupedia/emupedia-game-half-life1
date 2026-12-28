@@ -9,12 +9,15 @@ the pictures and in the text, opening and closing (wasm/heading-travel-check.mjs
 CMenuFramework::Draw does not draw the banner while its heading travels: when it has a banner animation under way and is in transition, the banner is flagged hidden for the draw of its items, which skip
 it, and the flag is put back as it was after. The heading that travels is drawn by DrawAnimation, which does not look at the flag.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+The heading that travels is not drawn in the frame where the transition ends. CMenuFramework::DrawAnimation drew it once more there, a little past its place (the fraction of the way is over 1 by
+then), and the menu draws the window as usual right after, so that for that one frame there were two headings: 1.24 to 1.64 times as much orange as settled, in the text.
+
+Apply it to the engine source of this repository with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index 425ba72..ac90441 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
-@@ -49,8 +49,20 @@ void CMenuFramework::Draw()
+@@ -49,7 +49,19 @@
  	static CMenuBaseItem *lastItem;
  	CMenuBaseItem *item;
  
@@ -28,10 +31,19 @@ index 425ba72..ac90441 100644
 +		banner.iFlags |= QMF_HIDDEN;
 +
  	BaseClass::Draw();
- 
++
 +	if( bannerTravels && !bannerHidden )
 +		banner.iFlags &= ~QMF_HIDDEN;
-+
+ 
  	item = ItemAtCursor();
  	// a1ba: maybe this should be somewhere else?
- 	if( item != lastItem )
+@@ -200,7 +212,8 @@
+ {
+ 	bool b = CMenuBaseWindow::DrawAnimation( );
+ 
+-	if( bannerAnimDirection != ANIM_NO )
++	// (in the frame where the transition is over the window is drawn as usual right after this, with its heading at its place: the travelling one would be a second heading over it)
++	if( bannerAnimDirection != ANIM_NO && !b )
+ 	{
+ 		float frac;
+ 

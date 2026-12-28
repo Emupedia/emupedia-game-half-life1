@@ -26,11 +26,11 @@ function fakeFolder(files, content) {
 	return dir;
 }
 
-// the verified 1.2.2 build (of which only the engine's fonts and menu pictures are taken), the engine rebuilt here, and the game libraries built here (wasm/build.mjs)
-const fakeBuild = () => fakeFolder(ENGINE_FILES.filter((f) => !f.rebuilt && !f.hlsdk && !f.opfor), (from) => `content of ${from}`);
+// the engine built here (with its fonts and menu pictures), and the game libraries built here (wasm/build.mjs)
 const fakeHlsdk = () => fakeFolder(ENGINE_FILES.filter((f) => f.hlsdk), (from) => `hlsdk ${from}`);
 const fakeOpfor = () => fakeFolder(ENGINE_FILES.filter((f) => f.opfor), (from) => `opfor ${from}`);
-const fakeRebuilt = () => fakeFolder(ENGINE_FILES.filter((f) => f.rebuilt), (from) => `rebuilt ${from}`);
+const engineFilesOfBuild = ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor);
+const fakeRebuilt = () => fakeFolder(engineFilesOfBuild, (from) => `rebuilt ${from}`);
 // a stand-in for the shell's web/ folder: an entry, its style sheet and nothing else
 function fakeShell() {
 	const dir = temp();
@@ -38,7 +38,7 @@ function fakeShell() {
 	fs.writeFileSync(path.join(dir, 'style.css'), 'body {}\n');
 	return dir;
 }
-const build = () => ({ engine: fakeBuild(), rebuilt: fakeRebuilt(), hlsdk: fakeHlsdk(), opfor: fakeOpfor(), shell: fakeShell() });
+const build = () => ({ rebuilt: fakeRebuilt(), hlsdk: fakeHlsdk(), opfor: fakeOpfor(), shell: fakeShell() });
 
 const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
 	.filter((e) => e.isFile())
@@ -74,7 +74,7 @@ test('neither the lineage page nor the published list mentions the Raptor port',
 	assert.doesNotMatch(fs.readFileSync(path.join(wasm, 'docs', 'half-life-family.html'), 'utf8'), /raptor/i);
 });
 
-test('the engine and its libraries come from the rebuilt engine, the game libraries from their own builds, and only the fonts and pictures from the verified build', () => {
+test('the engine, its libraries, fonts and menu pictures come from the engine built here, and the game libraries from their own builds', () => {
 	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
 	pack({ ...build(), out, report });
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/xash.wasm'), 'utf8'), 'rebuilt xash.wasm');
@@ -83,9 +83,13 @@ test('the engine and its libraries come from the rebuilt engine, the game librar
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/libref_webgl2.wasm'), 'utf8'), 'rebuilt libref_webgl2.wasm');
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/filesystem_stdio.wasm'), 'utf8'), 'rebuilt filesystem_stdio.wasm');
 	assert.equal(fs.readFileSync(path.join(out, 'hlsdk/dlls/hl_emscripten_wasm32.wasm'), 'utf8'), 'hlsdk valve/dlls/hl_emscripten_wasm32.wasm');
-	assert.equal(fs.readFileSync(path.join(out, 'xash3d/valve/extras.pk3'), 'utf8'), 'content of xash3d/valve/extras.pk3');
+	assert.equal(fs.readFileSync(path.join(out, 'xash3d/valve/extras.pk3'), 'utf8'), 'rebuilt valve/extras.pk3');
 	const rows = fs.readFileSync(report, 'utf8').split('\n');
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /c2f2ffca/);                    // (the commit of the branch that the engine is)
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-endian-define\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/valve/extras.pk3` |')), /xash-extras 9f5b0179/);
+	for (const line of rows) assert.doesNotMatch(line, /f85aa0c8|1\.2\.2/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /functions to read a cvar and its text/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-glconfig-write\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-console-quiet\.patch/);
@@ -103,8 +107,10 @@ test('the engine and its libraries come from the rebuilt engine, the game librar
 	assert.match(menu, /mainui-no-previews\.patch/);
 	assert.match(menu, /mainui-no-update\.patch/);
 	assert.match(menu, /mainui-font-cell-bottom\.patch/);
+	assert.match(menu, /mainui-emscripten-build\.patch/);
+	assert.match(menu, /a0c8b85c/);
 	assert.doesNotMatch(menu, /sound smoothing/);
-	// all of the engine's build is made for speed (the published 1.2.2 package was made for size)
+	// all of the engine's build is made for speed
 	for (const row of [rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), renderer, menu]) assert.match(row, /engine-optimize-speed\.patch/);
 });
 
@@ -121,9 +127,9 @@ test('a changed binary stops the pack and leaves the output alone', () => {
 	fs.writeFileSync(path.join(out, 'keep.txt'), 'old site');
 	fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
-	const verified = build();
-	fs.writeFileSync(path.join(verified.engine, 'xash3d/valve/extras.pk3'), 'tampered');
-	assert.throws(() => pack({ ...verified, out, report: path.join(temp(), 'r.md') }), /extras\.pk3 does not match/);
+	const fonts = build();
+	fs.writeFileSync(path.join(fonts.rebuilt, 'valve/extras.pk3'), 'tampered');
+	assert.throws(() => pack({ ...fonts, out, report: path.join(temp(), 'r.md') }), /extras\.pk3 does not match/);
 
 	const game = build();
 	fs.writeFileSync(path.join(game.hlsdk, 'valve/dlls/hl_emscripten_wasm32.wasm'), 'tampered');
@@ -141,7 +147,7 @@ test('a changed binary stops the pack and leaves the output alone', () => {
 
 test('a missing rebuilt engine stops the pack', () => {
 	const missing = path.join(temp(), 'nothing');
-	assert.throws(() => pack({ engine: fakeBuild(), rebuilt: missing, out: path.join(temp(), 'docs'), report: path.join(temp(), 'r.md') }), /SHA256SUMS|ENOENT/);
+	assert.throws(() => pack({ rebuilt: missing, out: path.join(temp(), 'docs'), report: path.join(temp(), 'r.md') }), /SHA256SUMS|ENOENT/);
 });
 
 test('it refuses to empty the repository or the sources', () => {
@@ -241,7 +247,7 @@ test('the pack writes the version of the engine and of the whole site, and anoth
 	assert.equal(scripts.engine, first.engine);
 	assert.notEqual(scripts.site, first.site);
 
-	const other = readJson(path.join(packed({ ...builds, rebuilt: fakeFolder(ENGINE_FILES.filter((f) => f.rebuilt), (from) => `another ${from}`) }), 'version.json'));
+	const other = readJson(path.join(packed({ ...builds, rebuilt: fakeFolder(engineFilesOfBuild, (from) => `another ${from}`) }), 'version.json'));
 	assert.notEqual(other.engine, first.engine);
 });
 
