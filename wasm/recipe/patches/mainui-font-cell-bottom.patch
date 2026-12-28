@@ -9,12 +9,13 @@ filter at the bottom of the letter drew it, a line of one row, about a sixth as 
 The cell is drawn two rows shorter at the bottom: the rows that are cut are empty in every other font and every other cell, so nothing else changes, and the glyph stays where it was (the scale is
 the same: the picture is two rows shorter and the rectangle of the atlas two rows shorter).
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+Apply it to the engine source of this repository with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/font/BaseFontBackend.cpp b/3rdparty/mainui/font/BaseFontBackend.cpp
-index 212f047..ac8dd26 100644
+index 86b405f..e2fd3fd 100644
 --- a/3rdparty/mainui/font/BaseFontBackend.cpp
 +++ b/3rdparty/mainui/font/BaseFontBackend.cpp
-@@ -521,26 +521,32 @@ int CBaseFont::DrawCharacter(int ch, Point pt, int charH, const unsigned int col
+@@ -547,26 +547,32 @@ int CBaseFont::DrawCharacter(int ch, Point pt, int charH, const unsigned int col
  
  		UnpackRGBA(r, g, b, alpha, color );
  

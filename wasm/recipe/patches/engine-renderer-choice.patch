@@ -4,10 +4,11 @@ The renderer that the page offers beside WebGL 2 is the software one, and the ga
   - a command, page_renderer <name>, says to the page that the player chose a renderer (the screen runs it on Apply: mainui-renderer-apply.patch). The engine takes its renderer only as it starts,
     so the page keeps the choice and starts the game again with it. The command is restricted: a server or a map cannot run it.
 
-diff --git a/engine/client/ref_common.c b/engine/client/ref_common.c
---- a/engine/client/ref_common.c
-+++ b/engine/client/ref_common.c
-@@ -20,6 +20,14 @@
+diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
+index 8e5f54c3..cfd1d170 100644
+--- a/engine/client/dll_int/ref_common.c
++++ b/engine/client/dll_int/ref_common.c
+@@ -20,6 +20,14 @@ GNU General Public License for more details.
  #include "platform/platform.h"
  #include "vid_common.h"
  #include "imagelib.h"
@@ -22,7 +23,7 @@ diff --git a/engine/client/ref_common.c b/engine/client/ref_common.c
  
  struct ref_state_s ref;
  
-@@ -665,7 +673,7 @@
+@@ -704,7 +712,7 @@ static void R_CollectRendererNames( void )
  		"gl4es",
  #endif
  #if XASH_REF_WEBGL2_ENABLED
@@ -31,7 +32,7 @@ diff --git a/engine/client/ref_common.c b/engine/client/ref_common.c
  #endif
  #if XASH_REF_GLES3COMPAT_ENABLED
  		"gles3compat",
-@@ -691,7 +699,7 @@
+@@ -730,7 +738,7 @@ static void R_CollectRendererNames( void )
  		"GL4ES",
  #endif
  #if XASH_REF_WEBGL2_ENABLED
@@ -40,7 +41,7 @@ diff --git a/engine/client/ref_common.c b/engine/client/ref_common.c
  #endif
  #if XASH_REF_GLES3COMPAT_ENABLED
  		"GLES3 (gl2_shim)",
-@@ -721,6 +729,9 @@
+@@ -760,6 +768,9 @@ qboolean R_Init( void )
  	Cvar_RegisterVariable( &r_showtree );
  	Cvar_RegisterVariable( &r_refdll );
  	Cvar_RegisterVariable( &r_refdll_loaded );

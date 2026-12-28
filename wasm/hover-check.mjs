@@ -130,10 +130,10 @@ try {
 		for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
 		await sleep(3000);
 		await hoverAll('main-menu', entry);
-		// Save/load game: the fourth button from the bottom of the in-game menu (its lettering is at 517 units), opened with a click as a player does
+		// Save/load game: the third button from the bottom of the in-game menu (its lettering is at 566 units), opened with a click as a player does
 		const [W, H] = await chrome.evaluate(`[innerWidth, innerHeight]`);
 		const s = Math.min(H / 768, W / 1024), yoff = (H - 768 * s) / 2;
-		await click(Math.round(180 * s), Math.round(yoff + 520 * s));
+		await click(Math.round(180 * s), Math.round(yoff + 569 * s));
 		await sleep(2500);
 		const offered = await hoverAll('save-load', entry);
 		check(`${entry} save-load: the click opened that screen`, offered === 3, `(${offered} buttons: Load game, Save game, Done)`);

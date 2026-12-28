@@ -1,9 +1,9 @@
 The page starts the engine with -console, so that the ` key opens its console.  An allowed console also became the loading screen, its text over its own picture in place of the Loading picture, and every new
 line was printed over the game for three seconds, errors among them.  Both are now for developer mode only (the -dev argument), as GoldSrc has them: without it the screens are those of a page with no console.
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+Apply it to the engine source of this repository.
 
 diff --git a/engine/client/console.c b/engine/client/console.c
-index 6b981d6..a824ee0 100644
+index 78f9e5e5..21b0fa97 100644
 --- a/engine/client/console.c
 +++ b/engine/client/console.c
 @@ -124,6 +124,8 @@ typedef struct
@@ -15,16 +15,16 @@ index 6b981d6..a824ee0 100644
  
  	// console fonts
  	cl_font_t		chars[CON_NUMFONTS];// fonts.wad/font1.fnt
-@@ -1821,7 +1823,7 @@ static void Con_DrawNotify( void )
+@@ -1800,7 +1802,7 @@ static void Con_DrawNotify( void )
  
- 	x = con.curFont->charWidths[' ']; // offset one space at left screen side
+ 	int x = con.curFont->charWidths[' ']; // offset one space at left screen side
  
--	if( host.allow_console && ( !Cvar_VariableInteger( "cl_background" ) && !Cvar_VariableInteger( "sv_background" )))
-+	if( host.allow_console && host_developer.value && ( !Cvar_VariableInteger( "cl_background" ) && !Cvar_VariableInteger( "sv_background" )))
+-	if( host.allow_console && !Con_BackgroundMapActive( ))
++	if( host.allow_console && host_developer.value && !Con_BackgroundMapActive( ))
  	{
- 		for( i = Q_max( 0, CON_LINES_COUNT - con.num_times ); i < CON_LINES_COUNT; i++ )
+ 		for( int i = Q_max( 0, CON_LINES_COUNT - con.num_times ); i < CON_LINES_COUNT; i++ )
  		{
-@@ -1930,14 +1932,22 @@ static void Con_DrawSolidConsole( int lines )
+@@ -1909,14 +1911,22 @@ static void Con_DrawSolidConsole( int lines )
  
  	if( lines <= 0 ) return;
  
@@ -49,7 +49,7 @@ index 6b981d6..a824ee0 100644
  		return; // nothing to draw
  
  	// draw current version
-@@ -2271,6 +2281,7 @@ void Con_VidInit( void )
+@@ -2249,6 +2259,7 @@ void Con_VidInit( void )
  #else
  	// loading console image
  	con.background = Con_LoadSimpleConback( host.allow_console ? "conback" : "loading", flags );

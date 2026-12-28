@@ -2,15 +2,15 @@
 // A ONE-TIME check, not a routine test: the buttons of the engine's main menu and of its Configuration screen, on the real engine (recipe/patches/mainui-no-previews.patch, mainui-no-update.patch). It needs the game data (the game data folder,
 // an argument) and a Chrome with a graphics card, so it is not part of `node --test`; run it again when the menu library or the layout of its main menu changes.
 //
-//   node wasm/main-menu-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1] [--keep=<folder for the pictures>] [--expect=9] [--expect-config=6]
+//   node wasm/main-menu-check.mjs --data=<the game data folder> [--docs=<folder to serve instead of docs/>] [--entries=hl1] [--keep=<folder for the pictures>] [--expect=8] [--expect-config=6]
 //
 // For each entry, with its in-game menu open (Escape), the picture of the screen is read in the column of the buttons (x from 112 to 362 units of the menu's 1024 x 768) for rows of the buttons'
 // orange (the pictures' colour of an unlit button), and the rows are written down with the unit they are at. The main menu is laid out from the bottom up: Quit has a row, and the buttons above it are
 // each 49 units higher; the row above Quit was Previews', a button that did nothing in this build.
 //   - the last row is Quit's, in the row that Previews had (a button's lettering begins 10 units under the top of its row: the row of Previews is at 646 units, its lettering at 656, and Quit's
-//     was at 695 and 705; the library without the patch has 9 buttons and the last one's lettering at 705);
+//     was at 695 and 705; the library without the patch has one button more and the last one's lettering at 705);
 //   - nothing is drawn under it, in the column of the buttons, down to the bottom of the screen (where Quit was);
-//   - the number of buttons is --expect (the default 9 for Half-Life with a game running: Console (the page allows the console), Resume Game, New Game, Hazard Course, Configuration, Save/Load Game, Multiplayer, Custom Game, Quit);
+//   - the number of buttons is --expect (the default 8 for Half-Life with a game running: Console (the page allows the console), Resume Game, New Game, Hazard Course, Configuration, Save/Load Game, Multiplayer, Quit; the menu has no Custom Game button where the engine cannot start itself again);
 //   - Configuration, opened with a click on its button as a player opens it, has --expect-config buttons (the default 6: Controls, Audio, Video, Touch, Gamepad, Done; it had Update, which asks to check the
 //     Internet for updates, between Gamepad and Done).
 // Exit code 1 on a MISS.
@@ -24,14 +24,14 @@ import { launchChrome, sleep } from './shell/tools/lib/chrome.mjs';
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const data = option('data');
 if (!data) {
-	console.error('usage: node wasm/main-menu-check.mjs --data=<the game data folder> [--docs=<folder>] [--entries=hl1] [--keep=<folder>] [--expect=9] [--expect-config=6]');
+	console.error('usage: node wasm/main-menu-check.mjs --data=<the game data folder> [--docs=<folder>] [--entries=hl1] [--keep=<folder>] [--expect=8] [--expect-config=6]');
 	process.exit(2);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docs = path.resolve(option('docs', path.join(root, 'docs')));
 const entries = option('entries', 'hl1').split(',');
 const keep = option('keep');
-const expect = Number(option('expect', '9'));
+const expect = Number(option('expect', '8'));
 const expectConfig = Number(option('expect-config', '6'));
 
 const site = createServer({ docs, data: path.resolve(data) });
@@ -99,8 +99,8 @@ try {
 		check(`${entry}: ${expect} buttons`, found.buttons.length === expect, `(${found.buttons.length}: ${JSON.stringify(tops)})`);
 		check(`${entry}: the last button, Quit, is in the row that Previews had (its lettering at 656 units; with Previews it was at 705)`, !!last && Math.abs(last.top - 656) <= 8, `(its lettering begins at ${last?.top})`);
 		check(`${entry}: nothing under it, where Quit was with Previews above it`, !!last && last.top < 690, `(the last row of orange begins at ${last?.top} units)`);
-		// Configuration: the fifth button from the bottom of the in-game menu (under it: Save/Load, Multiplayer, Custom Game, Quit), clicked as a player does
-		const configuration = found.buttons[found.buttons.length - 5];
+		// Configuration: the fourth button from the bottom of the in-game menu (under it: Save/Load, Multiplayer, Quit), clicked as a player does
+		const configuration = found.buttons[found.buttons.length - 4];
 		const x = Math.round(180 * found.scale), y = Math.round(found.yoff + ((configuration.top + configuration.bottom) / 2) * found.scale);
 		await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
 		for (const type of ['mousePressed', 'mouseReleased']) await chrome.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });

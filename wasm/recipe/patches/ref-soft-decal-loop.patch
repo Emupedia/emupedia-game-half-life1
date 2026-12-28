@@ -4,9 +4,10 @@ R_NewMap now forgets those lists, as ref/gl does. The guards in r_decals.c are u
 recursing infinitely"), which stops some of the walks at a decal that points at itself and does not cure why it appears.
 
 diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
+index 797170b4..2c04e4dc 100644
 --- a/ref/soft/r_decals.c
 +++ b/ref/soft/r_decals.c
-@@ -483,6 +483,8 @@
+@@ -470,6 +470,8 @@ static decal_t *R_DecalIntersect( decalinfo_t *decalinfo, msurface_t *surf, int
  				}
  			}
  		}
@@ -15,7 +16,7 @@ diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
  		pDecal = pDecal->pnext;
  	}
  	return plast;
-@@ -541,7 +543,10 @@
+@@ -523,7 +525,10 @@ static void R_AddDecalToSurface( decal_t *pdecal, msurface_t *surf, decalinfo_t
  	if( pold )
  	{
  		while( pold->pnext )
@@ -26,30 +27,30 @@ diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
  		pold->pnext = pdecal;
  	}
  	else
-@@ -620,8 +625,10 @@
+@@ -599,8 +604,10 @@ static void R_DecalSurface( msurface_t *surf, decalinfo_t *decalinfo )
  	{
  		// NOTE: we may have the decal on this surface that come from another level.
  		// check duplicate with same position and texture
 -		while( decal != NULL && decal != decal->pnext )
--		{
 +		while( decal != NULL )
-+		{
+ 		{
 +			if( decal == decal->pnext ) break;
 +
  			if( VectorCompare( decal->position, decalinfo->m_Position ) && decal->texture == decalinfo->m_iTexture )
  				return; // decal already exists, don't place it again
  			decal = decal->pnext;
 diff --git a/ref/soft/r_main.c b/ref/soft/r_main.c
+index bca07765..563d9a39 100644
 --- a/ref/soft/r_main.c
 +++ b/ref/soft/r_main.c
-@@ -1391,6 +1391,20 @@ void GAME_EXPORT R_NewMap( void )
+@@ -1232,6 +1232,20 @@ void GAME_EXPORT R_NewMap( void )
  	tr.draw_list->num_edge_entities = 0;
  
  	R_ClearDecals(); // clear all level decals
 +
 +	// a map that is loaded again need not have been read again: its surfaces would keep their lists of decals, which are all gone now, and a new decal
 +	// would tie such a list in a knot (a loop, or decals of other surfaces painted over the memory behind the cache). ref/gl does this with its lightmaps.
-+	for( i = 0; i < gp_cl->nummodels; i++ )
++	for( int i = 0; i < gp_cl->nummodels; i++ )
 +	{
 +		model_t *m = CL_ModelHandle( i + 1 );
 +		int     j;

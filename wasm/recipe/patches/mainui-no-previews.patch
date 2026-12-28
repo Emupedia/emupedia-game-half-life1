@@ -5,9 +5,10 @@ Valve's product lineup"). On a desktop that opens a page of Valve's; in this bui
 at all: the game ran on and no page opened (tried on the real engine). A button that does nothing is not made, not added and not drawn; Quit takes the place it had (the row under the last button of
 the list, as it was under Previews), and every other button stays where it was.
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+Apply it to the engine source of this repository with `git apply -p1`.
+
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 7194e29..ec6328b 100644
+index a0d1b09..3154edd 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
 @@ -70,7 +70,6 @@ private:

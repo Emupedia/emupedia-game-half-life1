@@ -231,7 +231,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1488559], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29384945]]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1616867], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29384945]]);
 	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', ...ADDED]);
 });
 

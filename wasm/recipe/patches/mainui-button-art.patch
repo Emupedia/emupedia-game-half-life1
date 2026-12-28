@@ -1,32 +1,45 @@
 Draws the old button pictures (gfx/shell/btns_main.bmp) as they were drawn: without a yellow line under every button, and sharp.
 
-The menu draws a button from the strip of pictures in btns_main.bmp whenever that file is there, and Retail's data has it. Two things were wrong with what it drew.
+The menu draws a button from the pictures in btns_main.bmp whenever that file is there, and Retail's data has it. It copies them into an atlas first (CBtnsManager::LoadBmpButtons). Two things
+were wrong with what it drew.
 
-  - UI_LoadBmpButtons cleared the first row of every picture ("fix misaligned gearbox btns") and the gaps between them with zeros. For a 32-bit picture, which that was written for,
-    zero is transparent black. The strip of Retail is an 8-bit picture whose palette starts with yellow (255, 252, 0; black is 255), so the cleared rows were drawn as a yellow line
-    the width of the button under every one of them. They are cleared with the darkest colour of the palette now.
-  - The pictures are 156 x 26 for 640 x 480 and the menu draws them at 1024 x 768 size, which is 1.6 times as big or more, by a fraction: every pixel of the art was smeared over
-    its neighbours. UI_LoadBmpButtons makes every pixel a square of zoom x zoom pixels first, zoom being the least whole number that is not smaller than the enlargement (3 at most),
-    and the menu draws that a little smaller, so that the pixels stay as sharp as the art made them. The name of the picture has the zoom in it, because the engine finds a picture
-    again by its name and a new size of the window can have another zoom.
-  - A button with a picture of its own (Touch, Gamepad: CMenuPicButton::SetPicture with a file name) took the width of its source rectangle from the strip. It is the width of its own
-    picture now, so that the zoom of the strip does not squash it.
-  - A button keeps the picture it had when it was made (CMenuPicButton::SetPicture: hPic = uiStatic.buttonsPics[ID]), and UI_LoadBmpButtons runs again each time the screen changes, which makes the
-    strip anew with another zoom when the size is another (a picture of another name is another picture). A button then drew the old strip, zoom 2 at 1280 x 813, with the rectangles of the new one,
-    zoom 1 at 640 x 407: the top left corner of every button, which showed when the game was told to draw at a smaller size (the Scale of the game bar) with the menu drawn from its pictures.
-    CMenuPicButton::DrawButton takes the picture of the strip that is there now, each time it draws.
+  - It cleared the bottom row of every picture ("fix misaligned gearbox btns") and the gaps between them with zeros. For a 32-bit picture zero is transparent black. The strip of Retail is an
+    8-bit picture whose palette starts with yellow (255, 252, 0; black is 255), so the cleared rows were drawn as a yellow line the width of the button under every one of them. They are filled
+    with the darkest colour of the palette now.
+  - The pictures are 156 x 26 for 640 x 480 and the menu draws them at 1024 x 768 size, which is 1.6 times as big or more, by a fraction: every pixel of the art was smeared over its
+    neighbours. Every pixel is made a square of zoom x zoom pixels in the atlas first, zoom being the least whole number that is not smaller than the enlargement (3 at most), and the menu
+    draws that a little smaller, so that the pixels stay as sharp as the art made them. The name of the atlas picture has the zoom in it, because the engine finds a picture again by its name
+    and a new size of the window can have another zoom.
+  - So the atlas is made again when the size of the screen changes (UI_VidInit), and a button takes the atlas picture that is there each time it draws, not the one it took when it was made
+    (which it would draw with the rectangles of the new one: the top left corner of every button).
 
-Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree) with `git apply -p1`.
+Apply it to the engine source of this repository with `git apply -p1`.
+
+diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+index c5be361..abc7f0f 100755
+--- a/3rdparty/mainui/BaseMenu.cpp
++++ b/3rdparty/mainui/BaseMenu.cpp
+@@ -1059,6 +1059,10 @@ int UI_VidInit( void )
+ 
+ 	UI_ScaleCoords( NULL, NULL, &uiStatic.outlineWidth, NULL );
+ 
++	// another size of the screen can want another zoom of the button pictures (the first time, UI_Precache has made them)
++	if( calledOnce )
++		uiStatic.btns.LoadBmpButtons();
++
+ 	// trying to load chapterbackgrounds.txt
+ 	UI_LoadBackgroundMapList ();
+ 
 diff --git a/3rdparty/mainui/Btns.cpp b/3rdparty/mainui/Btns.cpp
-index 422d7c2..d1c2940 100644
+index 054385c..4baa078 100644
 --- a/3rdparty/mainui/Btns.cpp
 +++ b/3rdparty/mainui/Btns.cpp
-@@ -39,6 +39,50 @@ static int UI_GetBlockHeight( int button_height, int points[3], int &empty_heigh
- 	return height;
- }
+@@ -27,6 +27,33 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #define ART_BUTTONS_MAIN "gfx/shell/btns_main.bmp" // we support bmp only
+ #define BTN_GUARD_SIZE   2 // guard pixels between buttons and states in atlas
  
-+// The byte that blank rows of an 8-bit picture are filled with: the index of the darkest colour of its palette, and 0 for a picture that has none. The first colour of a palette is
-+// not always black: in Retail's btns_main.bmp it is yellow (black is 255), and the rows that were filled with 0 here were drawn as a yellow line under every button.
++// The byte that blank pixels of an 8-bit picture are filled with: the index of the darkest colour of its palette, and 0 for a picture that has none. The first colour of a palette is
++// not always black: in Retail's btns_main.bmp it is yellow (black is 255), and what was filled with 0 here was drawn as a yellow line under every button.
 +static byte UI_BlankByte( CBMP *bmp )
 +{
 +	const bmp_t *hdr = bmp->GetBitmapHdr();
@@ -52,138 +65,163 @@ index 422d7c2..d1c2940 100644
 +	return darkest;
 +}
 +
-+// rows rows of src (width pixels of bytes bytes each) into dst, every pixel repeated zoom times across and every row zoom times down
-+static void UI_ZoomRows( byte *dst, int dst_stride, const byte *src, int src_stride, int width, int rows, int bytes, int zoom )
-+{
-+	for( int y = 0; y < rows; y++ )
-+	{
-+		byte *row = dst + y * zoom * dst_stride;
-+		const byte *in = src + y * src_stride;
-+
-+		for( int x = 0; x < width; x++ )
-+			for( int z = 0; z < zoom; z++ )
-+				memcpy( row + ( x * zoom + z ) * bytes, in + x * bytes, bytes );
-+
-+		for( int z = 1; z < zoom; z++ )
-+			memcpy( row + z * dst_stride, row, width * zoom * bytes );
-+	}
-+}
-+
  /*
  =================
- UI_LoadBmpButtons
-@@ -56,12 +100,27 @@ void UI_LoadBmpButtons()
- 	if( bmp == nullptr )
- 		return;
+ CBtnsManager::LoadBmpButtons
+@@ -48,6 +75,16 @@ void CBtnsManager::LoadBmpButtons()
+ 	width = hdr->width;
+ 	height = 26; // virtual button height for layout
  
-+	const bmp_t *src_hdr = bmp->GetBitmapHdr();
-+	const int art_height = 26; // hardcoded!
++	// The art is for 640x480 and the buttons are laid out for 1024x768 (UI_BUTTONS_WIDTH), so they are drawn more than 1.6 times as big as the art, and bigger on a bigger screen.
++	// Drawn like that, a pixel of the art is smeared over its neighbours. Every pixel is made a square of zoom times zoom pixels in the atlas first (zoom is the least whole number that is not
++	// smaller than the enlargement, 3 at most because of the memory of the pictures), and the picture is drawn a little smaller than that, so that its pixels stay as sharp as the art made them.
++	const float screen = ScreenWidth * 3 < ScreenHeight * 4 ? ScreenWidth / 1024.0f : ScreenHeight / 768.0f;
++	const int draw_height = (int)( UI_BUTTONS_HEIGHT * screen );
 +
-+	// The art is for 640x480 and the buttons are laid out for 1024x768 (UI_BUTTONS_WIDTH), so they are drawn more than 1.6 times as big as the art, and bigger in a bigger window.
-+	// Drawn like that, a pixel of the art is smeared over its neighbours. Every pixel is made a square of zoom times zoom pixels first (zoom is the least whole number that is not
-+	// smaller than the enlargement, 3 at most because of the memory of 62 pictures), and the picture is drawn a little smaller than that, so that its pixels stay as sharp as the art made them.
-+	int zoom = 1;
++	zoom = 1;
++	if( bpp >= 1 && draw_height > height )
++		zoom = Q_min( 3, ( draw_height + height - 1 ) / height );
 +
-+	if( src_hdr->bitsPerPixel >= 8 && uiStatic.buttons_draw_size.h > art_height )
-+		zoom = Q_min( 3, ( uiStatic.buttons_draw_size.h + art_height - 1 ) / art_height );
-+
-+	const int bytes = src_hdr->bitsPerPixel / 8;
-+
- 	// get default block size
--	uiStatic.buttons_width = bmp->GetBitmapHdr()->width; // pass to the other parts of ui
--	uiStatic.buttons_height = 26; // hardcoded!
-+	uiStatic.buttons_width = src_hdr->width * zoom; // pass to the other parts of ui
-+	uiStatic.buttons_height = art_height * zoom;
+ 	const int button_w = hdr->width;
+ 	const int button_tex_h = height; // WON buttons are always 26px in height
+ 	const int src_cell_h = button_tex_h * 3;
+@@ -62,11 +99,11 @@ void CBtnsManager::LoadBmpButtons()
+ 	const int src_stride = (( hdr->width * bpp ) + 3 ) & ~3;
  
- 	// calculate original bmp size
--	const int stride = (( bmp->GetBitmapHdr()->width * bmp->GetBitmapHdr()->bitsPerPixel / 8 ) + 3 ) & ~3;
-+	const int src_stride = (( src_hdr->width * src_hdr->bitsPerPixel / 8 ) + 3 ) & ~3;
-+	const int stride = (( src_hdr->width * zoom * src_hdr->bitsPerPixel / 8 ) + 3 ) & ~3;
-+	const size_t src_btn_sz = src_stride * art_height; // one button of the art
- 	const size_t btn_sz = stride * uiStatic.buttons_height; // one button size
+ 	// atlas cell dimensions including guard pixels
+-	const int state_step = button_tex_h + BTN_GUARD_SIZE;
+-	const int cell_w = button_w + BTN_GUARD_SIZE;
++	const int state_step = button_tex_h * zoom + BTN_GUARD_SIZE;
++	const int cell_w = button_w * zoom + BTN_GUARD_SIZE;
+ 	const int cell_h = state_step * 3;
  
- 	// get our cutted bmp sizes
-@@ -83,26 +142,35 @@ void UI_LoadBmpButtons()
+-	tex_h = button_tex_h;
++	tex_h = button_tex_h * zoom;
+ 	tex_stride = state_step;
  
- 	// init CBMP and copy data
- 	CBMP cutted_bmp( bmp->GetBitmapHdr(), stride * blockHeight );
-+	cutted_bmp.GetBitmapHdr()->width = src_hdr->width * zoom;
- 	cutted_bmp.GetBitmapHdr()->height = blockHeight;
+ 	// find the smallest POT atlas that fits all buttons in a single page
+@@ -117,6 +154,7 @@ void CBtnsManager::LoadBmpButtons()
+ 	const int src_height = hdr->height;
  
  	byte *src = bmp->GetTextureData();
- 	byte *dst = cutted_bmp.GetTextureData();
 +	const byte blank = UI_BlankByte( bmp );
-+
-+	memset( dst, blank, stride * blockHeight );
  
--	int pic_count = bmp->GetBitmapHdr()->height / uiStatic.buttons_height / 3;
--	int src_pos = bmp->GetBitmapHdr()->height * stride;
-+	int pic_count = bmp->GetBitmapHdr()->height / art_height / 3;
-+	int src_pos = bmp->GetBitmapHdr()->height * src_stride;
- 
- 	for( int i = 0; i < pic_count; i++ )
+ 	for( int page = 0; page < num_pages; page++ )
  	{
- 		int dst_pos = blockHeight * stride;
- 		char fname[256];
+@@ -125,7 +163,7 @@ void CBtnsManager::LoadBmpButtons()
+ 		atlas_bmp.GetBitmapHdr()->height = atlas_h;
  
--		V_snprintf( fname, sizeof( fname ), "#btns_%d.bmp", i );
-+		// (a picture of the engine is found again by its name, so the zoom is in it: another zoom is another picture)
-+		V_snprintf( fname, sizeof( fname ), "#btns_%d_%dx.bmp", i, zoom );
+ 		byte *dst = atlas_bmp.GetTextureData();
+-		memset( dst, 0, atlas_img_sz );
++		memset( dst, blank, atlas_img_sz );
  
- 		for( int btn = 0; btn < 3; btn++ )
+ 		for( int slot = 0; slot < per_page; slot++ )
  		{
--			src_pos -= btn_sz;
-+			src_pos -= src_btn_sz;
- 			dst_pos -= btn_sz;
--			memcpy( &dst[dst_pos], &src[src_pos], btn_sz );
+@@ -147,32 +185,40 @@ void CBtnsManager::LoadBmpButtons()
+ 					int src_visual_y = btn * src_cell_h + state * button_tex_h + line;
+ 					int src_row = src_height - 1 - src_visual_y;
+ 
+-					int dst_visual_y = row * cell_h + state * state_step + line;
+-					int dst_row = atlas_h - 1 - dst_visual_y;
+-
+ 					byte *s = &src[src_row * src_stride];
+-					byte *d = &dst[dst_row * dst_stride + col * cell_w * bpp];
+-
+-					memcpy( d, s, button_w * bpp );
+ 
+-					// fixup alpha for half-life infected mod
+-					if( bpp == 4 )
++					for( int z = 0; z < zoom; z++ )
+ 					{
+-						for( int px = 0; px < button_w; px++ )
+-							d[px * 4 + 3] = 255;
++						int dst_visual_y = row * cell_h + state * state_step + line * zoom + z;
++						int dst_row = atlas_h - 1 - dst_visual_y;
++						byte *d = &dst[dst_row * dst_stride + col * cell_w * bpp];
 +
-+			if( zoom == 1 )
-+				memcpy( &dst[dst_pos], &src[src_pos], btn_sz );
-+			else
-+				UI_ZoomRows( &dst[dst_pos], stride, &src[src_pos], src_stride, src_hdr->width, art_height, bytes, zoom );
++						for( int px = 0; px < button_w * zoom; px++ )
++							memcpy( d + px * bpp, s + ( px / zoom ) * bpp, bpp );
++
++						// fixup alpha for half-life infected mod
++						if( bpp == 4 )
++						{
++							for( int px = 0; px < button_w * zoom; px++ )
++								d[px * 4 + 3] = 255;
++						}
+ 					}
+ 				}
  
- 			// fixup alpha for half-life infected mod
- 			if( bmp->GetBitmapHdr()->bitsPerPixel == 32 )
-@@ -111,14 +179,14 @@ void UI_LoadBmpButtons()
- 					dst[j+3] = 255;
- 			}
- 
--			// fix misaligned gearbox btns
--			memset( &dst[dst_pos], 0, stride );
-+			// fix misaligned gearbox btns (the row of the art, zoom rows of the picture)
-+			memset( &dst[dst_pos], blank, stride * zoom );
- 
- 			// fill the empty space
- 			if( btn < 2 && empty_sz != 0 )
- 			{
- 				dst_pos -= empty_sz;
--				memset( &dst[dst_pos], 0, empty_sz );
-+				memset( &dst[dst_pos], blank, empty_sz );
+-				// fix misaligned gearbox btns: clear bottom visual row of each state
+-				int dst_visual_y2 = row * cell_h + state * state_step + button_tex_h - 1;
+-				int dst_row2 = atlas_h - 1 - dst_visual_y2;
+-				byte *d2 = &dst[dst_row2 * dst_stride + col * cell_w * bpp];
+-				memset( d2, 0, button_w * bpp );
++				// fix misaligned gearbox btns: clear bottom visual row of each state (of the art, zoom rows of the atlas)
++				for( int z = 0; z < zoom; z++ )
++				{
++					int dst_visual_y2 = row * cell_h + state * state_step + button_tex_h * zoom - 1 - z;
++					int dst_row2 = atlas_h - 1 - dst_visual_y2;
++					byte *d2 = &dst[dst_row2 * dst_stride + col * cell_w * bpp];
++					memset( d2, blank, button_w * zoom * bpp );
++				}
  			}
  		}
  
+ 		CUtlString fname;
+-		fname.Format( "#btns_atlas_%d.bmp", page );
++		// (a picture of the engine is found again by its name, so the zoom is in it: another zoom is another picture)
++		fname.Format( "#btns_atlas_%d_%dx.bmp", page, zoom );
+ 
+ 		HIMAGE hAtlas = atlas_bmp.Upload( fname.String() );
+ 
+diff --git a/3rdparty/mainui/Btns.h b/3rdparty/mainui/Btns.h
+index 5a0c3e1..796ae36 100644
+--- a/3rdparty/mainui/Btns.h
++++ b/3rdparty/mainui/Btns.h
+@@ -115,12 +115,13 @@ enum EDefaultBtns
+ class CBtnsManager
+ {
+ public:
+-	CBtnsManager() : pics{}, x{}, y{}, width( 0 ), height( 0 ), tex_h( 0 ), tex_stride( 0 ) {}
++	CBtnsManager() : pics{}, x{}, y{}, width( 0 ), height( 0 ), tex_h( 0 ), tex_stride( 0 ), zoom( 1 ) {}
+ 
+ 	void LoadBmpButtons();
+ 
+ 	HIMAGE GetPic( int id ) const { return pics[id]; }
+ 	int GetWidth() const { return width; }
++	int GetTexW() const { return width * zoom; }
+ 	int GetHeight() const { return height; }
+ 	int GetTexH() const { return tex_h; }
+ 	int GetTexStride() const { return tex_stride; }
+@@ -134,6 +135,7 @@ private:
+ 	int		height;     // virtual button height for layout (26)
+ 	int		tex_h;      // actual texture height per button state
+ 	int		tex_stride; // step between states in atlas (tex_h + guard)
++	int		zoom;       // the atlas holds every pixel of the art as a square of zoom x zoom
+ 	int		x[PC_BUTTONCOUNT]; // x position in atlas
+ 	int		y[PC_BUTTONCOUNT]; // y position in atlas
+ };
 diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
-index f2ae19c..8e531af 100644
+index ef9e268..7b545dc 100644
 --- a/3rdparty/mainui/controls/PicButton.cpp
 +++ b/3rdparty/mainui/controls/PicButton.cpp
-@@ -218,7 +218,9 @@ CMenuPicButton::DrawButton
+@@ -215,7 +215,9 @@ CMenuPicButton::DrawButton
  */
  void CMenuPicButton::DrawButton( int r, int g, int b, int a, wrect_t *rects, int state )
  {
 -	EngFuncs::PIC_Set( hPic, r, g, b, a );
-+	// the strip is made again when the screen changes (UI_LoadBmpButtons: another zoom is another picture, with another name), and the button took its picture when it was made: it takes the
-+	// current one each time it is drawn, so that it is drawn with the rectangles of the picture that is there (the old one, with the new rectangles, showed a corner of every button)
-+	EngFuncs::PIC_Set( button_id >= 0 && uiStatic.buttonsPics[button_id] ? uiStatic.buttonsPics[button_id] : hPic, r, g, b, a );
- #ifdef ALT_PICBUTTON_FOCUS_ANIM
- 	UI::PushScissor( m_scPos.x, m_scPos.y, uiStatic.buttons_draw_width * flFill, uiStatic.buttons_draw_height );
- #endif
-@@ -286,7 +288,8 @@ void CMenuPicButton::Draw( )
- 				rects[i].bottom = round( EngFuncs::PIC_Height( hPic ) * ( i + 1 ) / 3.0f );
- 			}
- 			rects[i].left = 0;
--			rects[i].right = uiStatic.buttons_width;
-+			// the pictures of the strip are as wide as the strip (zoomed), a button with a picture of its own as wide as that picture
-+			rects[i].right = button_id >= 0 ? uiStatic.buttons_width : EngFuncs::PIC_Width( hPic );
- 		}
++	// the atlas is made again when the screen changes (another zoom is another picture, with another name), and the button took its picture when it was made: it takes the
++	// one that is there now each time it is drawn, so that it is drawn with the rectangles of the picture that is there
++	EngFuncs::PIC_Set( button_id >= 0 && uiStatic.btns.GetPic( button_id ) ? uiStatic.btns.GetPic( button_id ) : hPic, r, g, b, a );
+ 	EngFuncs::PIC_DrawAdditive( m_scPos, uiStatic.buttons_draw_size.Scale(), &rects[state] );
+ }
  
- 		// decay
+@@ -268,7 +270,7 @@ void CMenuPicButton::Draw( )
+ 			if( button_id >= 0 )
+ 			{
+ 				rects[i].left = uiStatic.btns.GetX( button_id );
+-				rects[i].right = uiStatic.btns.GetX( button_id ) + uiStatic.btns.GetWidth();
++				rects[i].right = uiStatic.btns.GetX( button_id ) + uiStatic.btns.GetTexW();
+ 				rects[i].top = uiStatic.btns.GetY( button_id ) + i * uiStatic.btns.GetTexStride();
+ 				rects[i].bottom = rects[i].top + uiStatic.btns.GetTexH();
+ 			}

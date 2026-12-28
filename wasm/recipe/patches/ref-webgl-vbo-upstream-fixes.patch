@@ -1,22 +1,22 @@
-The VBO path (gl_vbo 1) is what every player of the page draws with, so what was wrong with it is fixed.  The renderer here is older than the engine project's (FWGS/xash3d-fwgs) fixes of 2026.  From those:
+The VBO path (gl_vbo 1) is what every player of the page draws with, so what was wrong with it is fixed.  This engine is older than some of the engine project's (FWGS/xash3d-fwgs) fixes of 2026.  From those:
 vertex ranges are inclusive in the renderer and in the shader layer, the flashlight's pass counts its own range, skips a decal without a texture in both of its walks and moves on through the surfaces only when
 it has drawn (f7a73666, ed2239e6); a fullbright brush model has no lightmap in the lists (bc7e87d6); the renderer's record of the second texture unit is cleared with the unit (c7768c48); the detail pass meets
 the depth of cut-out surfaces, so their holes stay open in fog (ec47aad9).
 
 The rest is this page's own:
-- A bullet mark on a cut-out ('{') surface was painted across its holes, the buffers' decals not being cut as the ordinary path cuts them.  Such a surface is drawn the ordinary way while it has a mark.  (The
-  engine project keeps every cut-out surface out of the buffers, e7fa45d5, which doubled the draws of a view through grates.)
+- The engine keeps every cut-out ('{') surface out of the buffers (e7fa45d5), which doubled the draws of a view through grates: they are taken back into the buffers. A bullet mark on such a
+  surface would be painted across its holes, the buffers' decals not being cut as the ordinary path cuts them, so a surface with a mark is drawn the ordinary way while it has one.
 - Marks made before the buffers were built (VBO switched on in a running game) disappeared: they are put in when the buffers are built.
 - The buffers are drawn with the map's own fog density.  Their draw set the colour only, and took what the last pass left, which is half of it after a detail pass.
 - The buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way.
 
-It goes on top of ref-webgl-vbo-overbright.patch.  Apply it to the engine source (packages/xash3d-fwgs/xash3d-fwgs of the webxash3d-fwgs 1.2.2 tree).
+It goes on top of ref-webgl-vbo-overbright.patch.  Apply it to the engine source of this repository.
 
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index a1e4a03..ef4b828 100644
+index 674944da..29982dd7 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
-@@ -1454,7 +1454,7 @@ static void GL2_UploadBufferData( gl2wrap_prog_t *prog, int size, GLuint start,
+@@ -1484,7 +1484,7 @@ static void GL2_UploadBufferData( gl2wrap_prog_t *prog, int size, GLuint start,
  	}
  	rpglBindBufferARB( GL_ARRAY_BUFFER_ARB, gl2wrap_arrays.ptr[attr].vbo_fb[gl2wrap_arrays.ptr[attr].vbo_cycle] );
  	gl2wrap_arrays.ptr[attr].vbo_cycle = ( gl2wrap_arrays.ptr[attr].vbo_cycle + 1 ) % gl2wrap_config.cycle_buffers;
@@ -25,7 +25,7 @@ index a1e4a03..ef4b828 100644
  	pglVertexAttribPointerARB( prog->attridx[attr], gl2wrap_arrays.ptr[attr].size, gl2wrap_arrays.ptr[attr].type, attr == GL2_ATTR_COLOR, gl2wrap_arrays.ptr[attr].stride, 0 );
  }
  /*
-@@ -1476,7 +1476,7 @@ static void GL2_UpdatePersistentArrayBuffer( gl2wrap_prog_t *prog, int size, int
+@@ -1506,7 +1506,7 @@ static void GL2_UpdatePersistentArrayBuffer( gl2wrap_prog_t *prog, int size, int
  		gl2wrap_arrays.stream_pointer = pglMapBufferRange( GL_ARRAY_BUFFER_ARB, 0, GL2_MAX_VERTS * 64, flags );
  		//i = -1;
  		//continue;
@@ -34,7 +34,7 @@ index a1e4a03..ef4b828 100644
  	}
  
  	memcpy(((char *)gl2wrap_arrays.stream_pointer ) + gl2wrap_arrays.stream_counter, ((char *)gl2wrap_arrays.ptr[attr].userptr ) + offset, size );
-@@ -1502,7 +1502,7 @@ static void GL2_UpdateIncrementalArrayBuffer( gl2wrap_prog_t *prog, int size, in
+@@ -1531,7 +1531,7 @@ static void GL2_UpdateIncrementalArrayBuffer( gl2wrap_prog_t *prog, int size, in
  
  	if( gl2wrap_arrays.stream_counter + size > GL2_MAX_VERTS * 64 )
  	{
@@ -43,13 +43,13 @@ index a1e4a03..ef4b828 100644
  		offset = 0;
  		gl2wrap_arrays.stream_counter = 0;
  		inv = true;
-@@ -1630,13 +1630,13 @@ static void GL2_SetupArrays( GLuint start, GLuint end )
+@@ -1657,13 +1657,13 @@ static void GL2_SetupArrays( GLuint start, GLuint end )
  					gEngfuncs.Con_Printf( S_ERROR "NON-vbo array for DrawElements call, SKIPPING!\n" );
  					continue;
  				}
--				size = ( end - start ) * stride;
-+				size = ( end - start + 1 ) * stride;
- 				offset = start * stride;
+-				int size = ( end - start ) * stride;
++				int size = ( end - start + 1 ) * stride;
+ 				int offset = start * stride;
  
  				// Logical buffer start can lie before real buffer start
  				// but attrib pointer cannot have negative buffer offset
@@ -59,7 +59,7 @@ index a1e4a03..ef4b828 100644
  
  				if(( !gl2wrap_config.buf_storage && !gl2wrap_config.incremental ) || size > GL2_MAX_VERTS * 32 )
  				{
-@@ -1688,7 +1688,11 @@ static void APIENTRY GL2_DrawRangeElements( GLenum mode, GLuint start, GLuint en
+@@ -1715,7 +1715,11 @@ static void APIENTRY GL2_DrawRangeElements( GLenum mode, GLuint start, GLuint en
  
  static void APIENTRY GL2_DrawArrays( GLenum mode, GLint first, GLsizei count )
  {
@@ -73,10 +73,10 @@ index a1e4a03..ef4b828 100644
  }
  
 diff --git a/ref/gl/gl_backend.c b/ref/gl/gl_backend.c
-index e3982c3..e686999 100644
+index 0b6d0a15..144771cd 100644
 --- a/ref/gl/gl_backend.c
 +++ b/ref/gl/gl_backend.c
-@@ -430,6 +430,16 @@ void GL_Cull( GLenum cull )
+@@ -421,6 +421,16 @@ void GL_Cull( GLenum cull )
  	glState.faceCull = cull;
  }
  
@@ -94,34 +94,35 @@ index e3982c3..e686999 100644
  {
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 37ed078..fdf43ab 100644
+index e6e77122..0cb3c185 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
-@@ -316,6 +316,7 @@ void GL_SetRenderMode( int mode );
- void GL_EnableTextureUnit( int tmu, qboolean enable );
- void GL_TextureTarget( uint target );
+@@ -287,6 +287,7 @@ void GL_TextureTarget( uint target );
  void GL_Cull( GLenum cull );
+ void GL_PushPolygonOffset( float factor, float units );
+ void GL_PopPolygonOffset( void );
 +void GL_DrawRangeElements( GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices );
- void R_ShowTextures( void );
  void SCR_TimeRefresh_f( void );
  
+ //
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 948f95f..5074ba3 100644
+index 7ab12273..0ff6d552 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
-@@ -1232,6 +1232,8 @@ static void R_RenderDetails( int passes )
+@@ -1329,6 +1329,8 @@ static void R_RenderDetails( int passes )
  		pglEnable( GL_POLYGON_OFFSET_FILL );
  	}
  
 +	qboolean equal = passes == 3;
 +
- 	for( i = draw_details.first; i <= draw_details.last; i++ )
+ 	for( int i = draw_details.first; i <= draw_details.last; i++ )
  	{
- 		es = detail_surfaces[i];
-@@ -1244,6 +1246,24 @@ static void R_RenderDetails( int passes )
+ 		mextrasurf_t *es = detail_surfaces[i];
+@@ -1341,6 +1343,25 @@ static void R_RenderDetails( int passes )
  		{
- 			fa = p->surf;
- 			glt = R_GetTexture( fa->texinfo->texture->gl_texturenum ); // get texture scale
+ 			msurface_t *fa = p->surf;
+ 			gl_texture_t *glt = R_GetTexture( fa->texinfo->texture->gl_texturenum ); // get texture scale
++
 +
 +			// a cut-out surface drawn the ordinary way: its depth is met exactly, so its holes stay open
 +			if( passes != 3 && equal != !!FBitSet( fa->flags, SURF_TRANSPARENT ))
@@ -143,23 +144,44 @@ index 948f95f..5074ba3 100644
  			DrawGLPoly( fa->polys, glt->xscale, glt->yscale );
  		}
  
-@@ -1815,11 +1835,13 @@ void R_DrawBrushModel( cl_entity_t *e )
- 	if( !FBitSet( clmodel->flags, MODEL_LIQUID ) && e->curstate.rendermode == kRenderTransTexture && !gl_nosort.value )
- 		qsort( gpGlobals->draw_surfaces, num_sorted, sizeof( sortedface_t ), R_SurfaceCompare );
+@@ -1912,14 +1933,16 @@ void R_DrawBrushModel( cl_entity_t *e )
+ 	if( gl_polyoffset_bmodels.value )
+ 		GL_PushPolygonOffset( -0.5f, -gl_polyoffset_bmodels.value );
  
 +	const qboolean drawlightmap = R_HasLightmap(); // a fullbright model has none, also in the VBO lists
 +
  	// draw sorted translucent surfaces
- 	for( i = 0; i < num_sorted; i++ )
--		if( !allow_vbo || !R_AddSurfToVBO( gpGlobals->draw_surfaces[i].surf, true ) )
-+		if( !allow_vbo || !R_AddSurfToVBO( gpGlobals->draw_surfaces[i].surf, drawlightmap ) )
+ 	for( int i = 0; i < num_sorted; i++ )
+ 	{
+-		if( !allow_vbo || !R_AddSurfToVBO( gpGlobals->draw_surfaces[i].surf, true ))
++		if( !allow_vbo || !R_AddSurfToVBO( gpGlobals->draw_surfaces[i].surf, drawlightmap ))
  			R_RenderBrushPoly( gpGlobals->draw_surfaces[i].surf, gpGlobals->draw_surfaces[i].cull );
+ 	}
+ 
 -	R_DrawVBO( R_HasLightmap(), true );
 +	R_DrawVBO( drawlightmap, true );
  
  	if( e->curstate.rendermode == kRenderTransColor )
  		pglEnable( GL_TEXTURE_2D );
-@@ -2255,6 +2277,16 @@ void R_GenerateVBO( void )
+@@ -2188,7 +2211,7 @@ void R_GenerateVBO( void )
+ 				if( surf->lightmaptexturenum != k )
+ 					continue;
+ 
+-				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS | SURF_TRANSPARENT ) )
++				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS ) )
+ 					continue;
+ 
+ 				if( R_TextureAnimation( surf ) != world->textures[j] )
+@@ -2255,7 +2278,7 @@ void R_GenerateVBO( void )
+ 				if( surf->lightmaptexturenum != k )
+ 					continue;
+ 
+-				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS | SURF_TRANSPARENT ) )
++				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS ) )
+ 					continue;
+ 
+ 				if( R_TextureAnimation( surf ) != world->textures[j] )
+@@ -2341,6 +2364,16 @@ void R_GenerateVBO( void )
  	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
  	mtst.tmu_gl = XASH_TEXTURE0;
  
@@ -173,10 +195,10 @@ index 948f95f..5074ba3 100644
 +		}
 +	}
 +
- 	t3 = gEngfuncs.pfnTime();
+ 	double t3 = gEngfuncs.pfnTime();
  
  	gEngfuncs.Con_Reportf( S_NOTE "%s: uploaded VBOs in %.3g seconds, %.3g seconds total\n", __func__, t3 - t2, t3 - t1 );
-@@ -2610,7 +2642,7 @@ R_AdditionalPasses
+@@ -2687,7 +2720,7 @@ R_AdditionalPasses
  draw details when not enough tmus
  ===================
  */
@@ -185,7 +207,7 @@ index 948f95f..5074ba3 100644
  {
  	if( !indexlen )
  		return;
-@@ -2641,13 +2673,7 @@ static void R_AdditionalPasses( vboarray_t *vbo, int indexlen, void *indexarray,
+@@ -2718,13 +2751,7 @@ static void R_AdditionalPasses( vboarray_t *vbo, int indexlen, void *indexarray,
  		pglScalef( glt->xscale, glt->yscale, 1 );
  
  		// draw
@@ -200,7 +222,7 @@ index 948f95f..5074ba3 100644
  
  		// restore state
  		pglLoadIdentity();
-@@ -2721,8 +2747,6 @@ static void R_DrawDlightedDecals( vboarray_t *vbo, msurface_t *newsurf, msurface
+@@ -2794,8 +2821,6 @@ static void R_DrawDlightedDecals( vboarray_t *vbo, msurface_t *newsurf, msurface
  			pglDrawArrays( GL_TRIANGLE_FAN, decali * DECAL_VERTS_MAX, vbos.decal_numverts[decali] );
  			decali++;
  		}
@@ -209,7 +231,7 @@ index 948f95f..5074ba3 100644
  	}
  
  #if SPARSE_DECALS_UPLOAD
-@@ -2767,12 +2791,8 @@ static void R_FlushDlights( vboarray_t *vbo, int min_index, int max_index, int d
+@@ -2840,12 +2865,8 @@ static void R_FlushDlights( vboarray_t *vbo, int min_index, int max_index, int d
  	pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, BLOCK_SIZE, BLOCK_SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0 );
  #endif
  	LM_UploadDynamicBlock();
@@ -224,9 +246,9 @@ index 948f95f..5074ba3 100644
  }
  
  static void R_AddSurfaceDecalsDlight( msurface_t *surf, int *pdecalcount )
-@@ -2792,6 +2812,10 @@ static void R_AddSurfaceDecalsDlight( msurface_t *surf, int *pdecalcount )
+@@ -2863,6 +2884,10 @@ static void R_AddSurfaceDecalsDlight( msurface_t *surf, int *pdecalcount )
+ 		int decalindex = pdecal - &gDecalPool[0];
  		int numVerts = vbos.decaldata->decals[decalindex].numVerts;
- 		int i;
  
 +		// R_DrawDlightedDecals skips these, keep both walks in step
 +		if( !pdecal->texture )
@@ -235,7 +257,7 @@ index 948f95f..5074ba3 100644
  		if( numVerts == -1 )
  		{
  			// build decal array
-@@ -2908,7 +2932,7 @@ static void R_DrawVBODlights( vboarray_t *vbo, vbotexture_t *vbotex, texture_t *
+@@ -2975,7 +3000,7 @@ static void R_DrawVBODlights( vboarray_t *vbo, vbotexture_t *vbotex, texture_t *
  				// upload already generated block
  				R_FlushDlights( vbo, min_index, max_index, dlightindex, dlightarray );
  
@@ -244,7 +266,7 @@ index 948f95f..5074ba3 100644
  #ifdef MINIMIZE_UPLOAD
  				// invalidate buffer to prevent blocking on SubData
  				if( vbos.dlight_vbo )
-@@ -2924,6 +2948,7 @@ static void R_DrawVBODlights( vboarray_t *vbo, vbotexture_t *vbotex, texture_t *
+@@ -2991,6 +3016,7 @@ static void R_DrawVBODlights( vboarray_t *vbo, vbotexture_t *vbotex, texture_t *
  				// draw decals that lighted with this lightmap
  				if( decalcount )
  					R_DrawDlightedDecals( vbo, newsurf, surf, decalcount, texture );
@@ -252,7 +274,7 @@ index 948f95f..5074ba3 100644
  				decalcount = 0;
  				R_SetupVBOArrayDlight( vbo, texture );
  
-@@ -2974,7 +2999,7 @@ static void R_DrawVBODlights( vboarray_t *vbo, vbotexture_t *vbotex, texture_t *
+@@ -3041,7 +3067,7 @@ static void R_DrawVBODlights( vboarray_t *vbo, vbotexture_t *vbotex, texture_t *
  		if( dlightindex )
  		{
  			R_FlushDlights( vbo, min_index, max_index, dlightindex, dlightarray );
@@ -261,7 +283,7 @@ index 948f95f..5074ba3 100644
  
  			// draw remaining decals
  			if( decalcount )
-@@ -3011,12 +3036,7 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
+@@ -3078,12 +3104,7 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
  {
  	if( vbotex->curindex )
  	{
@@ -275,7 +297,7 @@ index 948f95f..5074ba3 100644
  
  		// draw debug lines
  		if( gl_wireframe.value && !skiplighting )
-@@ -3026,12 +3046,7 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
+@@ -3093,12 +3114,7 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
  			GL_SelectTexture( XASH_TEXTURE0 );
  			pglDisable( GL_TEXTURE_2D );
  			pglDisable( GL_DEPTH_TEST );
@@ -289,7 +311,7 @@ index 948f95f..5074ba3 100644
  			pglEnable( GL_DEPTH_TEST );
  			pglEnable( GL_TEXTURE_2D );
  			GL_SelectTexture( XASH_TEXTURE1 );
-@@ -3050,7 +3065,7 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
+@@ -3117,7 +3133,7 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
  
  	R_DrawVBODlights( vbo, vbotex, texture, lightmap );
  
@@ -298,7 +320,7 @@ index 948f95f..5074ba3 100644
  	// prepare to next frame
  	vbotex->curindex = 0;
  }
-@@ -3190,7 +3205,7 @@ static void R_ClearVBOState( qboolean drawlightmap, qboolean drawtextures )
+@@ -3251,7 +3267,7 @@ static void R_ClearVBOState( qboolean drawlightmap, qboolean drawtextures )
  		pglColor4ub( 255, 255, 255, 255 );
  #endif
  		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
@@ -307,7 +329,7 @@ index 948f95f..5074ba3 100644
  		if( drawtextures )
  		{
  			GL_SelectTexture( XASH_TEXTURE0 );
-@@ -3231,6 +3246,9 @@ void R_DrawVBO( qboolean drawlightmap, qboolean drawtextures )
+@@ -3291,6 +3307,9 @@ void R_DrawVBO( qboolean drawlightmap, qboolean drawtextures )
  		return;
  
  	GL_SetupFogColorForSurfacesEx( 1, 0.5f, false );
@@ -317,7 +339,7 @@ index 948f95f..5074ba3 100644
  
  	R_SetupVBOArrayStatic( vbo, drawlightmap, drawtextures );
  	mtst.skiptexture = !drawtextures;
-@@ -3344,6 +3362,16 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+@@ -3408,6 +3427,16 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
  	if( !vbotex )
  		return false;
  

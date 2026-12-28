@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adaptXcompile, buildEnv, dateHeader, patchesToApply, readVersions, unixLines, writeSums } from '../build.mjs';
+import { adaptXcompile, buildEnv, dateHeader, engineFiles, engineOptions, missingSubmodules, patchesToApply, readVersions, unixLines, WEB_SUBMODULES, writeSums } from '../build.mjs';
 import { sdk } from '../emsdk.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -48,17 +48,37 @@ test('the versions file is read as the shell reads it, and names the compiler th
 	assert.match(versions.EMCC_VERSION, /^\d+\.\d+\.\d+$/);
 	assert.match(versions.HLSDK_OPFOR_COMMIT, /^[0-9a-f]{40}$/);
 	assert.match(versions.ENGINE_COMMIT_DATE, /^\d{4}-\d\d-\d\d$/);
-	assert.match(versions.SOURCE_DATE_EPOCH, /^\d+$/);
+	assert.match(versions.ENGINE_SOURCE_DATE_EPOCH, /^\d+$/);
+	// the engine's compiler date and its commit's date, which the build number is counted from, are of one commit
+	assert.equal(new Date(Number(versions.ENGINE_SOURCE_DATE_EPOCH) * 1000).toISOString().slice(0, 10), versions.ENGINE_COMMIT_DATE);
 });
 
-// the engine zips its fonts and pictures (extras.pk3) with the files' times, which a zip holds as local time
-// to compare with the published package (unpatched), or one patch's effect (the engine built for size: --skip-patch=engine-optimize-speed.patch)
-test('the engine takes every patch in the order of the names, none when built unpatched, and all but those left out by name', () => {
+// to compare one patch's effect (the engine built for size: --skip-patch=engine-optimize-speed.patch)
+test('the engine takes every patch in the order of the names, and all but those left out by name', () => {
 	const names = ['b.patch', 'a.patch', 'notes.txt'];
 	assert.deepEqual(patchesToApply(names, {}), ['a.patch', 'b.patch']);
-	assert.deepEqual(patchesToApply(names, { unpatched: true }), []);
 	assert.deepEqual(patchesToApply(names, { skip: ['a.patch'] }), ['b.patch']);
 	assert.throws(() => patchesToApply(names, { skip: ['c.patch'] }), /there is no patch c\.patch/);
+});
+
+test('the engine source is what the repository tracks, without the port\'s own folders', () => {
+	assert.deepEqual(engineFiles(['.gitmodules', 'docs/index.html', 'engine/wscript', 'filesystem/sys.c', 'wasm/build.mjs', 'wasm/shell', 'wscript', 'documentation/a.md', '3rdparty/mainui/BaseMenu.cpp']),
+		['.gitmodules', 'engine/wscript', 'filesystem/sys.c', 'wscript', 'documentation/a.md', '3rdparty/mainui/BaseMenu.cpp']);
+});
+
+// (a build leaves out a part whose folder is empty without a word, so a page with no menu would be built)
+test('a library that the web build compiles and that is not checked out at its pinned commit is named', () => {
+	const status = [' 73569f7c13 3rdparty/library_suffix (73569f7)', '+a247761a9c 3rdparty/mainui (continuous-602)', '-048a416f4c 3rdparty/mainui/miniutl', '-c75f1326f9 3rdparty/nanogl', ''].join('\n');
+	assert.deepEqual(missingSubmodules(status, ['3rdparty/library_suffix', '3rdparty/mainui', '3rdparty/mainui/miniutl', '3rdparty/opus/opus']), ['3rdparty/mainui', '3rdparty/mainui/miniutl', '3rdparty/opus/opus']);
+	// the list is of folders that the repository has, the menu's library and what it needs among them
+	const modules = fs.readFileSync(path.join(wasm, '..', '.gitmodules'), 'utf8');
+	for (const name of WEB_SUBMODULES.filter((one) => one !== '3rdparty/mainui/miniutl')) assert.ok(modules.includes(`path = ${name}\n`), name);
+	assert.ok(WEB_SUBMODULES.includes('3rdparty/mainui') && WEB_SUBMODULES.includes('3rdparty/mainui/miniutl'));
+});
+
+test('an engine tree that brings mbedTLS is built without it, and one without it is not told of it', () => {
+	assert.deepEqual(engineOptions('/tree', (file) => file.replace(/\\/g, '/') === '/tree/3rdparty/mbedtls/wscript'), ['--disable-mbedtls']);
+	assert.deepEqual(engineOptions('/tree', () => false), []);
 });
 
 test('the build runs in UTC, so that what it zips does not depend on where it is built, and gives the compiler the date header', () => {

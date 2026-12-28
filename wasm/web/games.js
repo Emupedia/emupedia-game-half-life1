@@ -4,7 +4,7 @@
 export const DATA_BASE = '/emupedia-data-halflife1/';
 
 // the engine's own fonts and menu pictures, from the engine build: they ship with the page, not with the game data, and every game needs them
-export const ENGINE_EXTRAS = { url: './xash3d/valve/extras.pk3', into: 'valve/extras.pk3', bytes: 1488559, sha256: '80876298b26f979c1d73caa5257f4d4d3c0c663c28823ac5016eec21ef09b45f' };
+export const ENGINE_EXTRAS = { url: './xash3d/valve/extras.pk3', into: 'valve/extras.pk3', bytes: 1616867, sha256: 'f39a250b222bc9c7e6292320f7f82ff1fac848c8d5365f09a0c9121143200a60' };
 
 // bytes and sha256 are the file's: the loader takes no other (data.js), and check-data.mjs compares them with the data
 const zip = (url, bytes, sha256, into = '') => ({ url, bytes, sha256, into, zip: true });

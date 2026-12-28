@@ -90,7 +90,7 @@ try {
 		for (const type of ['rawKeyDown', 'keyUp']) await chrome.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
 		await sleep(3000);
 		const size = await chrome.evaluate('({ width: window.innerWidth, height: window.innerHeight })');
-		await clickAt(Math.round(0.16 * size.width), Math.round(0.42 * size.height));
+		await clickAt(Math.round(0.16 * size.width), Math.round(0.483 * size.height));
 		await sleep(2500);
 		await letGo();                                                                                 // (the click that resumed the game may have been the one that locked the pointer)
 

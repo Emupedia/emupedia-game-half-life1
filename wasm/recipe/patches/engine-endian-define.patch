@@ -1,0 +1,17 @@
+The engine reads XASH_BIG_ENDIAN as 0 or 1 (engine/client/soundlib/snd_ogg_vorbis.c passes it to a function), and the build.h of 3rdparty/library_suffix that is pinned here defines it only where
+it is 1: a build for WebAssembly stopped at an undeclared name. It is 0 where nothing made it 1.
+
+Apply it to the engine source of this repository with `git apply -p1`.
+
+diff --git a/3rdparty/library_suffix/include/build.h b/3rdparty/library_suffix/include/build.h
+--- a/3rdparty/library_suffix/include/build.h
++++ b/3rdparty/library_suffix/include/build.h
+@@ -277,4 +277,8 @@
+ 	#define XASH_ARMv4 1
+ #endif
+ 
++#if !defined XASH_BIG_ENDIAN
++	#define XASH_BIG_ENDIAN 0
++#endif
++
+ #endif // BUILD_H
