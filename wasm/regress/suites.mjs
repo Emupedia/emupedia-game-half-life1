@@ -11,6 +11,9 @@ import { folderOf, GAMES } from '../web/games.js';
 import { readZip } from '../web/zip.js';
 import { comparableSave, mapsIn, mapsOfSave, median, newComplaints, pictureVerdict, speedVerdict } from './analyze.mjs';
 import { keepPicture, openBrowser, sleep } from './browser.mjs';
+import { resourceDiffs, summarise } from './compare.mjs';
+import { soundsIn } from './consolelists.mjs';
+import { between, CHANCE, marked, saveName, steady, waits as framesOf } from './scripts.mjs';
 
 const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRIES = GAMES.filter((game) => !game.disabled).map((game) => game.id);
@@ -140,7 +143,9 @@ async function stillDraws(ctx, build) {
 // load a map and let it run 40 fixed steps, then freeze it and name its entities (the first, the world, names the map)
 const mapScript = (map) => ['unpause', 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(40), 'pause', 'entity_info'];
 const worldOf = (lines) => /class: worldspawn, model: maps\/([^\s,]+)\.bsp/i.exec(lines.join('\n'))?.[1].toLowerCase();
-const entitiesOf = (lines) => lines.filter((line) => /^\s*(\[[^\]]*\])?\s*\d+ origin: /.test(line)).length;
+// (what is in flight at the frame of the freeze is there or not by one frame's chance)
+const IN_FLIGHT = /class: (squidspit|bmortar|grenade|crossbow_bolt|rpg_rocket|hornet)\b/;
+export const entitiesOf = (lines) => lines.filter((line) => /^\s*(\[[^\]]*\])?\s*\d+ origin: /.test(line) && !IN_FLIGHT.test(line)).length;
 
 // one map in a running session: the lines it said, how long it took and its frozen picture
 async function visit(session, map) {
@@ -299,26 +304,28 @@ export async function determinismSuite(ctx) {
 
 /** Saved games made by one build load in the other, where the player stood: a player's saves outlive an update, and a roll back. */
 export async function savesSuite(ctx) {
-	const loaded = (session) => ['unpause', CONSOLE_AWAY, 'load cross', ...waits(40), 'viewpos', 'pause'];
+	const loaded = (session, name) => [CONSOLE_AWAY, `load ${name}`, ...waits(60), 'viewpos', 'pause'];
 	for (const id of ctx.entries) {
-		const map = PLAYS[id].filter((m) => ctx.maps[id].includes(m))[0];
+		const map = PLAYS[id].find((m) => ctx.allMaps[id].includes(m)); // (also where --maps takes only the first few maps)
+		if (!map) continue;
 		const sessions = new Map();
 		const of = async (build) => { if (!sessions.has(build.name)) { const s = await openBrowser({ virtual: true }); sessions.set(build.name, s); await s.start(ctx.url(build), id); } return sessions.get(build.name); };
 		try {
 			for (const build of ctx.candidates) {
 				for (const [from, to] of [[ctx.baseline, build], [build, ctx.baseline]]) {
 					const name = `${id}: saved by ${from.name}, loaded by ${to.name}`;
-					const made = await play(await of(from), map, 'cross');
+					const file = saveName('cross');
+					const made = await play(await of(from), map, file);
 					if (!made.save) { ctx.add({ suite: 'saves', name, build: build.name, status: 'fail', detail: 'no saved game' }); continue; }
 					const session = await of(to);
-					await session.write(`/rodir/${session.folder}/save/cross.sav`, made.save);
+					await session.write(`/rodir/${session.folder}/save/${file}.sav`, made.save);
 					await session.news();
 					const mark = session.chrome.logs.length;
-					await session.script(loaded(session), { timeout: 90000 });
+					await session.script(loaded(session, file), { timeout: 90000 });
 					await sleep(400);
 					const lines = await session.news();
 					const position = positionIn(lines);
-					const spawned = lines.some((line) => /spawn server:|loading game from/i.test(line)), thrown = session.thrown(mark);
+					const spawned = lines.some((line) => new RegExp(`Loading game from save/${map}\\.HL1`, 'i').test(line)), thrown = session.thrown(mark);
 					ctx.add({ suite: 'saves', name, build: build.name, status: thrown.length || !spawned || position !== made.position ? 'fail' : 'pass',
 						detail: thrown[0] ?? (!spawned ? 'the game did not load' : position !== made.position ? `loaded at ${position}, saved at ${made.position}` : '') });
 				}
@@ -422,17 +429,26 @@ export async function soundSuite(ctx) {
 	const [scene] = scenesOf(ctx);
 	if (!scene) return;
 	const [id, map] = scene, heard = {};
-	for (const build of ctx.builds) {
-		const session = await openBrowser({ virtual: true });
+	const play = async (build, seed = 0) => {
+		const session = await openBrowser({ virtual: true, seed });
 		try {
 			await session.start(ctx.url(build), id);
 			await session.soundReset();
 			await session.script(playScript(map, 'sound'), { timeout: 180000 });
 			await sleep(2000);
-			heard[build.name] = await session.sound();
+			const sound = await session.sound();
+			await session.news();
+			await session.script([...marked('sounds', 'soundlist'), ...framesOf(2)]);
+			await sleep(400);
+			sound.loaded = soundsIn(between(await session.news(), 'sounds'));
+			return sound;
 		} finally {
 			await session.close();
 		}
+	};
+	const played = (build, seed) => play(build, seed).catch(() => play(build, seed)); // (once more in a new browser before it counts)
+	for (const build of ctx.builds) {
+		heard[build.name] = await played(build);
 		ctx.step(`sound ${build.name}: rms ${heard[build.name].rms.toFixed(4)}`);
 	}
 	const base = heard[ctx.baseline.name];
@@ -440,6 +456,15 @@ export async function soundSuite(ctx) {
 		const own = heard[build.name], ratio = own.rms / base.rms;
 		ctx.add({ suite: 'sound', name: `${id} ${map}`, build: build.name, status: !base.rms ? 'skip' : ratio > 0.8 && ratio < 1.25 ? 'pass' : 'fail', figure: true,
 			detail: `loudness ${own.rms.toFixed(4)} against ${base.rms.toFixed(4)} (${pct(ratio)}), peak ${own.peak.toFixed(2)} against ${base.peak.toFixed(2)}` });
+	}
+	// (which of a sound's variants plays, and who speaks up, is chance: where the loaded sounds differ, both builds again with other seeds, and only what they all show counts)
+	for (const build of ctx.candidates) {
+		let diffs = resourceDiffs('sound', base.loaded, heard[build.name].loaded);
+		for (const seed of CHANCE) {
+			if (!diffs.length) break;
+			diffs = steady(diffs, (await played(ctx.baseline, seed)).loaded, (await played(build, seed)).loaded);
+		}
+		ctx.add({ suite: 'sound', name: `${id} ${map}: sounds loaded`, build: build.name, status: diffs.length ? 'fail' : 'pass', detail: summarise(diffs), diffs });
 	}
 }
 

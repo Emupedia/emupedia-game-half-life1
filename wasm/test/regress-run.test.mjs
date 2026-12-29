@@ -1,0 +1,94 @@
+// What keeps a long run honest (wasm/regress/scripts.mjs, journeys.mjs): records are reused only for the same builds, a saved game is judged only when it was really written and really loaded, and each step
+// of a walk is judged by itself.
+//
+//   node --test wasm/test/regress-run.test.mjs
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { compareStates, withoutNoise } from '../regress/compare.mjs';
+import { steps } from '../regress/journeys.mjs';
+import { endOfGame } from '../regress/browser.mjs';
+import { attempted, picker, recorded, requireLoad, requireSaves, saveName, settle, stopped, unhurt } from '../regress/scripts.mjs';
+import { entitiesOf } from '../regress/suites.mjs';
+import { tempFolder } from './temp-fixture.mjs';
+
+function run(out, fingerprint) {
+	const added = [];
+	return { out, fingerprint, resume: true, candidates: [{ name: 'now' }], add: (result) => added.push(result), added };
+}
+const passed = (detail) => async () => [{ suite: 's', name: 'n', build: 'now', status: 'pass', detail }];
+
+test('a record is used again for the same builds, and not for others', async () => {
+	const out = tempFolder('regress-record-');
+	await recorded(run(out, 'one'), 's', 'n', passed('first'));
+	const again = run(out, 'one');
+	await recorded(again, 's', 'n', passed('second'));
+	assert.equal(again.added[0].detail, 'first');
+	const other = run(out, 'two');
+	await recorded(other, 's', 'n', passed('third'));
+	assert.equal(other.added[0].detail, 'third');
+});
+
+test('a record cut short, and a thing that failed to be done, are done again', async () => {
+	const out = tempFolder('regress-record-');
+	await recorded(run(out, 'one'), 's', 'n', passed('first'));
+	const file = path.join(out, 'records', 's', 'n.json');
+	fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, 20));
+	const after = run(out, 'one');
+	await recorded(after, 's', 'n', passed('second'));
+	assert.equal(after.added[0].detail, 'second');
+	const failing = run(out, 'one');
+	await recorded(failing, 's', 'm', async () => { throw new Error('the browser went'); });
+	assert.equal(failing.added[0].status, 'fail');
+	assert.ok(!fs.existsSync(path.join(out, 'records', 's', 'm.json')));
+});
+
+test('a saved game that did not load, or was not written, is an error and not the game that was running', () => {
+	assert.doesNotThrow(() => requireLoad(['[12:00:00] Loading game from save/cross.sav...', 'Loading game from save/c1a0.HL1...'], 'c1a0'));
+	// (the file's name alone says that the engine was asked, not that the map's state was read)
+	assert.throws(() => requireLoad(['Loading game from save/cross.sav...', 'Game started'], 'c1a0'), /did not load/);
+	assert.doesNotThrow(() => requireSaves(['Saving game to save/a.sav...']));
+	assert.throws(() => requireSaves(['Can\'t save if not active.']), /could not save/);
+	assert.notEqual(saveName('tour'), saveName('tour'));
+});
+
+test('a game that the engine ends is told from its log at once, and from a fault of the browser', async () => {
+	assert.equal(endOfGame('Spawn Server: t0a0a\nHost_Error: Level transition ERROR\nServer was killed due to an error\n'), 'the engine ended the game: Host_Error: Level transition ERROR');
+	assert.equal(endOfGame('Spawn Server: t0a0a\nError: could not load sound a.wav\n'), null);
+	assert.deepEqual(await attempted(async () => 7), { got: 7 });
+	assert.deepEqual(await attempted(async () => requireSaves(['Can\'t savegame with a dead player'])), { error: 'the game could not save: Can\'t savegame with a dead player' });
+	await assert.rejects(attempted(async () => { throw new Error('no answer: a browser'); }), /no answer/);
+});
+
+test('what stops both builds the same way is no change between them, and what stops one of them is', () => {
+	assert.deepEqual(stopped('x', 'x'), { status: 'skip', detail: 'in both builds x' });
+	assert.deepEqual(stopped(null, 'x'), { status: 'fail', detail: 'x' });
+	assert.deepEqual(stopped('x', null), { status: 'warn', detail: 'only in the baseline: x' });
+	assert.deepEqual(stopped('x', 'y'), { status: 'fail', detail: 'y (the baseline: x)' });
+});
+
+test('a map comes up with god mode on as soon as its player is there, and takes as many frames as without', () => {
+	const lines = unhurt('c1a0'), plain = settle('c1a0');
+	assert.equal(lines.indexOf('god') - lines.indexOf('map c1a0'), 16);
+	assert.deepEqual(lines.filter((line) => line !== 'god'), plain);
+});
+
+test('what is in flight as a map is frozen is not counted among its entities: it is there or not by a frame', () => {
+	const line = (n, name) => `   ${n} origin: 1 2 3 health: 0 class: ${name}, model: a.mdl`;
+	assert.equal(entitiesOf([line(1, 'monster_bullchicken'), line(2, 'squidspit'), line(3, 'grenade'), line(4, 'weapon_handgrenade'), 'class: info_node']), 2);
+});
+
+test('a run can be held to the maps and level changes whose names are asked for', () => {
+	assert.ok(picker()('hl1/c1a0'));
+	const some = picker('c2a2[cf]$|^hl1/c4a2b to ');
+	assert.deepEqual(['hl1/c2a2c', 'hl1/c2a2d', 'hl1/c4a2b to c4a1a (c4a1a)'].map((name) => some(name)), [true, false, true]);
+});
+
+test('each step of a walk is judged by itself: chance at one step does not hide a change at another', () => {
+	const walk = (...xs) => steps(xs.map((x) => ({ org: [x, 0, 0], view: [0, 0, 0] })));
+	const chance = compareStates(walk(0, 10, 20), walk(0, 13, 20));
+	const { changes } = withoutNoise(compareStates(walk(0, 10, 20), walk(400, 10, 720)), chance);
+	assert.deepEqual(changes.map((d) => `${d.classname} ${d.field}`), ['player at step 0 origin', 'player at step 2 origin']);
+});

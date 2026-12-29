@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dataFor } from '../regress/data.mjs';
 import { tempFolder } from './temp-fixture.mjs';
-import { comparableSave, complaintKey, loudness, mapsIn, mapsOfSave,median, newComplaints, parseBuild, pictureVerdict, report, resultsOf, speedVerdict, verdict } from '../regress/analyze.mjs';
+import { comparableSave, complaintKey, loudness, mapsIn, mapsOfSave,median, newComplaints, parseBuild, pictureVerdict, pixelDifference, report, resultsOf, speedVerdict, verdict } from '../regress/analyze.mjs';
 
 test('a build is named with where it comes from: a commit\'s docs, a build folder to pack, or a site folder', () => {
 	assert.deepEqual(parseBuild('old=rev:b67a830a'), { name: 'old', kind: 'rev', at: 'b67a830a' });
@@ -59,6 +59,16 @@ test('two pictures are the same when their pixels are about the same, and a few 
 	assert.equal(pictureVerdict({ mean: 0.2, changed: 0.001 }), 'pass');
 	assert.equal(pictureVerdict({ mean: 4, changed: 0.001 }), 'fail');
 	assert.equal(pictureVerdict({ mean: 0.9, changed: 0.03 }), 'fail');
+});
+
+test('a change of colour that keeps the brightness is a difference between two pictures', () => {
+	const rgba = (...pixels) => Uint8ClampedArray.from(pixels.flatMap((p) => [...p, 255]));
+	const grey = rgba([100, 100, 100], [100, 100, 100]);
+	assert.deepEqual(pixelDifference(grey, grey), { mean: 0, changed: 0, touched: 0 });
+	// the same sum of the three, and half the pixels greener
+	assert.deepEqual(pixelDifference(grey, rgba([100, 100, 100], [70, 160, 70])), { mean: 30, changed: 0.5, touched: 0.5 });
+	// a pixel that is off by little counts as touched and not as changed
+	assert.deepEqual(pixelDifference(grey, rgba([100, 101, 100], [100, 100, 100])), { mean: 0.5, changed: 0, touched: 0.5 });
 });
 
 test('the maps of an archive are its maps/*.bsp, wherever the archive puts them', () => {

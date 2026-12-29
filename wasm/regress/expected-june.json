@@ -1,0 +1,20 @@
+[
+	{ "suite": "console", "kind": "^new$", "classname": "^(variable|command)$", "reason": "added upstream between January and June 2026" },
+	{ "suite": "console", "kind": "^gone$", "classname": "^variable$", "field": "^(dsp_off|s_combine_sounds)$", "reason": "removed upstream with the rewrite of the sound mixer (abaf390d, 729c985e)" },
+	{ "suite": "console", "kind": "^gone$", "classname": "^command$", "field": "^game$", "reason": "June changes game only where the engine can restart, which a page cannot: Custom game is gone" },
+	{ "suite": "console", "field": "^host_allow_changegame$", "reason": "June changes game only where the engine can restart, which a page cannot: Custom game is gone" },
+	{ "suite": "console", "field": "^(host_ver|sv_version)$", "reason": "the build number, the days from 1 April 2015 to the engine's commit" },
+	{ "suite": "console", "field": "^s_lerping$", "reason": "sound smoothing is linear now, not cubic: June rewrote the mixer" },
+	{ "suite": "console", "field": "^(cl_logocolor|gl_polyoffset)$", "reason": "the same value written another way upstream" },
+	{ "suite": "console", "field": "^_window_[xy]pos$", "reason": "the window's place is not used upstream any more (5ee21ca6)" },
+	{ "suite": "console", "field": "^http_maxconnections$", "reason": "a new default upstream, for downloads from game servers" },
+	{ "suite": "determinism", "detail": "^the saved game differs", "reason": "chance plays out differently, so the saves are not the same byte for byte: the tour compares them field by field" },
+	{ "suite": "menus", "name": "^main$", "reason": "June's menu has no Custom game where the engine cannot restart" },
+	{ "suite": "menus", "name": "^(options|advcontrols)$", "reason": "June's menu library places the help text after the width of the button's picture, a pixel or two over (mainui a4ec67f, e236a94)" },
+	{ "suite": "menus", "name": "^controls$", "reason": "June's menu library fixes the width of a table's headers, which moves the key columns (mainui 558258c)" },
+	{ "suite": "menus", "name": "^multiplayer$", "reason": "June's menu library draws its message boxes another way (mainui 8e95fd0)" },
+	{ "suite": "menus", "name": "^gyro$", "reason": "the gyroscope's settings are new upstream" },
+	{ "suite": "sound", "kind": "^unloaded$", "classname": "^sound$", "field": "^sound/gman/gman_mumble", "reason": "the G-Man is out of earshot on c1a0: June unloads a line it discards unheard (S_FreeChannel), the old mixer left it loaded; within earshot both play it" },
+	{ "suite": "tour", "classname": "^texture$", "field": "^#btns(_atlas)?_", "reason": "June's menu library puts its button pictures on four atlas textures (mainui e236a94)" },
+	{ "suite": "tour", "classname": "^texture$", "field": "^\\*lightmap[0-9]+$", "reason": "June packs lightmaps with another packer (public/atlas.c), which also uses the last column the old one skipped, so a map can take a page more or fewer" }
+]
