@@ -277,7 +277,8 @@ body {
 .container progress, .container .status, .container .error {
 	position: absolute;
 	left: calc(var(--u) * 70);
-	width: calc(var(--u) * 480);
+	/* to where the picture of an entry ends: from the menu's left edge across the page */
+	width: calc(100% - var(--u) * 70 - var(--s) * 72);
 	margin: 0;
 }
 

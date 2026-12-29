@@ -91,3 +91,14 @@ test('the controls of the settings model are two switches, on from the start, th
 	for (const b of buttons) assert.ok(b.title.length > 60, b.id);
 	assert.doesNotMatch(MENU_ART_MODEL, /<select/);
 });
+
+test('with the software renderer the HD background is off until the player says otherwise, and the animated title stays on', () => {
+	const soft = make({ renderer: 'soft' });
+	assert.deepEqual([soft.pressed(soft.background), soft.pressed(soft.title)], ['false', 'true']);
+	soft.art.apply();
+	assert.deepEqual(soft.sent, ['ui_prefer_won_background 1', 'ui_animated_title 1']);
+	soft.background.click();
+	assert.equal(soft.stored.get('hdbackground'), 'on');
+	const said = make({ renderer: 'soft', hdbackground: 'on' });
+	assert.equal(said.pressed(said.background), 'true');
+});

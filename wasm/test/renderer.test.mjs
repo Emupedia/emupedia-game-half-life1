@@ -101,3 +101,10 @@ test('where the browser keeps nothing the page is not loaded anew: it could not 
 	const refuses = { getItem: () => null, setItem: () => { throw new Error('blocked'); }, removeItem() {} };
 	assert.equal(restartForUpdate({ entry: 'hc', version: 'bbb', store: refuses, reload: () => assert.fail('reloaded') }), false);
 });
+
+test('the game\'s menu starts as the renderer wants it where the player has not said: the software renderer with the bitmap buttons and the older background', async () => {
+	const { menuDefaults } = await import('../web/renderer.js');
+	const kept = (renderer) => ({ get: (name, dflt) => (name === 'renderer' && renderer !== undefined ? renderer : dflt) });
+	for (const renderer of [undefined, 'webgl2', 'bogus']) assert.deepEqual(menuDefaults(kept(renderer)), { menulook: 'text', hdbackground: 'on' }, String(renderer));
+	assert.deepEqual(menuDefaults(kept('soft')), { menulook: 'pictures', hdbackground: 'off' });
+});

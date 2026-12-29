@@ -234,3 +234,20 @@ test('what it says under the bar is in the console font and grey, as the words b
 	assert.match(status, /font-family:[^;]*'Half-Life Console'/);
 	assert.match(status, /color:\s*#a0a0a0/i);
 });
+
+test('with the software renderer chosen and no word on HD backgrounds, the older picture covers the window from the first moment', () => {
+	const script = /<head>[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<\/head>/.exec(read('index.html'))[1];
+	const marked = (kept) => {
+		const classes = [];
+		new Function('localStorage', 'document', script)({ getItem: (key) => kept[key] ?? null }, { documentElement: { classList: { add: (name) => classes.push(name) } } });
+		return classes;
+	};
+	assert.deepEqual(marked({ 'half-life.renderer': 'soft' }), ['old-picture']);
+	assert.deepEqual(marked({ 'half-life.renderer': 'soft', 'half-life.hdbackground': 'on' }), []);
+	assert.deepEqual(marked({ 'half-life.renderer': 'webgl2' }), []);
+});
+
+test('the bar of the download and the words under it are as wide as the page\'s content, from the menu\'s left edge to the right edge of the entry\'s picture', () => {
+	assert.match(css(), /\.container progress, \.container \.status, \.container \.error\s*\{[^}]*left:\s*calc\(var\(--u\) \* 70\);[^}]*width:\s*calc\(100% - var\(--u\) \* 70 - var\(--s\) \* 72\)/);
+	assert.match(css(), /\.container \.picture\s*\{[^}]*right:\s*calc\(var\(--s\) \* 72\)/);
+});

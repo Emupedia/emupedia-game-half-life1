@@ -147,3 +147,26 @@ test('the bots\' patch applies to the commit that is built, and nothing is playe
 		assert.match(text, /if ?\(sound\[0\]\)\s+EMIT_SOUND\(/, file);
 	}
 });
+
+// a see-through picture was drawn in 8 levels of alpha with only the high bits of its colours blended: the soft glows of the menu's title came out as hard, tinted rings
+test('the software renderer\'s patches apply in their order to its source, and it blends a picture, and the fill behind a dialog, by their whole alpha in all their colour bits', () => {
+	const tree = tempFolder('hl-soft-'), root = path.join(wasm, '..');
+	fs.cpSync(path.join(root, 'ref/soft'), path.join(tree, 'ref/soft'), { recursive: true });
+	const patches = path.join(wasm, 'recipe/patches');
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => name.startsWith('ref-soft-'))) execFileSync('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const draw = fs.readFileSync(path.join(tree, 'ref/soft/r_draw.c'), 'utf8');
+	assert.match(draw, /R_DrawPicBlended\( x, y, w, h, height, skip, s1, t1, s2, t2, pic \);/);
+	assert.match(draw, /\( pic->alpha8 \|\| \( !pic->alpha_pixels && vid\.alpha < 7 \)\) && vid\.rendermode != kRenderTransAdd/);
+	assert.match(draw, /void Draw_FillBlended\( int x, int y, int w, int h, int a \)/);
+	assert.match(fs.readFileSync(path.join(tree, 'ref/soft/r_context.c'), 'utf8'), /Draw_FillBlended\( _x, _y, _w, _h, a \)/);
+});
+
+// Emscripten 6 throws its own EmscriptenSjLj for a longjmp with nowhere to land, which the page does not know for the end of the game: Quit left a black page and then a double free
+test('in the browser the engine ends with an exit, which the page is told of, and not with a longjmp that has nowhere to land', () => {
+	const tree = tempFolder('hl-exit-'), root = path.join(wasm, '..');
+	fs.mkdirSync(path.join(tree, 'engine/common'), { recursive: true });
+	fs.copyFileSync(path.join(root, 'engine/common/host.c'), path.join(tree, 'engine/common/host.c'));
+	execFileSync('git', ['apply', '-p1', path.join(wasm, 'recipe/patches/engine-web-exit.patch')], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const host = fs.readFileSync(path.join(tree, 'engine/common/host.c'), 'utf8');
+	assert.match(host, /void Host_ExitInMain\( void \)\s*\{\s*#if XASH_EMSCRIPTEN[^#]*emscripten_force_exit\( error_on_exit \);\s*#else\s*longjmp\( return_from_main_buf, 1 \);\s*#endif/);
+});

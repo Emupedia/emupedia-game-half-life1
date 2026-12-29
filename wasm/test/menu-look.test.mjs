@@ -75,3 +75,14 @@ test('the control of the settings model is one select with the two choices, in t
 	assert.doesNotMatch(MENU_LOOK_MODEL, /Menu lettering|Renderer/);
 	for (const option of MENU_LOOK_MODEL.matchAll(/<option [^>]*data-help="([^"]*)"/g)) assert.ok(option[1].length > 20);
 });
+
+test('with the software renderer the menu is drawn with its bitmaps until the player says otherwise', () => {
+	const run = (kept) => {
+		const select = Object.assign(new EventTarget(), { value: '' }), sent = [];
+		bindMenuLook({ prefs: { get: (name, dflt) => kept[name] ?? dflt, set() {} }, select, command: (text) => sent.push(text) }).apply();
+		return [select.value, sent];
+	};
+	assert.deepEqual(run({ renderer: 'soft' }), ['pictures', ['ui_render_text 0']]);
+	assert.deepEqual(run({ renderer: 'soft', menulook: 'text' }), ['text', ['ui_render_text 1']]);
+	assert.deepEqual(run({ renderer: 'webgl2' }), ['text', ['ui_render_text 1']]);
+});

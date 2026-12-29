@@ -10,6 +10,10 @@ export const RENDERERS = {
 
 export const rendererOf = (value) => (RENDERERS.choices.some((c) => c.value === value) ? value : RENDERERS.dflt);
 
+/** How the game's menu looks where the player has not said (Menu style and HD backgrounds, menu-look.js and menu-art.js): the software renderer starts with the bitmap buttons and the older
+ *  background, the menu of the game as it was on the computers that drew it so. prefs: the shell's { get(name, fallback) }. index.html says the same of the background before any module runs. */
+export const menuDefaults = (prefs) => (rendererOf(prefs.get('renderer', RENDERERS.dflt)) === 'soft' ? { menulook: 'pictures', hdbackground: 'off' } : { menulook: 'text', hdbackground: 'on' });
+
 /** The saved game of a restart: written for it, and removed as soon as it has been taken up. */
 export const RESTART_SAVE = '_restart';
 const KEY = 'half-life.restart'; // what a restart leaves for the page that comes up (sessionStorage: this tab, this visit)

@@ -105,11 +105,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 			settings?.keep(engine.FS);
 		};
 		const writeSettings = saveSettings;
-		// Quit and fatal errors leave the engine by throwing the number Infinity out of its main loop; no exit is reported for it.
-		// Only that value counts: other uncaught errors, a refused pointer lock for one, leave the game running.
 		const watch = () => {
-			target.addEventListener('error', (event) => { if (event.error === Infinity) stop(); });
-			target.addEventListener('unhandledrejection', (event) => { if (event.reason === Infinity) stop(); });
 			// a page that is hidden pauses a game that is being played alone, and leaves it paused for the player (auto-pause.js)
 			pauseWhenHidden({ target, hidden, pause: () => { if (up && !stopped) pausePlayingAlone(); } });
 			// and a click on the game takes it up again if it is the page that paused it
@@ -154,11 +150,9 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 				}
 			},
 			onAbort: (reason) => up ? stop() : reject(new Error(`The game stopped: ${reason}`)),
+			// Quit and fatal errors end the engine with an exit (recipe/patches/engine-web-exit.patch). Other uncaught errors, a refused pointer lock for one, leave the game running.
 			onExit: () => stop()
 		});
-		Promise.resolve(started).catch((error) => {
-			if (error === Infinity) stop();
-			reject(error);
-		});
+		Promise.resolve(started).catch(reject);
 	});
 }

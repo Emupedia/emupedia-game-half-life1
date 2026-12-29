@@ -3,6 +3,7 @@
 // (images/bg.png), which is the middle of this one, is behind the menu just where this one will have it; where this one is not to be, the older one covers the window (paintBackground).
 
 import { HD_LAYOUT, parseLayout } from './hd-background.js';
+import { menuDefaults } from './renderer.js';
 import { decodeTga } from './tga.js';
 
 /**
@@ -11,7 +12,7 @@ import { decodeTga } from './tga.js';
  * zip cannot be had or a tile cannot be read: the older picture stays then.
  */
 export async function showBackdrop({ canvas, prefs, load, unzip, ImageDataCtor = globalThis.ImageData }) {
-	if (prefs.get('hdbackground', 'on') === 'off') return false;
+	if (prefs.get('hdbackground', menuDefaults(prefs).hdbackground) === 'off') return false;
 
 	const files = new Map((await unzip(await load())).map(({ path, bytes }) => [path, bytes]));
 	const layout = files.has(HD_LAYOUT) ? parseLayout(files.get(HD_LAYOUT)) : null;
