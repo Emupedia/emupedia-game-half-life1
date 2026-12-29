@@ -256,7 +256,7 @@ test('data is asked for from the data base, and a plain file keeps its target pa
 		show: screen()
 	});
 	await launcher.start('hc');
-	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1616867], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29384945]]);
+	assert.deepEqual(asked, [['./xash3d/valve/extras.pk3', 1616867], ['/emupedia-data-halflife1/animated-title.zip', 246279], ['/emupedia-data-halflife1/hd-background.zip', 3835465], ['/emupedia-data-halflife1/hc.zip', 29410593]]);
 	assert.deepEqual([...started.files.keys()], ['valve/extras.pk3', ...ADDED]);
 });
 
@@ -310,11 +310,11 @@ async function running() {
 	return { engine, raise, stops: () => stops };
 }
 
-// Quit and fatal errors end the engine by throwing Infinity out of its main loop
+// Quit and fatal errors end the engine with an exit (recipe/patches/engine-web-exit.patch), which the runtime reports
 test('the page is told, once, when the game quits or dies', async () => {
 	const run = await running();
-	run.raise('unhandledrejection', { reason: Infinity });
-	run.raise('error', { error: Infinity });
+	run.engine.seen.options.onExit(0);
+	run.engine.seen.options.onExit(1);
 	assert.equal(run.stops(), 1);
 });
 
@@ -373,8 +373,8 @@ test('the saves are told when the engine changes a file', async () => {
 
 test('the page is told the game stopped only after the saves are stored', async () => {
 	const saves = fakeSaves();
-	const { target, stops } = await runningWith(saves);
-	target.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: Infinity }));
+	const { engine, stops } = await runningWith(saves);
+	engine.seen.options.onExit(0);
 	await tick();
 	assert.deepEqual(saves.log, [['flush']]);
 	assert.equal(stops(), 0);
@@ -427,9 +427,9 @@ test('when the page is hidden or left, the engine writes its settings and they a
 });
 
 test('a game that has stopped has its settings kept once, and is not asked again', async () => {
-	const { log, raise } = await runningWithSettings();
+	const { engine, log, raise } = await runningWithSettings();
 	log.length = 0;
-	raise('unhandledrejection', { reason: Infinity });
+	engine.seen.options.onExit(0);
 	raise('pagehide');
 	assert.deepEqual(log, [['keep', true], ['stopped']]);
 });

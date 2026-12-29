@@ -98,3 +98,13 @@ test('the older picture is put behind the menu only where the HD background is n
 	assert.deepEqual(await paint({ zip: entries({ tiles: ['a'] }) }), [false, true]);
 	assert.deepEqual(await paint({ load: async () => { throw new Error('Download failed'); } }), [false, true]);
 });
+
+test('with the software renderer the older picture is behind the menu until the player turns HD backgrounds on', async () => {
+	const paint = async (kept) => {
+		const classes = new Set();
+		const shown = await paintBackground({ classList: { add: (name) => classes.add(name) } }, { canvas: fakeCanvas(), prefs: { get: (name, dflt) => kept[name] ?? dflt }, ImageDataCtor: FakeImageData, load: async () => Uint8Array.of(9), unzip: async () => entries() });
+		return [shown, classes.has('old-picture')];
+	};
+	assert.deepEqual(await paint({ renderer: 'soft' }), [false, true]);
+	assert.deepEqual(await paint({ renderer: 'soft', hdbackground: 'on' }), [true, false]);
+});

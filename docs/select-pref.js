@@ -29,8 +29,8 @@ export function bindSelectPref({ prefs, key, fallback, normalize, select, say })
  * The same for a switch: a button of the settings model whose aria-pressed is the state, which the game bar shows as a switch and clicks (the shell's toggleRow). The kept values are `on`
  * and `off`: normalize(value) says which one a value means; the button starts at what the prefs kept, and a click turns it, keeps what it turned to and tells the engine at once.
  */
-export function bindTogglePref({ prefs, key, normalize, button, say, on = 'on', off = 'off' }) {
-	const kept = () => normalize(prefs.get(key, on));
+export function bindTogglePref({ prefs, key, normalize, button, say, on = 'on', off = 'off', fallback = on }) {
+	const kept = () => normalize(prefs.get(key, fallback));
 	const state = () => (button.getAttribute('aria-pressed') === 'true' ? on : off);
 	if (button) {
 		button.setAttribute('aria-pressed', String(kept() === on));

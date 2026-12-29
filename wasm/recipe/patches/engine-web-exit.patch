@@ -1,0 +1,22 @@
+The browser build has no setjmp to go back to (Host_Main returns once it has set its loop), so the longjmp of Host_ExitInMain had nowhere to land. Emscripten 6 throws its own
+EmscriptenSjLj for that, which the page does not know for the end of the game: Quit left a black page, and the half shut down engine died of a double free (cmd.c). The engine ends
+with an exit, which the runtime reports to the page (Module.onExit).
+
+diff --git a/engine/common/host.c b/engine/common/host.c
+index 5920a8c..98ed8cb 100644
+--- a/engine/common/host.c
++++ b/engine/common/host.c
+@@ -56,7 +56,13 @@ non-zero value will immediately return from it with `error_on_exit`.
+ */
+ void Host_ExitInMain( void )
+ {
++#if XASH_EMSCRIPTEN
++	// Host_Main returns once it has set its loop, so there is no jmp_buf to go back to: the longjmp only threw out of whatever had called, and the engine stayed half shut down.
++	// An exit ends the loop, and the runtime reports it to the page (Module.onExit), which goes back to its menu
++	emscripten_force_exit( error_on_exit );
++#else
+ 	longjmp( return_from_main_buf, 1 );
++#endif
+ }
+ 
+ #ifdef XASH_ENGINE_TESTS

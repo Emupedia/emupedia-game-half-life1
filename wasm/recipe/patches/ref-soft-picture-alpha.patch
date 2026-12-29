@@ -1,0 +1,227 @@
+See-through drawing of the 2D side (the soft glows of the menu's title, what a dialog darkens) was blended with 3 bits of alpha and only the high bits of the colours, which drew
+hard rings and tinted what was darkened by the low bits of one side. A 2D picture's whole alpha is kept now, and pictures and fills are blended in 5-6-5.
+
+diff --git a/ref/soft/r_context.c b/ref/soft/r_context.c
+index 92a619b..86616a4 100644
+--- a/ref/soft/r_context.c
++++ b/ref/soft/r_context.c
+@@ -45,7 +45,10 @@ static void GAME_EXPORT CL_FillRGBA( int rendermode, float _x, float _y, float _
+ {
+ 	vid.rendermode = rendermode;
+ 	_TriColor4ub( r, g, b, a );
+-	Draw_Fill( _x, _y, _w, _h );
++	if( rendermode == kRenderTransAdd )
++		Draw_Fill( _x, _y, _w, _h );
++	else
++		Draw_FillBlended( _x, _y, _w, _h, a );
+ }
+ 
+ static void Mod_BrushUnloadTextures( model_t *mod )
+diff --git a/ref/soft/r_draw.c b/ref/soft/r_draw.c
+index e50d655..d9826d2 100644
+--- a/ref/soft/r_draw.c
++++ b/ref/soft/r_draw.c
+@@ -30,6 +30,90 @@ void R_GetTextureParms( int *w, int *h, int texnum )
+ 		*h = glt->srcHeight;
+ }
+ 
++// A pixel of this renderer keeps a colour's 5-6-5 bits apart, three, three and two of them high and the rest low (GL_UploadTexture). Tables take it to 5-6-5 and back, to blend it there:
++// the blend maps know 8 levels of alpha and only the high bits, which drew the soft glows of the menu's title as hard rings, and tinted what a dialog darkens, by the low bits of one side
++static uint16_t pic_to565[65536], pic_from565[65536];
++
++static void R_BuildPicTables( void )
++{
++	for( uint p = 0; p < 65536; p++ )
++	{
++		uint hi = p >> 8, lo = p & 0xff;
++		uint r = (( hi >> 5 ) & 7 ) << 2 | GET_BIT( lo, 5 ) << 1 | GET_BIT( lo, 2 );
++		uint g = (( hi >> 2 ) & 7 ) << 3 | GET_BIT( lo, 7 ) << 2 | GET_BIT( lo, 4 ) << 1 | GET_BIT( lo, 1 );
++		uint b = ( hi & 3 ) << 3 | GET_BIT( lo, 6 ) << 2 | GET_BIT( lo, 3 ) << 1 | GET_BIT( lo, 0 );
++
++		pic_to565[p] = r << 11 | g << 5 | b;
++	}
++
++	for( uint c = 0; c < 65536; c++ )
++	{
++		uint r = c >> 11, g = ( c >> 5 ) & 63, b = c & 31;
++		uint hi = ( r >> 2 ) << 5 | ( g >> 3 ) << 2 | b >> 3;
++		uint lo = MOVE_BIT( r, 1, 5 ) | MOVE_BIT( r, 0, 2 ) | MOVE_BIT( g, 2, 7 ) | MOVE_BIT( g, 1, 4 ) | MOVE_BIT( g, 0, 1 ) | MOVE_BIT( b, 2, 6 ) | MOVE_BIT( b, 1, 3 ) | MOVE_BIT( b, 0, 0 );
++
++		pic_from565[c] = hi << 8 | lo;
++	}
++}
++
++static void R_NeedPicTables( void )
++{
++	static qboolean built;
++
++	if( !built )
++	{
++		R_BuildPicTables();
++		built = true;
++	}
++}
++
++// a 5-6-5 colour mixed into a pixel of the picture, a of 32 parts of it
++static inline pixel_t R_MixPixel( uint src, pixel_t screen, uint a )
++{
++	// (red and blue, and green, apart in 32 bits, so that the three are mixed at once; each is rounded to its nearest step, 16 of 32 parts added to all three: green has twice the
++	// steps of red and blue, so rounding down took more from those and tinted what was darkened green)
++	uint s = ( src | src << 16 ) & 0x07e0f81f, d = pic_to565[screen];
++
++	d = ( d | d << 16 ) & 0x07e0f81f;
++	d = (((( s - d ) * a + 0x02008010 ) >> 5 ) + d ) & 0x07e0f81f;
++
++	return pic_from565[( d | d >> 16 ) & 0xffff];
++}
++
++// a picture blended by its own alpha, where it has one, and by the colour's, 33 levels of it
++static void R_DrawPicBlended( int x, int y, int w, int h, int height, int skip, int s1, int t1, int s2, int t2, image_t *pic )
++{
++	R_NeedPicTables();
++
++	qboolean tinted = vid.color != COLOR_WHITE;
++	uint tint = pic_to565[vid.color], tr = tint >> 11, tg = ( tint >> 5 ) & 63, tb = tint & 31;
++	uint fstep = (( s2 - s1 ) << 16 ) / w;
++
++	for( int v = 0; v < height; v++ )
++	{
++		pixel_t *dest = vid.buffer + ( y + v ) * vid.rowbytes + x;
++		uint sv = ( skip + v ) * ( t2 - t1 ) / h + t1;
++		const pixel_t *source = pic->pixels[0] + sv * pic->width + s1;
++		const byte *alpha = pic->alpha8 ? pic->alpha8 + sv * pic->width + s1 : NULL;
++		uint f = 0;
++
++		for( uint u = 0; u < w; u++, f += fstep )
++		{
++			uint a = (( alpha ? alpha[f >> 16] : 255 ) * vid.alpha * 32 + 892 ) / ( 255 * 7 ); // 0 to 32
++
++			if( a == 0 )
++				continue;
++
++			uint src = pic_to565[source[f >> 16]];
++
++			if( tinted )
++				src = (( src >> 11 ) * tr / 31 ) << 11 | ((( src >> 5 ) & 63 ) * tg / 63 ) << 5 | ( src & 31 ) * tb / 31;
++
++			dest[u] = a < 32 ? R_MixPixel( src, dest[u], a ) : pic_from565[src];
++		}
++	}
++}
++
+ /*
+ =============
+ Draw_StretchPicImplementation
+@@ -76,6 +160,13 @@ static void R_DrawStretchPicImplementation( int x, int y, int w, int h, int s1,
+ 	else
+ 		skip = 0;
+ 
++	// (and an opaque one that is drawn see-through, a menu that fades)
++	if(( pic->alpha8 || ( !pic->alpha_pixels && vid.alpha < 7 )) && vid.rendermode != kRenderTransAdd && vid.rendermode != kRenderScreenFadeModulate )
++	{
++		R_DrawPicBlended( x, y, w, h, height, skip, s1, t1, s2, t2, pic );
++		return;
++	}
++
+ 	if( pic->alpha_pixels )
+ 	{
+ 		buffer = pic->alpha_pixels;
+@@ -211,6 +302,34 @@ void Draw_Fill( int x, int y, int w, int h )
+ 	}
+ }
+ 
++// a see-through fill (what a dialog darkens behind it), with the whole of its alpha, a of 255, and in all the bits of the colours
++void Draw_FillBlended( int x, int y, int w, int h, int a )
++{
++	uint parts = ( bound( 0, a, 255 ) * 32 + 127 ) / 255;
++
++	if( x < 0 )
++		w += x, x = 0;
++	if( y < 0 )
++		h += y, y = 0;
++	w = Q_min( w, vid.width - x );
++	h = Q_min( h, vid.height - y );
++
++	if( w <= 0 || h <= 0 || parts == 0 )
++		return;
++
++	R_NeedPicTables();
++
++	uint src = pic_to565[vid.color];
++
++	for( int v = 0; v < h; v++ )
++	{
++		pixel_t *dest = vid.buffer + ( y + v ) * vid.rowbytes + x;
++
++		for( int u = 0; u < w; u++ )
++			dest[u] = parts < 32 ? R_MixPixel( src, dest[u], parts ) : vid.color;
++	}
++}
++
+ /*
+ =============
+ GL_UpdateTexture
+diff --git a/ref/soft/r_image.c b/ref/soft/r_image.c
+index ecd272e..8c077c9 100644
+--- a/ref/soft/r_image.c
++++ b/ref/soft/r_image.c
+@@ -254,6 +254,15 @@ static qboolean GL_UploadTexture( image_t *tex, rgbdata_t *pic )
+ 		if( j == 0 && tex->flags & TF_HAS_ALPHA )
+ 			tex->alpha_pixels = (pixel_t *)Mem_Calloc( r_temppool, width * height * sizeof( pixel_t ));
+ 
++		if( j == 0 && tex->alpha8 )
++		{
++			Mem_Free( tex->alpha8 );
++			tex->alpha8 = NULL;
++		}
++
++		if( j == 0 && tex->alpha_pixels && FBitSet( tex->flags, TF_IMAGE ) == TF_IMAGE )
++			tex->alpha8 = (byte *)Mem_Calloc( r_temppool, width * height );
++
+ 		for( uint i = 0; i < height * width; i++ )
+ 		{
+ 			unsigned int r, g, b, major, minor;
+@@ -273,8 +282,14 @@ static qboolean GL_UploadTexture( image_t *tex, rgbdata_t *pic )
+ 			{
+ 				unsigned int alpha = ( data[i * 4 + 3] * 8 / 256 ) << ( 16 - 3 );
+ 				tex->alpha_pixels[i] = ( tex->pixels[j][i] >> 3 ) | alpha;
++				if( tex->alpha8 )
++					tex->alpha8[i] = data[i * 4 + 3];
+ 				if( !sw_noalphabrushes.value && data[i * 4 + 3] < 128 && FBitSet( pic->flags, IMAGE_ONEBIT_ALPHA ))
++				{
+ 					tex->pixels[j][i] = TRANSPARENT_COLOR;         // 0000 0011 0100 1001;
++					if( tex->alpha8 )
++						tex->alpha8[i] = 0;
++				}
+ 			}
+ 
+ 		}
+@@ -467,6 +482,8 @@ static void GL_DeleteTexture( image_t *tex )
+ 			Mem_Free( tex->pixels[i] );
+ 	if( tex->alpha_pixels )
+ 		Mem_Free( tex->alpha_pixels );
++	if( tex->alpha8 )
++		Mem_Free( tex->alpha8 );
+ 
+ 	memset( tex, 0, sizeof( *tex ));
+ }
+diff --git a/ref/soft/r_local.h b/ref/soft/r_local.h
+index afe44bd..3cf62c8 100644
+--- a/ref/soft/r_local.h
++++ b/ref/soft/r_local.h
+@@ -307,6 +307,7 @@ typedef struct image_s
+ 
+ 	pixel_t        *pixels[4];                              // mip levels
+ 	pixel_t        *alpha_pixels;                           // mip levels
++	byte           *alpha8;                                 // a 2D picture's whole alpha, to blend it by (alpha_pixels keeps 3 bits of it)
+ 
+ 	uint           hashValue;
+ 	struct image_s *nextHash;
+@@ -1035,6 +1036,7 @@ void D_FlushCaches( void );
+ // r_draw.c
+ //
+ void Draw_Fill( int x, int y, int w, int h );
++void Draw_FillBlended( int x, int y, int w, int h, int a );
+ 
+ //
+ // r_misc.c

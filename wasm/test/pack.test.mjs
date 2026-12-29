@@ -88,6 +88,7 @@ test('the engine, its libraries, fonts and menu pictures come from the engine bu
 	assert.equal(fs.readFileSync(path.join(out, 'xash3d/valve/extras.pk3'), 'utf8'), 'rebuilt valve/extras.pk3');
 	const rows = fs.readFileSync(report, 'utf8').split('\n');
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-web-exit\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /c2f2ffca/);                    // (the commit of the branch that the engine is)
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-endian-define\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/valve/extras.pk3` |')), /xash-extras 9f5b0179/);
@@ -99,6 +100,7 @@ test('the engine, its libraries, fonts and menu pictures come from the engine bu
 	assert.match(renderer, /ref-webgl-vbo-overbright\.patch/);
 	assert.match(renderer, /ref-webgl-vbo-upstream-fixes\.patch/);
 	assert.match(renderer, /ref-webgl-vbo-default\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-picture-alpha\.patch/);
 	const menu = rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |'));
 	assert.match(menu, /mainui-video-options-webgl\.patch/);
 	assert.match(menu, /mainui-font-blur\.patch/);
