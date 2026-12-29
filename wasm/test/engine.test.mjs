@@ -50,6 +50,15 @@ test('a mod starts with its folder named and its own two game libraries, and lis
 	assert.deepEqual(running.savedGames(), [{ name: 'a', size: 5 }]);
 });
 
+test('Blue Shift starts with its folder and its own two libraries, the server\'s by the name its liblist.gam gives it for Linux', async () => {
+	assert.deepEqual(engineArguments(game('bshift')), ['-windowed', '-console', '-ref', 'webgl2', '-game', 'bshift', '+sv_cheats', '1', '+map', 'ba_tram1']);
+	const engine = fakeEngine();
+	await startEngine({ game: game('bshift'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
+	const { dynamicLibraries, locateFile } = engine.seen.options;
+	assert.deepEqual(dynamicLibraries.filter((name) => /dlls\//.test(name) && !/menu/.test(name)), ['dlls/bshift_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm']);
+	assert.deepEqual(dynamicLibraries.map(locateFile).filter((url) => url.includes('hlsdk')), ['./hlsdk/bshift/dlls/bshift_emscripten_wasm32.wasm', './hlsdk/bshift/cl_dlls/client_emscripten_wasm32.wasm']);
+});
+
 test('the player\'s renderer is the one the engine is started with, and the one library of a renderer that is fetched', () => {
 	assert.deepEqual(engineArguments(game('hc'), { renderer: 'soft' }), ['-windowed', '-console', '-ref', 'soft', '+sv_cheats', '1', '+map', 't0a0']);
 	assert.ok(engineFiles(game('hc'), 'soft').includes('./xash3d/libref_soft.wasm'));

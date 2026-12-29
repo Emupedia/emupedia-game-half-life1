@@ -69,7 +69,7 @@ const ABOUT = `<section class="about-block" data-about="game">
   <img class="about-logo" src="images/half-life-icon.png" width="88" height="88" alt="Half-Life">
   <h3>Half-Life</h3>
   <p>A first-person shooter made by Valve and published by Sierra in 1998. You play Gordon Freeman, a scientist at the Black Mesa Research Facility, where an experiment goes wrong and something comes through.</p>
-  <p>This page runs Xash3D FWGS, a free engine for it, compiled to WebAssembly: Retail, the Hazard Course tutorial, and the demos of Uplink, Day One and Opposing Force. Its game files are downloaded once, and they and your settings stay in this browser.</p>
+  <p>This page runs Xash3D FWGS, a free engine for it, compiled to WebAssembly: Retail, Blue Shift, the Hazard Course tutorial, and the demos of Uplink, Day One and Opposing Force. Its game files are downloaded once, and they and your settings stay in this browser.</p>
   <p>The HD backgrounds and the animated game title of the game's menu are from the Half-Life 25th anniversary update. The Menu appearance list of the Game section of these settings switches them off, and chooses how the menu draws its buttons and headings: with fonts or with bitmaps.</p>
   <p>The engine is free software; Half-Life, its name and its files are Valve's.</p>
 </section>`;

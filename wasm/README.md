@@ -51,7 +51,7 @@ node wasm/mouse-check.mjs            # one-time, when web/mouse-rows.js or the g
 node wasm/controls-check.mjs         # one-time, when web/gamepad-rows.js, web/game-rows.js, the engine patch recipe/patches/engine-cvar-export.patch or the game bar's Controls change: the four lists, Gamepad controls and the Game section's Crosshair and Auto-aim on the real engine (--data=<folder>, --keep=<folder>)
 node wasm/touch-check.mjs             # one-time, when web/touch-rows.js, web/settings.js, web/app.js or the engine build change: the game bar's touch settings on the real engine, kept across a reload, and a picture of the game's own Touch options screen (--data=<folder>, --keep=<folder>)
 node wasm/roundtrip-check.mjs          # one-time, when export, import or the saved games' storage change: an export from one Chrome profile imported into another, on the real engine (--data=<folder>, --keep=<folder>)
-node wasm/build.mjs                    # build the engine and the game libraries (engine, hlsdk, opfor; see Building the engine and the game libraries)
+node wasm/build.mjs                    # build the engine and the game libraries (engine, hlsdk, opfor, bshift; see Building the engine and the game libraries)
 node wasm/pack-web.mjs                 # write docs/ from what build.mjs built
 node wasm/serve.mjs                    # http://127.0.0.1:8123/emupedia-game-half-life1/ ; --port=, --data=
 ```
@@ -83,6 +83,10 @@ The demo is a mod: an entry of `web/games.js` with a `folder` (`gearbox`). The e
 The demo's own files are all it has: the grapple, the displacer, the sniper rifle and the penguin have no models or sounds in it (`impulse 101` hands them out bare).
 
 `node wasm/build.mjs opfor` builds the two libraries from the `opfor` branch of hlsdk-portable, at the commit that `recipe/versions.env` names (the checkout has to have the branch).
+
+## Blue Shift
+
+The full game, a mod of the same kind: an entry of `web/games.js` with the `folder` `bshift`, which loads `hl1.zip` and `bshift.zip`. Its server library is `bshift`, the name that its `liblist.gam` gives for Linux, which is the one the engine reads on the web. `bshift.zip` is made from the `bshift` folder of an installed copy: without its libraries, saved games, personal settings, driver files and music, and without the files that are byte for byte those of the Half-Life archives (the engine takes what a mod lacks from the base game), with one file added that the game asks for and those archives lack, `sound/plats/vehicle_ignition.wav`. Its maps have two of their lumps swapped, which the engine knows. `node wasm/build.mjs bshift` builds the two libraries from the `bshift` branch of hlsdk-portable, at the commit that `recipe/versions.env` names.
 
 ## Saved games and settings
 
@@ -274,7 +278,7 @@ copies as a folder. `web/shell-config.js` adds the page's own row (Esc is the ga
 
 ## Game data
 
-None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`), which needs `animated-title.zip`, `hd-background.zip`, `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `opfor.zip` and `media/`. The sizes and SHA-256 hashes in
+None belongs here. The page loads its game data from `DATA_BASE` (`web/games.js`), which needs `animated-title.zip`, `hd-background.zip`, `hc.zip`, `uplink.zip`, `dayone.zip`, `hl1.zip`, `hl1maps.zip`, `opfor.zip`, `bshift.zip` and `media/`. The sizes and SHA-256 hashes in
 `web/games.js` must be those of the files: change both together, or the page rejects the download. `node wasm/check-data.mjs` says whether they do.
 
 ## Publishing
@@ -288,7 +292,7 @@ releases. In a new fork it starts by itself with the first push that adds a work
 ## Building the engine and the game libraries
 
 ```bash
-node wasm/build.mjs                 # all three: engine, hlsdk (Half-Life's game libraries), opfor
+node wasm/build.mjs                 # all four: engine, hlsdk (Half-Life's game libraries), opfor, bshift
 node wasm/build.mjs engine          # or one of them; --jobs=<n> (half of the processors, for compiling and linking), --work=<folder>, --engine-source=<folder>, --skip-patch=<names>
 node wasm/pack-web.mjs
 ```

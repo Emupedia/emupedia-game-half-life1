@@ -96,9 +96,10 @@ function folder(files, content) {
 }
 function packWith(options) {
 	pack({
-		rebuilt: folder(ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor), (from) => `rebuilt ${from}`),
+		rebuilt: folder(ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor && !f.bshift), (from) => `rebuilt ${from}`),
 		hlsdk: folder(ENGINE_FILES.filter((f) => f.hlsdk), (from) => `hlsdk ${from}`),
 		opfor: folder(ENGINE_FILES.filter((f) => f.opfor), (from) => `opfor ${from}`),
+		bshift: folder(ENGINE_FILES.filter((f) => f.bshift), (from) => `bshift ${from}`),
 		...options
 	});
 }
