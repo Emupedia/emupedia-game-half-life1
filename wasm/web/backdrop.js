@@ -1,6 +1,6 @@
 // The background of the page's menu: the HD background of the game's own menu (hd-background.js), the wide picture of the Half-Life 25th anniversary update, painted tile by tile onto a canvas
-// that the style sheet shows behind the menu. It is the same hd-background.zip that a game starts with, so the browser keeps it from here for the game. Until it is there, and when the
-// player has turned HD background Off in the game bar, the page's older picture (images/bg.png) is behind the menu.
+// that the style sheet shows behind the menu. It is the same hd-background.zip that a game starts with, so the browser keeps it from here for the game. Until it is there the older picture
+// (images/bg.png), which is the middle of this one, is behind the menu just where this one will have it; where this one is not to be, the older one covers the window (paintBackground).
 
 import { HD_LAYOUT, parseLayout } from './hd-background.js';
 import { decodeTga } from './tga.js';
@@ -27,6 +27,13 @@ export async function showBackdrop({ canvas, prefs, load, unzip, ImageDataCtor =
 	}
 	canvas.classList.add('ready');
 	return true;
+}
+
+/** showBackdrop, and where it does not paint (Off, not whole, not to be had) root gets the class `old-picture`, with which the older picture covers the window. Answers whether it painted. */
+export async function paintBackground(root, options) {
+	const shown = await showBackdrop(options).catch(() => false);
+	if (!shown) root.classList.add('old-picture');
+	return shown;
 }
 
 /** Hides the canvas and gives its memory back (a picture of 3840 x 1600 is 24 MB): the game has the screen now. */

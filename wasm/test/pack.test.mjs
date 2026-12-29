@@ -30,7 +30,8 @@ function fakeFolder(files, content) {
 const fakeHlsdk = () => fakeFolder(ENGINE_FILES.filter((f) => f.hlsdk), (from) => `hlsdk ${from}`);
 const fakeOpfor = () => fakeFolder(ENGINE_FILES.filter((f) => f.opfor), (from) => `opfor ${from}`);
 const fakeBshift = () => fakeFolder(ENGINE_FILES.filter((f) => f.bshift), (from) => `bshift ${from}`);
-const engineFilesOfBuild = ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor && !f.bshift);
+const fakeBots = () => fakeFolder(ENGINE_FILES.filter((f) => f.bots), (from) => `bots ${from}`);
+const engineFilesOfBuild = ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor && !f.bshift && !f.bots);
 const fakeRebuilt = () => fakeFolder(engineFilesOfBuild, (from) => `rebuilt ${from}`);
 // a stand-in for the shell's web/ folder: an entry, its style sheet and nothing else
 function fakeShell() {
@@ -39,7 +40,7 @@ function fakeShell() {
 	fs.writeFileSync(path.join(dir, 'style.css'), 'body {}\n');
 	return dir;
 }
-const build = () => ({ rebuilt: fakeRebuilt(), hlsdk: fakeHlsdk(), opfor: fakeOpfor(), bshift: fakeBshift(), shell: fakeShell() });
+const build = () => ({ rebuilt: fakeRebuilt(), hlsdk: fakeHlsdk(), opfor: fakeOpfor(), bshift: fakeBshift(), bots: fakeBots(), shell: fakeShell() });
 
 const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
 	.filter((e) => e.isFile())
@@ -130,6 +131,23 @@ test('the Blue Shift libraries come from their own build, and a changed one stop
 	assert.match(fs.readFileSync(report, 'utf8').split('\n').find((line) => line.startsWith('| `hlsdk/bshift/dlls/')), /branch bshift at 8cffc250/);
 	fs.writeFileSync(path.join(builds.bshift, 'bshift/dlls/bshift_emscripten_wasm32.wasm'), 'tampered');
 	assert.throws(() => pack({ ...builds, out, report }), /bshift_emscripten_wasm32\.wasm does not match/);
+});
+
+test('the menu\'s pictures of the entries are listed as taken from the games, not as the old page\'s', () => {
+	const out = path.join(temp(), 'docs'), report = path.join(temp(), 'published-files.md');
+	pack({ ...build(), out, report });
+	const row = (file) => fs.readFileSync(report, 'utf8').split('\n').find((line) => line.startsWith(`| \`${file}\` |`));
+	assert.match(row('images/entries/hc.jpg'), /a picture taken from the game/);
+	assert.match(row('images/bg.png'), /old Emupedia page/);
+});
+
+test('the server library with bots comes from its own build, beside the game libraries that Deathmatch shares with Half-Life', () => {
+	const builds = build(), out = path.join(temp(), 'docs'), report = path.join(temp(), 'r.md');
+	pack({ ...builds, out, report });
+	assert.equal(fs.readFileSync(path.join(out, 'hlsdk/bots/dlls/bot_emscripten_wasm32.wasm'), 'utf8'), 'bots valve/dlls/bot_emscripten_wasm32.wasm');
+	assert.match(fs.readFileSync(report, 'utf8').split('\n').find((line) => line.startsWith('| `hlsdk/bots/')), /emscripten-bots at 2a77b4b1.*game-patches\/bots/);
+	fs.writeFileSync(path.join(builds.bots, 'valve/dlls/bot_emscripten_wasm32.wasm'), 'tampered');
+	assert.throws(() => pack({ ...builds, out, report }), /bot_emscripten_wasm32\.wasm does not match/);
 });
 
 test('a changed binary stops the pack and leaves the output alone', () => {

@@ -4,7 +4,7 @@ import { DATA_BASE, ENGINE_EXTRAS, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, s
 
 const game = (id) => GAMES.find((g) => g.id === id);
 
-test('the menu has the old five entries with their maps, and Opposing Force and Blue Shift after Retail', () => {
+test('the menu has the old five entries with their maps, and Opposing Force and Blue Shift after the full game', () => {
 	assert.deepEqual(GAMES.map((g) => [g.id, g.map]), [['hc', 't0a0'], ['uplink', 'hldemo1'], ['dayone', 'c0a0'], ['hl1', 'c0a0'], ['opfor', 'of0a0'], ['bshift', 'ba_tram1'], ['hldm', 'crossfire']]);
 	assert.equal(game('hc').title, 'Half-Life: Hazard Course (Tutorial)');
 	assert.equal(DATA_BASE, '/emupedia-data-halflife1/');
@@ -46,17 +46,29 @@ test('size labels are decimal megabytes', () => {
 	assert.equal(sizeLabel(totalBytes(game('hl1'))), '176.0 MB');
 });
 
-test('hldm is disabled, the other six are not', () => {
-	assert.equal(game('hldm').disabled, 'Multiplayer is coming later');
-	assert.deepEqual(GAMES.filter((g) => !g.disabled).map((g) => g.id), ['hc', 'uplink', 'dayone', 'hl1', 'opfor', 'bshift']);
+test('every entry can be started', () => {
+	assert.deepEqual(GAMES.filter((g) => g.disabled), []);
+});
+
+// Deathmatch is Half-Life's own data and client, with a server library that has bots in it: a server of eight places, and the bot.cfg that the library reads, which adds three. It runs bot.cfg on the
+// server's first frame, and a bot added before the player has joined breaks the player's connection ("Server use invalid protocol"): hence the pause first
+test('Deathmatch is a match against bots on a server of its own', () => {
+	const dm = game('hldm');
+	assert.equal(folderOf(dm), 'valve');
+	assert.equal(dm.title, 'Half-Life: Deathmatch (Bots)');
+	assert.equal(dm.libraries, 'bots');
+	assert.deepEqual(dm.args, ['+maxplayers', '8', '+deathmatch', '1']);
+	assert.deepEqual(dm.writes, { 'valve/bot.cfg': 'pause 5\naddbot\naddbot\naddbot\n' });
+	assert.deepEqual(dm.files.map((f) => f.url), ['animated-title.zip', 'hd-background.zip', 'hldm.zip', 'hldm-bots.zip']); // (the sounds that the bots ask for and hldm.zip, the old page's too, lacks)
 });
 
 // the page's menu is made as the game's own: a short name, the first letter of which that no name before it has is its hotkey, and a few words beside it (landing-menu.js)
 test('every entry has the short name that the menu shows and a few words about it, and the title says both', () => {
 	assert.deepEqual(GAMES.map((g) => [g.id, g.name, g.about]), [
-		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Retail', 'The full game'], ['opfor', 'Opposing Force', 'The demo'], ['bshift', 'Blue Shift', 'The full game'], ['hldm', 'Deathmatch', 'Multiplayer']
+		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Half-Life', 'The full game'], ['opfor', 'Opposing Force', 'The demo'], ['bshift', 'Blue Shift', 'The full game'], ['hldm', 'Deathmatch', 'Against bots']
 	]);
-	for (const g of GAMES) assert.ok(g.title.startsWith('Half-Life: ') && g.title.includes(g.name), g.id);
+	// (the full game is the series itself: its title and its name are that)
+	for (const g of GAMES) assert.ok(g.name === 'Half-Life' ? g.title === g.name : g.title.startsWith('Half-Life: ') && g.title.includes(g.name), g.id);
 });
 
 // the sound of a button of the game's menu, valve/sound/common/launch_select2.wav of Retail, is a loose file of the data's folder, named by what it is

@@ -22,7 +22,7 @@ export function hotkeysOf(names) {
  * The list item of an entry: { id, name, note?, disabled? } (disabled: the reason, an entry that cannot be started), hotkey as hotkeysOf makes it (or null). document: the page's.
  * <li><button data-id data-text aria-keyshortcuts><span class="soft" aria-hidden>Name</span><span class="name">N<span class="hot">a</span>me</span></button><span class="note">…</span></li>
  */
-export function menuItem(document, { id, name, note = '', disabled = '' }, hotkey) {
+export function menuItem(document, { id, name, note = null, disabled = '' }, hotkey) {
 	const span = (className, text) => {
 		const element = document.createElement('span');
 		element.className = className;
@@ -48,8 +48,37 @@ export function menuItem(document, { id, name, note = '', disabled = '' }, hotke
 
 	const item = document.createElement('li');
 	item.append(button);
-	if (note) item.append(span('note', note));
+	if (note !== null) item.append(span('note', note)); // (an empty one keeps the place for words that come later: writeNotes)
 	return item;
+}
+
+/** Writes what is said beside each entry once, when the sizes named in it are known, so that no size is said and then another: sizes is a promise of one number an entry, say(index, size) the
+ *  words; where the sizes cannot be had each is said with 0. */
+export function writeNotes(notes, sizes, say) {
+	const write = (known) => notes.forEach((note, index) => { note.textContent = say(index, known[index] ?? 0); });
+	return sizes.then(write, () => write([]));
+}
+
+/** Shows beside the menu the picture of the entry that the cursor is on or that has the keyboard's focus, the last of the two that came: items are the menu's list items, picture an img,
+ *  urlOf(index) the address of an entry's picture. */
+export function bindPictures(items, picture, urlOf) {
+	let shown = -1;
+	const show = (index) => {
+		shown = index;
+		if (picture.getAttribute('src') !== urlOf(index)) picture.setAttribute('src', urlOf(index));
+		picture.classList.add('shown');
+	};
+	const hide = (index) => {
+		if (shown !== index) return;
+		shown = -1;
+		picture.classList.remove('shown');
+	};
+	items.forEach((item, index) => {
+		for (const [come, go] of [['pointerenter', 'pointerleave'], ['focusin', 'focusout']]) {
+			item.addEventListener(come, () => show(index));
+			item.addEventListener(go, () => hide(index));
+		}
+	});
 }
 
 /** The id of the entry that a key press chooses: a hotkey with nothing held down (and not a repeat, and not while a field is being typed in), or null. entries: [{ id, key }]. */

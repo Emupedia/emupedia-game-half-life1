@@ -94,6 +94,7 @@ export function createLauncher({ games, load, unzip, start, show, forget = async
 				addAnimatedTitle(files);
 				addHdBackground(files);
 				dropMissingTraining(files);
+				for (const [path, text] of Object.entries(game.writes ?? {})) files.set(path, new TextEncoder().encode(text)); // the entry's own files (games.js)
 				if (save) files.set(`${folder}/save/${RESTART_SAVE}.sav`, save);
 				show.status('Starting…');
 				show.waiting();

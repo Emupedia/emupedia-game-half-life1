@@ -1,25 +1,34 @@
 /* The look of the page's menu, made after the menu of the game itself (the engine's mainui, with the Half-Life 25th anniversary update's HD background and animated title): the HD
-   background (backdrop.js) over the whole window, the title and the entries in the game menu's font, colour and glow. The old Emupedia page's picture (images/bg.png) is behind it
-   until the HD one is painted, and when the player has turned HD background Off. */
+   background (backdrop.js) over the whole window, the title and the entries in the game menu's font, colour and glow. The old Emupedia page's picture (images/bg.png) is behind it:
+   it is there first, just where the HD one has it, and alone when the HD one is not to be. */
 
 /* the menu's font is the game menu's own (Fira Sans, gfx/fonts of the engine's extras.pk3), under a name of the page's own so that no other Fira Sans can take its place */
 @font-face {
 	font-family: 'Half-Life Menu';
 	src: url(fonts/FiraSans-Regular.ttf) format('truetype');
-	font-display: swap;
+	font-display: block;
 }
 
 /* the notes beside the entries are in the font that the game's menu says what a button does in (the engine's Tahoma, gfx/fonts/tahoma.ttf of its extras.pk3, which is Wine's) */
 @font-face {
 	font-family: 'Half-Life Console';
 	src: url(fonts/tahoma.ttf) format('truetype');
-	font-display: swap;
+	font-display: block;
 }
 
 /* the shell's style sheet comes first and sets a colour, a font size and a line height on the page: the menu is as it was without them */
+/* the older picture is the middle of the HD one (4:3, its whole height of 1600, so 2133 of its 3840 across), and is shown where .backdrop draws that part: the HD one (cover, from the top) is 5/9
+   of a wide window's width there, and 4/3 of a tall window's height. The HD one comes over it and nothing moves */
 html {
 	height: 100%;
-	background: #000 url(images/bg.png) no-repeat center / cover;
+	background: #000 url(images/bg.png) no-repeat center top;
+	background-size: max(calc(100vw * 5 / 9), calc(100vh * 4 / 3)) auto;
+}
+
+/* with no HD one to come it covers the window */
+html.old-picture {
+	background-position: center;
+	background-size: cover;
 }
 
 body {
@@ -228,6 +237,25 @@ body {
 
 .container .menu button:disabled .hot::after {
 	background: #7f7f7f;
+}
+
+/* the picture of the entry under the cursor, in the room to the right of the menu: from the first entry down to about the last, as far in from the right as the menu is from the left, less what the
+   title of a window narrower than 16:9 leaves, and never over the words beside the entries (which end about 700 units from the left) */
+.container .picture {
+	position: absolute;
+	top: calc(var(--s) * 368 + var(--yoff));
+	right: calc(var(--s) * 72);
+	width: clamp(0px, calc(100vw - var(--s) * 774), calc(var(--s) * 546));
+	aspect-ratio: 5 / 3;
+	object-fit: cover;
+	border: 1px solid #404040;
+	opacity: 0;
+	transition: opacity 0.25s ease-out;
+	pointer-events: none;
+}
+
+.container .picture.shown {
+	opacity: 1;
 }
 
 /* what the game's menu says each button does: in the console font, grey (uiColorHelp, 160 160 160), 290 units from the button's left, in the middle of its height */

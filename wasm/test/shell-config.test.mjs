@@ -519,6 +519,7 @@ test('About Half-Life is laid out as About Raptor is: its icon, its name, and wh
 	assert.equal(o.stage.about.split('<p>').length - 1, 4);
 	assert.match(o.stage.about, /Opposing Force/);
 	assert.match(o.stage.about, /Blue Shift/);
+	assert.match(o.stage.about, /bots/);
 });
 
 // the number in the game bar is the pictures that the game draws (the shell's native.js counts them), and the bubble of it says so and says what limits it

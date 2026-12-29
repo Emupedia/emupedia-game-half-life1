@@ -8,11 +8,14 @@
 	<title>Half-Life</title>
 	<link rel="icon" href="images/favicon.ico">
 	<link rel="apple-touch-icon" href="images/half-life-logo-180.png">
+	<!-- with HD background Off (the game bar keeps it) the older picture covers the window from the first moment (style.css) -->
+	<script>try { if (localStorage.getItem('half-life.hdbackground') === 'off') document.documentElement.classList.add('old-picture'); } catch {}</script>
 	<!-- the shell's style sheet first: the page's own comes after it and wins where both say something -->
 	<link rel="stylesheet" href="shell/style.css">
 	<link rel="stylesheet" href="style.css">
-	<!-- the menu's font, asked for now so that the entries are not first written in another -->
+	<!-- the menu's two fonts, asked for now so that neither the entries nor the words beside them are first written in another -->
 	<link rel="preload" href="fonts/FiraSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
+	<link rel="preload" href="fonts/tahoma.ttf" as="font" type="font/ttf" crossorigin>
 </head>
 <body>
 	<!-- the gain of the game menu's blurred names (1.25 for the light blur and 3 for the heavy one: the game's weights are the brightening factor squared, 1.56 and 4, and these are what made the
@@ -28,6 +31,8 @@
 		<canvas class="title"></canvas>
 		<div class="logo"></div>
 		<ul class="menu"></ul>
+		<!-- the picture of the entry under the cursor (landing-menu.js): images/entries, taken from the games -->
+		<img class="picture" src="images/entries/hc.jpg" alt="">
 		<progress hidden></progress>
 		<p class="status" role="status"></p>
 		<p class="error" role="alert" hidden></p>

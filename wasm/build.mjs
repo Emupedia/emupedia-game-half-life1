@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Builds what this repository builds from source, with the Emscripten SDK on this computer (emsdk.mjs): the engine, with the patches of recipe/patches, and the two game libraries of each of Half-Life, Opposing
-// Force and Blue Shift. All with one compiler: a library built by one Emscripten need not load into an engine built by another.
+// Force and Blue Shift, and those of the server with bots that Deathmatch plays. All with one compiler: a library built by one Emscripten need not load into an engine built by another.
 //
-//   node wasm/build.mjs [engine] [hlsdk] [opfor] [bshift] [--work=<folder>] [--engine-source=<folder>] [--jobs=<n>] [--skip-patch=<name>[,<name>]]        all four when none is named
+//   node wasm/build.mjs [engine] [hlsdk] [opfor] [bshift] [bots] [--work=<folder>] [--engine-source=<folder>] [--jobs=<n>] [--skip-patch=<name>[,<name>]]        all five when none is named
 //
 // --skip-patch leaves some of the engine's patches out (for comparing builds, see regress.mjs).
 //
-// The results are <work>/patched/dist (the engine), <work>/hlsdk/dist, <work>/opfor/dist and <work>/bshift/dist (the game libraries), each with a SHA256SUMS; wasm/pack-web.mjs reads them. <work> is ../hl1-engine-build beside the repository. The engine's
+// The results are <work>/patched/dist (the engine), <work>/hlsdk/dist, <work>/opfor/dist, <work>/bshift/dist and <work>/bots/dist (the game libraries), each with a SHA256SUMS; wasm/pack-web.mjs reads them. <work> is ../hl1-engine-build beside the repository. The engine's
 // source is this repository itself (what git tracks of it outside wasm/ and docs/, with its submodules; --engine-source takes another tree), and the libraries' is wasm/hlsdk-portable: Half-Life's at the commit that is checked out there, Opposing
 // Force's and Blue Shift's at the ones that recipe/versions.env names. All are copied and never written to. Half of the processors are used, for compiling and for linking, unless --jobs says otherwise.
 
@@ -178,12 +178,15 @@ async function buildEngine({ tool, work, source, versions, jobs, skip }) {
 const hlsdk = path.join(wasm, 'hlsdk-portable');
 const git = (...args) => execFileSync('git', ['-C', hlsdk, ...args], { encoding: 'utf8' }).trim();
 
+/** The patches of a game's own, in the order of their names: recipe/game-patches/<name>/*.patch, none for a game that has no folder there. */
+export const gamePatches = (name, folder = path.join(wasm, 'recipe', 'game-patches', name)) => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((file) => file.endsWith('.patch')).sort().map((file) => path.join(folder, file)) : []);
+
 // a game's two libraries, from one commit of hlsdk-portable, into <work>/<name>/dist
 async function buildGame({ tool, work, name, commit, jobs }) {
 	try {
 		git('cat-file', '-e', `${commit}^{commit}`);
 	} catch {
-		throw new Error(`wasm/hlsdk-portable has no commit ${commit}: fetch it (Opposing Force's is on the opfor branch, Blue Shift's on the bshift branch)`);
+		throw new Error(`wasm/hlsdk-portable has no commit ${commit}: fetch it (Opposing Force's is on the opfor branch, Blue Shift's on the bshift branch, the bots' on a fork's: see recipe/versions.env)`);
 	}
 	const ctx = path.join(work, name), tree = path.join(ctx, 'hlsdk-portable'), dist = path.join(ctx, 'dist');
 	step(`take ${commit.slice(0, 8)} of the game code`);
@@ -192,6 +195,10 @@ async function buildGame({ tool, work, name, commit, jobs }) {
 	git('archive', '-o', path.join(ctx, 'source.tar'), commit);
 	await run('tar', ['-xf', '../source.tar'], { cwd: tree }); // (a relative name: a tar may read "C:" as another computer)
 	fs.rmSync(path.join(ctx, 'source.tar'));
+	for (const patch of gamePatches(name)) {
+		step(`apply game-patches/${name}/${path.basename(patch)}`);
+		await run('git', ['apply', '-p1', patch], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: ctx } }); // (the copy is no repository's)
+	}
 	const header = path.join(ctx, 'build-date.h');
 	fs.writeFileSync(header, dateHeader(Number(git('log', '-1', '--format=%ct', commit))));
 	await waf({ tool, tree, header, jobs });
@@ -204,7 +211,8 @@ const TARGETS = {
 	engine: buildEngine,
 	hlsdk: (options) => buildGame({ ...options, name: 'hlsdk', commit: git('rev-parse', 'HEAD') }),
 	opfor: (options) => buildGame({ ...options, name: 'opfor', commit: options.versions.HLSDK_OPFOR_COMMIT }),
-	bshift: (options) => buildGame({ ...options, name: 'bshift', commit: options.versions.HLSDK_BSHIFT_COMMIT })
+	bshift: (options) => buildGame({ ...options, name: 'bshift', commit: options.versions.HLSDK_BSHIFT_COMMIT }),
+	bots: (options) => buildGame({ ...options, name: 'bots', commit: options.versions.HLSDK_BOTS_COMMIT })
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
