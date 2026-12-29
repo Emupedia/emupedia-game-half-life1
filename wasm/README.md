@@ -313,17 +313,29 @@ Before an engine built another way (another compiler, other options) goes to pla
 node wasm/regress.mjs --data=<folder> --build=published=rev:<commit> --build=speed=site:docs --build=size=work:../hl1-engine-build/size
 ```
 
-A build is a commit's `docs/` (`rev:`), a folder that `build.mjs --work=` wrote into (`work:`, packed for the run) or a site folder (`site:`). A build whose page names an older data file than the one there now gets that version from the data folder's history (`regress/data.mjs`). The suites (`--suites=`, all by default):
+A build is a commit's `docs/` (`rev:`), a folder that `build.mjs --work=` wrote into (`work:`, packed for the run) or a site folder (`site:`). A build whose page names an older data file than the one there now gets that version from the data folder's history (`regress/data.mjs`). To see everything that changed between two engines, not only how fast they are, the design is in `docs/specs/2026-12-28-regression-harness-design.md`; for the move to the June 2026 engine:
+
+```bash
+node wasm/regress.mjs --data=<folder> --build=before=rev:5f99ca6d --build=now=site:docs --expected=wasm/regress/expected-june.json
+```
+
+`--quick` takes two maps of each entry and leaves out the slow suites; `--only=<regular expression>` holds the tour and the transitions to the maps and level changes it names, to look at one again; `--resume` with the same `--out=` goes on with a stopped run; `--expected=` names the differences that are meant, each with its reason, which the report lists apart. The suites (`--suites=`, all by default):
 
 - **static**: the modules' sizes as downloaded, the functions the page calls, no names of folders of the computer that built them.
 - **boot**: every entry starts and says nothing that the baseline does not; the game goes on while a demo is recorded and with a frame rate limit.
+- **console**: the console's variables with their values, and its commands.
 - **maps**: every map of every entry loads, runs 40 fixed steps and is frozen: the same picture as the baseline's (`--maps=<n>` takes the first few, for a quick look).
 - **determinism**: the same scripted play, run by the engine as it starts, at a fixed step, the random numbers seeded alike (the page's clock held) and the frame clock moving one step a frame, with no sound, ends in the same saved game, byte for byte.
 - **saves**: saved games made by one build load in the other, where the player stood.
 - **speed**: 1100 frames of the same scripted play on five maps, timed in each build in turn, in a changing order, when the computer is quiet (`--rounds=`, `--quiet=`): a candidate fails when the whole 95% interval is more than 5% slower.
-- **sound**: a scene's sound is about as loud as the baseline's.
+- **tour**: every map in a fresh start with the same script, no sound, a fixed time step and a held clock: the saved game's entities field by field (positions within 2 units, health within 1, times left out), the models and textures loaded, pictures to four sides in the WebGL and the software renderer, and what each build makes of the baseline's saved game. A difference that the baseline also has against itself with another random seed (a monster's choice of animation, where a cockroach runs) is set aside as chance; a creature's field that chance changes anywhere in the run is a warning, not a failure, where it differs.
+- **transitions**: every level change the maps define, taken with weapons in hand: the map arrived at, and what is in it. Where the game itself stops both builds the same way (a map with no way back for the landmark, a player killed on arriving), that is the data's or the script's, and the change is skipped with the reason; the tour does the same with a map that kills the player where they start.
+- **moves**: walking, strafing, turning, jumping and crouching; every weapon fired; a grenade at the player's feet.
+- **menus**: a picture of every menu screen.
+- **carryover**: settings, key bindings, a saved game and the page's own settings written by the baseline, read by the candidate at the same address.
+- **sound**: a scene's sound is about as loud as the baseline's and loads the same sounds, counting a difference only if replays of both builds with other seeds show it too.
 - **checks**: the one-time checks of the patched parts, on each candidate.
 
-A difference in a picture or a saved game is tried against the baseline again before it counts. The report (`report.md`, `results.json`, the differing pictures, the checks' logs) goes to `../hl1-engine-build/regress/`. A full run takes hours and needs a computer doing little else.
+A difference in a picture or a saved game is tried against the baseline again before it counts. The report (`report.md`, `changes.html` with the differing pictures side by side, `results.json`, the checks' logs) goes to `../hl1-engine-build/regress/`. A full run takes overnight and needs a computer doing little else.
 
 `recipe/build-wasm.sh`, `recipe/dockerfiles/` and `recipe/README.md` are the record of how the published 1.2.2 package was built (in containers, with the older SDKs named there). Nothing here runs them, and a build by `build.mjs` does not give that package's bytes.

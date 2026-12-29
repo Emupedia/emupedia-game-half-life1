@@ -1,0 +1,160 @@
+// What the harness's suites share: the engine scripts' common lines, the reading of what a script printed, and the running of one visit in a browser that may have to be started again.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { openBrowser } from './browser.mjs';
+import { kindOf, withoutNoise } from './compare.mjs';
+import { applyExpected } from './expected.mjs';
+
+export const waits = (n) => Array(n).fill('wait');
+// a `map` or a `load` typed while a game runs has the console down for the load, and under the harness's held clock its backdrop takes many seconds to slide away
+export const CONSOLE_AWAY = 'scr_conspeed 10000000';
+export const complaint = (line) => /error|could ?n.t|could not|missing|not found|failed|Host_|warning|Assert/i.test(line);
+export const serious = (line) => /Host_Error|Sys_Error|Aborted|out of memory|bad edict|Error:|could not load|failed to load/i.test(line);
+
+// a map, and a saved game, take frames to come up before anything can be done with them
+export const COMING = 60;
+
+/** The start of a script that begins a game: the entry's own map is let come up first, and from then every frame is the same length. (`pause` turns the pause on and off: there is no unpause.) */
+export const settle = (map) => [...waits(100), 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(COMING)];
+
+// frames after `map` at which there is a player to give god mode to
+const SPAWNED = 15;
+
+/** `settle`, with god mode on as soon as the map's player is there: who is shot while a map comes up is chance, and a dead player cannot be saved. */
+export function unhurt(map) {
+	const lines = settle(map);
+	lines.splice(lines.length - COMING + SPAWNED, 0, 'god');
+	return lines;
+}
+
+/** Whether a thing is one of those asked for: all of them without `only`, a regular expression. */
+export function picker(only) {
+	const wanted = only && new RegExp(only);
+	return (name) => !wanted || wanted.test(name);
+}
+
+/** Lines that print `command`'s output between two marks. */
+export const marked = (name, command) => [`echo regress-${name}`, command, `echo regress-${name}-end`];
+export function between(lines, name) {
+	const from = lines.findIndex((line) => line.trim().endsWith(`regress-${name}`)), to = lines.findIndex((line) => line.trim().endsWith(`regress-${name}-end`));
+	return from < 0 || to < 0 ? [] : lines.slice(from + 1, to);
+}
+
+/** Whether the expected differences do not explain all of these: only then is it worth the time to see whether the baseline repeats them. */
+export const unexplained = (ctx, suite, name, diffs) => diffs.length > 0 && applyExpected([{ suite, name, build: '', status: 'fail', diffs }], ctx.expected ?? [])[0].status !== 'expected';
+
+// the engine seeds its random numbers from the clock, which the harness holds: the baseline again with other seeds (and at last with the same one, for what is not the same twice at all) shows what
+// comes out differently by chance alone (a monster's choice of idle animation, where a cockroach runs), and that is set aside. A build that draws one random number more than another differs in just these
+export const CHANCE = [1, 2, 3, 4, 0];
+
+/** Whether another replay is worth its time: nothing shown yet, or something left that is not a creature's (the whole run judges those, analyze.mjs likelyChance). */
+export const stillOpen = (ctx, suite, name, left, replays) => unexplained(ctx, suite, name, left) && (!replays || left.some((diff) => !/^monster_/.test(diff.classname)));
+
+/** Each kind of difference once. */
+export const kindsOf = (diffs) => [...new Set(diffs.map(kindOf))];
+
+/** The differences that chance does not explain: `again(seed)` answers the baseline's own differences with that seed, asked for only as long as something is left to explain. */
+export async function beyondChance(ctx, suite, name, diffs, again) {
+	let left = diffs, chance = [];
+	for (const [replays, seed] of CHANCE.entries()) {
+		if (!stillOpen(ctx, suite, name, left, replays)) break;
+		chance = chance.concat(await again(seed));
+		left = withoutNoise(diffs, chance).changes;
+	}
+	return { changes: left, noise: diffs.length - left.length, seen: kindsOf(chance) };
+}
+
+/** The differences of names loaded (kinds 'unloaded' and 'loaded') that another replay of both builds shows again: what one seed alone decides (which variant of a sound, who speaks up) drops out. */
+export function steady(diffs, base, own) {
+	const a = new Set(base), b = new Set(own);
+	return diffs.filter(({ kind, field }) => (kind === 'unloaded' ? a.has(field) && !b.has(field) : b.has(field) && !a.has(field)));
+}
+
+let saves = 0;
+/** A name for a saved game that no other has had: a browser keeps what was saved before, and a save that was refused would leave the old file to be read as the new one. */
+export const saveName = (prefix) => `${prefix}${++saves}`;
+
+/** The engine refuses to save a dead player, or a game that is not up: said, and nothing written. */
+export function requireSaves(lines) {
+	const refused = lines.find((line) => /Can't save/i.test(line));
+	if (refused) throw new Error(`the game could not save: ${refused.trim()}`);
+}
+
+// what the game itself did to stop a visit (a level change it cannot make, a player who died on arriving), which is not a fault of the browser or the harness and will come out the same again
+export const ofTheGame = (error) => /^(the engine ended the game|the game could not save)/.test(error.message);
+
+/** `work`'s answer as {got}, or {error} where the game itself stopped it. */
+export async function attempted(work) {
+	try {
+		return { got: await work() };
+	} catch (error) {
+		if (!ofTheGame(error)) throw error;
+		return { error: error.message };
+	}
+}
+
+/** What to say of a thing that stopped the baseline (`base`), the build (`own`) or both: the same end in both is the game data's or the script's, and no change. */
+export function stopped(base, own) {
+	if (base && own) return base === own ? { status: 'skip', detail: `in both builds ${own}` } : { status: 'fail', detail: `${own} (the baseline: ${base})` };
+	return own ? { status: 'fail', detail: own } : { status: 'warn', detail: `only in the baseline: ${base}` };
+}
+
+/** A saved game that does not load leaves the running game as it was, which must not be taken for the loaded one. */
+export function requireLoad(lines, map) {
+	if (!lines.some((line) => new RegExp(`Loading game from save/${map}\\.HL1`, 'i').test(line))) throw new Error(`the saved game of ${map} did not load`);
+}
+
+/** One browser a build (and renderer and seed), made when first needed, started again after a failure, and all closed together. */
+export function browsers(options = {}) {
+	const open = new Map();
+	const drop = async (key) => { const session = open.get(key); open.delete(key); await session?.close(); };
+	return {
+		/** Runs `work` with the build's browser; once more in a new browser before a failure counts. */
+		async use(build, work, extra = {}) {
+			const key = `${build.name} ${extra.renderer ?? ''} ${extra.seed ?? 0}`;
+			for (let go = 0; ; go++) {
+				try {
+					if (!open.has(key)) open.set(key, await openBrowser({ virtual: true, args: ['-nosound'], ...options, ...extra }));
+					const session = open.get(key);
+					const result = await work(session);
+					// (a game left running takes the processor from the next one; a browser made for one replay holds a copy of the game data, so it goes)
+					if (extra.seed) await drop(key);
+					else await session.idle();
+					return result;
+				} catch (error) {
+					await drop(key);
+					if (go || ofTheGame(error)) throw error;
+				}
+			}
+		},
+		async close() { for (const key of [...open.keys()]) await drop(key); }
+	};
+}
+
+// a record that is cut short (a run stopped while writing it) or made for other builds is no record
+function record(file, fingerprint) {
+	try {
+		const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+		return kept.fingerprint === fingerprint ? kept.results : null;
+	} catch {
+		return null;
+	}
+}
+
+/** The results of one thing, from its record when the run goes on where it stopped, and otherwise made and recorded. One that could not be done is not recorded: a run that goes on tries it again. */
+export async function recorded(ctx, suite, name, make) {
+	const file = path.join(ctx.out, 'records', suite, `${name.replace(/[^\w.-]+/g, '_')}.json`);
+	let results = ctx.resume ? record(file, ctx.fingerprint) : null;
+	if (!results) {
+		try {
+			results = await make();
+			fs.mkdirSync(path.dirname(file), { recursive: true });
+			fs.writeFileSync(`${file}.part`, JSON.stringify({ fingerprint: ctx.fingerprint, results }));
+			fs.renameSync(`${file}.part`, file);
+		} catch (error) { // (a thing that cannot be done is a result, and the run goes on)
+			results = ctx.candidates.map((build) => ({ suite, name, build: build.name, status: 'fail', detail: error.message.slice(0, 300) }));
+		}
+	}
+	results.forEach((result) => ctx.add(result));
+}
