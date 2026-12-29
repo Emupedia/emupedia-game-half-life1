@@ -90,10 +90,12 @@ body {
 	cursor: pointer;
 }
 
-/* the animated title: drawn on the whole window as the menu's own is, a logo that drifts and blinks and a row of large blurred pictures behind it, from the pictures of the game */
+/* the animated title: drawn on the whole window as the menu's own is, a logo that drifts and blinks and a row of large blurred pictures behind it, from the pictures of the game. It and the
+   entries are higher than the game's menu has them, by 56 and 96 of its units: the page has more entries than that menu, and the bar of a download under them */
 .container .title {
 	position: absolute;
 	inset: 0;
+	top: calc(var(--s) * -56);
 	width: 100%;
 	height: 100%;
 	pointer-events: none;
@@ -101,7 +103,7 @@ body {
 
 .container .logo {
 	position: absolute;
-	top: calc(var(--u) * 70);
+	top: calc(var(--u) * 70 - var(--s) * 56);
 	left: calc(50% - var(--u) * 320);
 	width: calc(var(--u) * 640);
 	height: calc(var(--u) * 100);
@@ -118,10 +120,10 @@ body {
 }
 
 /* The entries are laid out as the buttons of the game's menu are (menus/Main.cpp, controls/PicButton.cpp): 112 units from the left of the window, a button every 49 units, a button 42 units
-   tall and 250 wide, the name 7 units into it, and the words beside it 290 units from its left. The first is where the old page had it. */
+   tall and 250 wide, the name 7 units into it, and the words beside it 290 units from its left. The first is higher than the game has it (see the title). */
 .container .menu {
 	position: absolute;
-	top: calc(var(--s) * 368 + var(--yoff));
+	top: calc(var(--s) * 272 + var(--yoff));
 	left: calc(var(--s) * 112);
 	margin: 0;
 	padding: 0;
@@ -243,12 +245,12 @@ body {
    title of a window narrower than 16:9 leaves, and never over the words beside the entries (which end about 700 units from the left) */
 .container .picture {
 	position: absolute;
-	top: calc(var(--s) * 368 + var(--yoff));
+	top: calc(var(--s) * 272 + var(--yoff));
 	right: calc(var(--s) * 72);
 	width: clamp(0px, calc(100vw - var(--s) * 774), calc(var(--s) * 546));
 	aspect-ratio: 5 / 3;
 	object-fit: cover;
-	border: 1px solid #404040;
+	border: max(3px, calc(var(--s) * 4)) solid #6b6b6b;
 	opacity: 0;
 	transition: opacity 0.25s ease-out;
 	pointer-events: none;
@@ -284,7 +286,8 @@ body {
    (before the first file, and while the last one is unpacked and the game starts) the browser has no bar to draw: a band of the same orange moves along the track, bright in its middle and
    fading out on both sides. */
 .container progress {
-	top: calc(var(--u) * 414 + var(--yoff));
+	/* under the seventh entry, which ends 608 units down (landing.test.mjs holds it under the last one) */
+	top: calc(var(--s) * 628 + var(--yoff));
 	height: calc(var(--u) * 14);
 	box-sizing: border-box;
 	appearance: none;
@@ -334,7 +337,7 @@ body {
 }
 
 .container .status, .container .error {
-	top: calc(var(--u) * 436 + var(--yoff));
+	top: calc(var(--s) * 664 + var(--yoff));
 }
 
 /* what it says under the bar is in the font and the grey that the game's menu says what a button does in (as .note is); the shell's style sheet has a .status of its own (a line high, grey, centred): this one is as it was */
