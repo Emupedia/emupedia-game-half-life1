@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hotkeysOf, menuItem, pressedEntry } from '../web/landing-menu.js';
+import { hotkeysOf, menuItem, pressedEntry, writeNotes, bindPictures } from '../web/landing-menu.js';
 
 // a document that can make elements and say what it made: { tag, class, attrs, data, text (its own), children }
 function fakeDocument() {
@@ -84,4 +84,51 @@ test('a key that is a hotkey with nothing held down chooses its entry, and no ot
 	assert.equal(press({ target: { tagName: 'TEXTAREA' } }), null);
 	assert.equal(press({ target: { tagName: 'BODY', isContentEditable: true } }), null);
 	assert.equal(press({ repeat: true }), null);
+});
+
+const places = (doc) => ['a', 'b'].map((id) => find(menuItem(doc, { id, name: id, note: '' }, null), 'note'));
+const say = (index, engine) => `entry ${index}, ${10 + engine} MB`;
+
+test('the words beside the entries are written once, when the sizes in them are known, so that no size is said and then another', async () => {
+	const notes = places(fakeDocument());
+	let known;
+	const written = writeNotes(notes, new Promise((resolve) => { known = resolve; }), say);
+	assert.deepEqual(notes.map((note) => note.textContent), ['', '']);
+	known([5, 7]);
+	await written;
+	assert.deepEqual(notes.map((note) => note.textContent), ['entry 0, 15 MB', 'entry 1, 17 MB']);
+});
+
+test('where the engine\'s sizes cannot be had, each entry is written without them', async () => {
+	const notes = places(fakeDocument());
+	await writeNotes(notes, Promise.reject(new Error('no version.json')), say);
+	assert.deepEqual(notes.map((note) => note.textContent), ['entry 0, 10 MB', 'entry 1, 10 MB']);
+});
+
+// a stand-in for an element that listens: what is heard is called by name
+function listener() {
+	const heard = {}, attributes = {}, classes = new Set();
+	return {
+		attributes, classes, say: (name) => heard[name]?.(),
+		addEventListener: (name, f) => { heard[name] = f; },
+		setAttribute: (name, value) => { attributes[name] = value; }, getAttribute: (name) => attributes[name] ?? null,
+		classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) }
+	};
+}
+
+test('the picture beside the menu is that of the entry under the cursor, or with the keyboard\'s focus, and none when there is no such entry', () => {
+	const items = [listener(), listener()], picture = listener();
+	bindPictures(items, picture, (index) => `images/entries/${index}.jpg`);
+	const shows = () => (picture.classes.has('shown') ? picture.attributes.src : null);
+	assert.equal(shows(), null);
+	items[1].say('pointerenter');
+	assert.equal(shows(), 'images/entries/1.jpg');
+	items[1].say('pointerleave');
+	assert.equal(shows(), null);
+	items[0].say('focusin');
+	assert.equal(shows(), 'images/entries/0.jpg');
+	// the cursor goes to another entry while this one has the focus: the other's picture, and leaving the first does not take it away
+	items[1].say('pointerenter');
+	items[0].say('focusout');
+	assert.equal(shows(), 'images/entries/1.jpg');
 });

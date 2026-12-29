@@ -16,15 +16,18 @@ const librariesOf = (renderer) => ({
 const GAME_LIBRARIES = {
 	valve: { 'dlls/hl_emscripten_wasm32.wasm': './hlsdk/dlls/hl_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/cl_dlls/client_emscripten_wasm32.wasm' },
 	gearbox: { 'dlls/opfor_emscripten_wasm32.wasm': './hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm' },
-	bshift: { 'dlls/bshift_emscripten_wasm32.wasm': './hlsdk/bshift/dlls/bshift_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/bshift/cl_dlls/client_emscripten_wasm32.wasm' }
+	bshift: { 'dlls/bshift_emscripten_wasm32.wasm': './hlsdk/bshift/dlls/bshift_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/bshift/cl_dlls/client_emscripten_wasm32.wasm' },
+	// an entry's own, where it names them: the server with bots, under the name that Half-Life's server is asked for, and Half-Life's client
+	bots: { 'dlls/hl_emscripten_wasm32.wasm': './hlsdk/bots/dlls/bot_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/cl_dlls/client_emscripten_wasm32.wasm' }
 };
+const gameLibraries = (game) => GAME_LIBRARIES[game.libraries ?? folderOf(game)];
 
 /** Every file of the engine that this game needs: the script, the engine and the libraries it asks for. */
-export const engineFiles = (game, renderer = RENDERERS.dflt) => ['./xash3d/raw.js', './xash3d/xash.wasm', ...Object.values({ ...librariesOf(renderer), ...GAME_LIBRARIES[folderOf(game)] })];
+export const engineFiles = (game, renderer = RENDERERS.dflt) => ['./xash3d/raw.js', './xash3d/xash.wasm', ...Object.values({ ...librariesOf(renderer), ...gameLibraries(game) })];
 
 // -console: the engine opens its console on the ` key, which it keeps for that (key-names.js), and its main menu has Console.  +sv_cheats 1: cheats are on, set before the map is loaded
 // load: the saved game to take up instead of starting on the entry's map
-export const engineArguments = (game, { renderer = RENDERERS.dflt, load } = {}) => ['-windowed', '-console', '-ref', renderer, ...(folderOf(game) === 'valve' ? [] : ['-game', folderOf(game)]), '+sv_cheats', '1', ...(load ? ['+load', load] : ['+map', game.map])];
+export const engineArguments = (game, { renderer = RENDERERS.dflt, load } = {}) => ['-windowed', '-console', '-ref', renderer, ...(folderOf(game) === 'valve' ? [] : ['-game', folderOf(game)]), '+sv_cheats', '1', ...(game.args ?? []), ...(load ? ['+load', load] : ['+map', game.map])];
 
 
 // holds the engine back until the stored saves are in its file system
@@ -41,7 +44,7 @@ const restoreFirst = (saves) => (Module) => {
 export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, renderer = RENDERERS.dflt, load, onRenderer, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false, engine = null;
-		const libraries = { ...librariesOf(renderer), ...GAME_LIBRARIES[folderOf(game)] };
+		const libraries = { ...librariesOf(renderer), ...gameLibraries(game) };
 		// where the engine writes the games it saves (saves.js keeps that folder across reloads)
 		const saveDir = `/rodir/${folderOf(game)}/save`;
 		const stop = () => {

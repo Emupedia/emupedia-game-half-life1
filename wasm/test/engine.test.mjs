@@ -59,6 +59,22 @@ test('Blue Shift starts with its folder and its own two libraries, the server\'s
 	assert.deepEqual(dynamicLibraries.map(locateFile).filter((url) => url.includes('hlsdk')), ['./hlsdk/bshift/dlls/bshift_emscripten_wasm32.wasm', './hlsdk/bshift/cl_dlls/client_emscripten_wasm32.wasm']);
 });
 
+test('Deathmatch starts a server of eight on its map, with the server library that has bots and Half-Life\'s own client', async () => {
+	assert.deepEqual(engineArguments(game('hldm')), ['-windowed', '-console', '-ref', 'webgl2', '+sv_cheats', '1', '+maxplayers', '8', '+deathmatch', '1', '+map', 'crossfire']);
+	const engine = fakeEngine();
+	await startEngine({ game: game('hldm'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
+	const { dynamicLibraries, locateFile } = engine.seen.options;
+	assert.deepEqual(dynamicLibraries.map(locateFile).filter((url) => url.includes('hlsdk')), ['./hlsdk/bots/dlls/bot_emscripten_wasm32.wasm', './hlsdk/cl_dlls/client_emscripten_wasm32.wasm']);
+	assert.ok(engineFiles(game('hldm')).includes('./hlsdk/bots/dlls/bot_emscripten_wasm32.wasm'));
+	assert.ok(!engineFiles(game('hl1')).some((url) => url.includes('bots')));
+});
+
+test('the files an entry writes are among the game\'s when it starts, after the data\'s', async () => {
+	let started;
+	await createLauncher({ games: GAMES, load: async () => new Uint8Array(1), unzip: async () => [], start: async (x) => { started = x; }, show: screen() }).start('hldm');
+	assert.equal(new TextDecoder().decode(started.files.get('valve/bot.cfg')), 'pause 5\naddbot\naddbot\naddbot\n');
+});
+
 test('the player\'s renderer is the one the engine is started with, and the one library of a renderer that is fetched', () => {
 	assert.deepEqual(engineArguments(game('hc'), { renderer: 'soft' }), ['-windowed', '-console', '-ref', 'soft', '+sv_cheats', '1', '+map', 't0a0']);
 	assert.ok(engineFiles(game('hc'), 'soft').includes('./xash3d/libref_soft.wasm'));
@@ -258,7 +274,7 @@ test('a second start while one is loading does nothing', async () => {
 
 test('a disabled entry cannot be started', async () => {
 	let loads = 0;
-	const launcher = createLauncher({ games: GAMES, load: async () => { loads++; return new Uint8Array(1); }, unzip: async () => [], start: async () => {}, show: screen() });
+	const launcher = createLauncher({ games: [{ ...game('hldm'), disabled: 'not yet' }], load: async () => { loads++; return new Uint8Array(1); }, unzip: async () => [], start: async () => {}, show: screen() });
 	await launcher.start('hldm');
 	assert.equal(loads, 0);
 });

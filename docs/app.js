@@ -1,7 +1,7 @@
 // The page: menu, intro videos, progress, and handing the screen to the game.
 
 import { ANIMATED_TITLE, DATA_BASE, ENGINE_EXTRAS, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, sizeLabel, totalBytes } from './games.js';
-import { releaseBackdrop, showBackdrop } from './backdrop.js';
+import { paintBackground, releaseBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { engineFiles, startEngine } from './engine.js';
@@ -16,7 +16,7 @@ import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
 import { bindMenuArt } from './menu-art.js';
 import { bindMenuCursor } from './menu-cursor.js';
-import { hotkeysOf, menuItem, pressedEntry } from './landing-menu.js';
+import { bindPictures, hotkeysOf, menuItem, pressedEntry, writeNotes } from './landing-menu.js';
 import { createMenuSound } from './menu-sound.js';
 import { bindPageTitle } from './page-title.js';
 import { bindMenuLook } from './menu-look.js';
@@ -184,11 +184,15 @@ const stopFilms = () => document.querySelectorAll('video').forEach((video) => vi
 // each entry is made as a button of the game's own menu is (landing-menu.js): its name with the letter of its hotkey underlined, and a few words beside it in grey
 const hotkeys = hotkeysOf(GAMES.map((game) => game.name));
 // the size said of an entry is everything that it needs before it can be seen, as the bar under the menu counts it: the engine (once its size is read) as well as the game's data
-const noteOf = (game, engine = 0) => game.disabled || `${game.about} (${sizeLabel(engine + ENGINE_EXTRAS.bytes + totalBytes(game))})`;
+const noteOf = (game, engine) => game.disabled || `${game.about} (${sizeLabel(engine + ENGINE_EXTRAS.bytes + totalBytes(game))})`;
 GAMES.forEach((game, index) => {
-	menu.append(menuItem(document, { id: game.id, name: game.name, note: noteOf(game), disabled: game.disabled }, hotkeys[index]));
+	menu.append(menuItem(document, { id: game.id, name: game.name, note: game.disabled ?? '', disabled: game.disabled }, hotkeys[index]));
 });
-engineSizes(GAMES.map((game) => engineFiles(game))).then((sizes) => menu.querySelectorAll('.note').forEach((note, index) => { note.textContent = noteOf(GAMES[index], sizes[index]); }));
+// the picture of the entry under the cursor, in the room to the right of the menu; all of them are asked for at once, so that none is waited for when its entry is pointed at
+const pictureOf = (index) => `images/entries/${GAMES[index].id}.jpg`;
+bindPictures([...menu.children], $('.container .picture'), pictureOf);
+GAMES.forEach((game, index) => { new Image().src = pictureOf(index); });
+writeNotes([...menu.querySelectorAll('.note')], engineSizes(GAMES.map((game) => engineFiles(game))), (index, engine) => noteOf(GAMES[index], engine));
 // and the sound that a button of the game's menu makes when it is pressed, at the volume of the game bar's Master and of the engine's own Sound FX (0.7 until the game says otherwise)
 const menuSound = createMenuSound({ url: MENU_SOUND.url, volume: () => 0.7 * Math.min(1, Math.max(0, Number(shell.prefs.get('volume', '80')) / 100)) });
 menuSound.prime();
@@ -214,14 +218,14 @@ function showError(message) {
 }
 
 // ---- the HD background of the game's menu, behind the page's menu (backdrop.js): painted from the zip that every game starts with, which the browser then keeps for the game.
-// The older picture stays behind the menu until it is there, and when it cannot be had.
+// The older picture is behind the menu until it is there, just where it will be, and covers the window when it is not to be had.
 
 const backdrop = $('.container .backdrop');
 let landing = true; // false once a game has the screen
-showBackdrop({
+paintBackground(document.documentElement, {
 	canvas: backdrop, prefs: shell.prefs, unzip: readZip,
 	load: () => loadFile(DATA_BASE + HD_BACKGROUND.url, HD_BACKGROUND, () => {})
-}).then(() => { if (!landing) releaseBackdrop(backdrop); }, () => { /* the older picture stays */ });
+}).then(() => { if (!landing) releaseBackdrop(backdrop); });
 
 // ---- starting a game
 

@@ -1,0 +1,49 @@
+The bots played a sound they had never chosen: only some of their models have taunts and cries, and for the others the name was whatever the
+buffer held (wasm/README.md, Deathmatch). Nothing is played then.
+
+diff --git a/dlls/bot/bot.cpp b/dlls/bot/bot.cpp
+index da4d9bc..d67b939 100644
+--- a/dlls/bot/bot.cpp
++++ b/dlls/bot/bot.cpp
+@@ -465,6 +465,7 @@ int CBot::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
+          {
+             f_pain_time = gpGlobals->time + 5.0;
+ 
++            sound[0] = '\0';  // (the other models are silent when hit)
+             if (bot_model == MODEL_HGRUNT)
+                strcpy( sound, hgrunt_sounds[RANDOM_LONG(0,4)] );
+             else if (bot_model == MODEL_BARNEY)
+@@ -472,8 +473,9 @@ int CBot::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
+             else if (bot_model == MODEL_SCIENTIST)
+                strcpy( sound, scientist_sounds[RANDOM_LONG(0,4)] );
+ 
+-            EMIT_SOUND(ENT(pevAttacker), CHAN_VOICE, sound,
+-                       RANDOM_FLOAT(0.9, 1.0), ATTN_NORM);
++            if (sound[0])
++               EMIT_SOUND(ENT(pevAttacker), CHAN_VOICE, sound,
++                          RANDOM_FLOAT(0.9, 1.0), ATTN_NORM);
+          }
+       }
+    }
+diff --git a/dlls/bot/bot_combat.cpp b/dlls/bot/bot_combat.cpp
+index 7b5a780..15a0609 100644
+--- a/dlls/bot/bot_combat.cpp
++++ b/dlls/bot/bot_combat.cpp
+@@ -140,13 +140,15 @@ CBaseEntity * CBot::BotFindEnemy( void )
+                // speak taunt sounds about 10% of the time
+                if (RANDOM_LONG(1, 100) <= 10)
+                {
++                  sound[0] = '\0';  // (only Barney and the scientist have taunts)
+                   if (bot_model == MODEL_BARNEY)
+                      strcpy( sound, barney_taunt[RANDOM_LONG(0,4)] );
+                   else if (bot_model == MODEL_SCIENTIST)
+                      strcpy( sound, scientist_taunt[RANDOM_LONG(0,4)] );
+ 
+-                  EMIT_SOUND(ENT(pBotEnemy->pev), CHAN_VOICE, sound,
+-                             RANDOM_FLOAT(0.9, 1.0), ATTN_NORM);
++                  if (sound[0])
++                     EMIT_SOUND(ENT(pBotEnemy->pev), CHAN_VOICE, sound,
++                                RANDOM_FLOAT(0.9, 1.0), ATTN_NORM);
+                }
+             }
+          }

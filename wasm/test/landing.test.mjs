@@ -31,13 +31,30 @@ test('the style sheet gives the menu that font under a name of its own, and the 
 	assert.match(read('index.html'), /<link rel="preload" href="fonts\/FiraSans-Regular\.ttf" as="font" type="font\/ttf" crossorigin>/);
 });
 
-test('the HD background has a canvas of its own inside the menu, which is hidden until it is painted, and the older picture is behind it', () => {
+// the older picture is the middle of the HD one (4:3, its whole height), and is shown first, where the HD one has it: the HD one then comes over it and nothing moves. The HD picture is 3840 x 1600,
+// drawn to cover the window from the top and centred across, so the older one is 2133 of those across: 5/9 of a window as wide as the HD one, 4/3 of the height of a taller one
+test('the HD background has a canvas of its own inside the menu, hidden until it is painted, over the older picture, which is just where the HD one has it', () => {
 	const html = read('index.html');
 	assert.match(html, /<div class="container">\s*(?:<!--[^>]*-->\s*)?<canvas class="backdrop"><\/canvas>/);
-	assert.match(css(), /\.container \.backdrop\s*\{[^}]*opacity:\s*0/);
+	assert.match(css(), /\.container \.backdrop\s*\{[^}]*object-fit:\s*cover;[^}]*object-position:\s*50% 0;[^}]*opacity:\s*0/);
 	assert.match(css(), /\.container \.backdrop\.ready\s*\{[^}]*opacity:\s*1/);
-	assert.match(css(), /html\s*\{[^}]*url\(images\/bg\.png\)/);
+	const root = /(^|\})\s*html\s*\{[^}]*\}/.exec(css())[0];
+	assert.match(root, /background:\s*#000 url\(images\/bg\.png\) no-repeat center top;\s*background-size:\s*max\(calc\(100vw \* 5 \/ 9\), calc\(100vh \* 4 \/ 3\)\) auto/);
+	assert.ok(Math.abs((1600 * 4 / 3) / 3840 - 5 / 9) < 1e-9);
 	assert.ok(fs.existsSync(path.join(wasm, 'web/images/bg.png')));
+});
+
+// with no HD background to come (Off, or not to be had) the older picture is all there is, and covers the window as it did; a player who has it Off must not see it jump there
+test('with no HD background the older picture covers the window, from the first moment where the player has it Off', () => {
+	assert.match(css(), /html\.old-picture\s*\{[^}]*background-position:\s*center;[^}]*background-size:\s*cover/);
+	const script = /<head>[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<\/head>/.exec(read('index.html'))[1];
+	const marked = (kept) => {
+		const classes = [];
+		new Function('localStorage', 'document', script)({ getItem: (key) => { if (kept instanceof Error) throw kept; return key === 'half-life.hdbackground' ? kept : null; } }, { documentElement: { classList: { add: (name) => classes.push(name) } } });
+		return classes;
+	};
+	assert.deepEqual(marked('off'), ['old-picture']);
+	for (const kept of ['on', null, new Error('storage is blocked')]) assert.deepEqual(marked(kept), []);
 });
 
 test('the glow of a button is the menu\'s: a light blur always, added to the picture, and a heavy one behind it while the cursor is on it, which fades out over half a second after it leaves', () => {
@@ -114,6 +131,23 @@ test('the words beside the entries are in the engine\'s own Tahoma, with its lic
 		assert.deepEqual(new Uint8Array(fs.readFileSync(path.join(wasm, 'web/fonts', name))), own.bytes, name);
 	}
 	assert.match(css(), /@font-face\s*\{[^}]*font-family:\s*'Half-Life Console'[^}]*url\(fonts\/tahoma\.ttf\)/);
+});
+
+// text in another font first, and then in its own, is a flash too: the files are asked for with the page, and nothing is written until they are there
+test('the words beside the entries are never first written in another font: their file is asked for with the page, and neither font is stood in for', () => {
+	assert.match(read('index.html'), /<link rel="preload" href="fonts\/tahoma\.ttf" as="font" type="font\/ttf" crossorigin>/);
+	const faces = css().match(/@font-face\s*\{[^}]*\}/g);
+	assert.equal(faces.length, 2);
+	for (const face of faces) assert.match(face, /font-display:\s*block/);
+});
+
+test('every entry has its picture, shown in the room to the right of the menu only while it is chosen', async () => {
+	const { GAMES } = await import('../web/games.js');
+	for (const game of GAMES) assert.deepEqual([...fs.readFileSync(path.join(wasm, 'web/images/entries', `${game.id}.jpg`)).subarray(0, 2)], [0xff, 0xd8], `${game.id}.jpg is a JPEG`);
+	// (an img with no src is a broken one: it starts as the first entry's, unseen until an entry is chosen)
+	assert.match(read('index.html'), /<img class="picture" src="images\/entries\/hc\.jpg" alt="">/);
+	assert.match(css(), /\.container \.picture\s*\{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
+	assert.match(css(), /\.container \.picture\.shown\s*\{[^}]*opacity:\s*1/);
 });
 
 test('the films of the intro are shown over the whole window, whole', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { releaseBackdrop, showBackdrop } from '../web/backdrop.js';
+import { paintBackground, releaseBackdrop, showBackdrop } from '../web/backdrop.js';
 import { buildTga } from './tga-fixture.mjs';
 
 const enc = (text) => new TextEncoder().encode(text);
@@ -85,4 +85,16 @@ test('releasing the canvas gives its memory back and hides it', async () => {
 	assert.deepEqual([canvas.width, canvas.height], [0, 0]);
 	assert.equal(canvas.classes.has('ready'), false);
 	releaseBackdrop(null);                                                              // (a page without one has nothing to give back)
+});
+
+test('the older picture is put behind the menu only where the HD background is not to be: Off, not whole, or not to be had', async () => {
+	const paint = async ({ pref, zip = entries(), load = async () => Uint8Array.of(9) } = {}) => {
+		const classes = new Set();
+		const shown = await paintBackground({ classList: { add: (name) => classes.add(name) } }, { canvas: fakeCanvas(), prefs: prefs(pref), ImageDataCtor: FakeImageData, load, unzip: async () => zip });
+		return [shown, classes.has('old-picture')];
+	};
+	assert.deepEqual(await paint(), [true, false]);
+	assert.deepEqual(await paint({ pref: 'off' }), [false, true]);
+	assert.deepEqual(await paint({ zip: entries({ tiles: ['a'] }) }), [false, true]);
+	assert.deepEqual(await paint({ load: async () => { throw new Error('Download failed'); } }), [false, true]);
 });

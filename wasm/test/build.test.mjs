@@ -6,8 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { adaptXcompile, buildEnv, dateHeader, engineFiles, engineOptions, missingSubmodules, patchesToApply, readVersions, unixLines, WEB_SUBMODULES, writeSums } from '../build.mjs';
+import { adaptXcompile, buildEnv, dateHeader, engineFiles, engineOptions, gamePatches, missingSubmodules, patchesToApply, readVersions, unixLines, WEB_SUBMODULES, writeSums } from '../build.mjs';
 import { sdk } from '../emsdk.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -48,6 +49,7 @@ test('the versions file is read as the shell reads it, and names the compiler th
 	assert.match(versions.EMCC_VERSION, /^\d+\.\d+\.\d+$/);
 	assert.match(versions.HLSDK_OPFOR_COMMIT, /^[0-9a-f]{40}$/);
 	assert.match(versions.HLSDK_BSHIFT_COMMIT, /^[0-9a-f]{40}$/);
+	assert.match(versions.HLSDK_BOTS_COMMIT, /^[0-9a-f]{40}$/);
 	assert.match(versions.ENGINE_COMMIT_DATE, /^\d{4}-\d\d-\d\d$/);
 	assert.match(versions.ENGINE_SOURCE_DATE_EPOCH, /^\d+$/);
 	// the engine's compiler date and its commit's date, which the build number is counted from, are of one commit
@@ -119,4 +121,29 @@ test('the SDK is the folder EMSDK names, its tools go first on PATH, and a folde
 	assert.equal(found.env.EM_CONFIG, path.join('/opt/emsdk', '.emscripten'));
 	assert.equal(found.version, '6.0.12');
 	assert.throws(() => sdk({ env: { EMSDK: '/nowhere' }, platform: 'linux', exists: () => false }), /EMSDK/);
+});
+
+test('a game can have patches of its own, applied to its code before it is built', () => {
+	assert.deepEqual(gamePatches('bots').map((file) => path.basename(file)), ['bot-unset-sounds.patch']);
+	for (const name of ['hlsdk', 'opfor', 'bshift']) assert.deepEqual(gamePatches(name), []);
+});
+
+// the bot code played a sound it had never chosen, when a bot of a model with no sounds of its own taunted or was hit; the commit is a fork's, which a checkout has only once it is fetched
+test('the bots\' patch applies to the commit that is built, and nothing is played that was not chosen', (t) => {
+	const commit = readVersions(fs.readFileSync(path.join(wasm, 'recipe', 'versions.env'), 'utf8')).HLSDK_BOTS_COMMIT;
+	const stored = (file) => execFileSync('git', ['-C', path.join(wasm, 'hlsdk-portable'), 'cat-file', 'blob', `${commit}:${file}`], { stdio: ['ignore', 'pipe', 'ignore'] });
+	const files = ['dlls/bot/bot.cpp', 'dlls/bot/bot_combat.cpp'];
+	const tree = tempFolder('hl-bots-');
+	fs.mkdirSync(path.join(tree, 'dlls/bot'), { recursive: true });
+	try {
+		for (const file of files) fs.writeFileSync(path.join(tree, file), stored(file));
+	} catch {
+		return t.skip('the fork\'s commit is not fetched here (wasm/recipe/versions.env says how)');
+	}
+	for (const patch of gamePatches('bots')) execFileSync('git', ['apply', '-p1', patch], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	for (const file of files) {
+		const text = fs.readFileSync(path.join(tree, file), 'utf8');
+		assert.match(text, /sound\[0\] = '\\0';/, file);
+		assert.match(text, /if ?\(sound\[0\]\)\s+EMIT_SOUND\(/, file);
+	}
 });
