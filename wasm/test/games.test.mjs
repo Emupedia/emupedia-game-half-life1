@@ -4,8 +4,8 @@ import { DATA_BASE, ENGINE_EXTRAS, folderOf, GAMES, HD_BACKGROUND, MENU_SOUND, s
 
 const game = (id) => GAMES.find((g) => g.id === id);
 
-test('the menu has the old five entries with their maps, and Opposing Force after Retail', () => {
-	assert.deepEqual(GAMES.map((g) => [g.id, g.map]), [['hc', 't0a0'], ['uplink', 'hldemo1'], ['dayone', 'c0a0'], ['hl1', 'c0a0'], ['opfor', 'of0a0'], ['hldm', 'crossfire']]);
+test('the menu has the old five entries with their maps, and Opposing Force and Blue Shift after Retail', () => {
+	assert.deepEqual(GAMES.map((g) => [g.id, g.map]), [['hc', 't0a0'], ['uplink', 'hldemo1'], ['dayone', 'c0a0'], ['hl1', 'c0a0'], ['opfor', 'of0a0'], ['bshift', 'ba_tram1'], ['hldm', 'crossfire']]);
 	assert.equal(game('hc').title, 'Half-Life: Hazard Course (Tutorial)');
 	assert.equal(DATA_BASE, '/emupedia-data-halflife1/');
 });
@@ -46,15 +46,15 @@ test('size labels are decimal megabytes', () => {
 	assert.equal(sizeLabel(totalBytes(game('hl1'))), '176.0 MB');
 });
 
-test('hldm is disabled, the other five are not', () => {
+test('hldm is disabled, the other six are not', () => {
 	assert.equal(game('hldm').disabled, 'Multiplayer is coming later');
-	assert.deepEqual(GAMES.filter((g) => !g.disabled).map((g) => g.id), ['hc', 'uplink', 'dayone', 'hl1', 'opfor']);
+	assert.deepEqual(GAMES.filter((g) => !g.disabled).map((g) => g.id), ['hc', 'uplink', 'dayone', 'hl1', 'opfor', 'bshift']);
 });
 
 // the page's menu is made as the game's own: a short name, the first letter of which that no name before it has is its hotkey, and a few words beside it (landing-menu.js)
 test('every entry has the short name that the menu shows and a few words about it, and the title says both', () => {
 	assert.deepEqual(GAMES.map((g) => [g.id, g.name, g.about]), [
-		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Retail', 'The full game'], ['opfor', 'Opposing Force', 'The demo'], ['hldm', 'Deathmatch', 'Multiplayer']
+		['hc', 'Hazard Course', 'The tutorial'], ['uplink', 'Uplink', 'The demo'], ['dayone', 'Day One', 'The extended demo'], ['hl1', 'Retail', 'The full game'], ['opfor', 'Opposing Force', 'The demo'], ['bshift', 'Blue Shift', 'The full game'], ['hldm', 'Deathmatch', 'Multiplayer']
 	]);
 	for (const g of GAMES) assert.ok(g.title.startsWith('Half-Life: ') && g.title.includes(g.name), g.id);
 });
@@ -71,4 +71,14 @@ test('Opposing Force is a mod: a game folder of its own over the base game, whos
 	for (const id of ['hc', 'uplink', 'dayone', 'hl1']) assert.equal(folderOf(game(id)), 'valve', id);
 	assert.deepEqual(game('opfor').files.map((f) => [f.url, f.zip, f.into]), [['animated-title.zip', true, ''], ['hd-background.zip', true, ''], ['hl1.zip', true, ''], ['opfor.zip', true, '']]);
 	assert.equal(game('opfor').files[2].sha256, game('hl1').files[2].sha256);
+});
+
+test('Blue Shift is a mod too: its own folder over the base game, whose data it loads first, and then its own', () => {
+	assert.equal(folderOf(game('bshift')), 'bshift');
+	assert.equal(game('bshift').title, 'Half-Life: Blue Shift');
+	assert.deepEqual(game('bshift').files.slice(0, 3).map((f) => [f.url, f.zip, f.into]), [['animated-title.zip', true, ''], ['hd-background.zip', true, ''], ['hl1.zip', true, '']]);
+	// its own archives after the base game's: the game's data, and its maps in an archive of their own where one would be over GitHub's limit for a file
+	assert.deepEqual(game('bshift').files.slice(3).map((f) => f.url).filter((url) => !/^bshift(maps)?\.zip$/.test(url)), []);
+	assert.ok(game('bshift').files.some((f) => f.url === 'bshift.zip'));
+	for (const f of game('bshift').files) assert.ok(f.bytes < 100 * 1024 * 1024, `${f.url} is over GitHub's limit`);
 });

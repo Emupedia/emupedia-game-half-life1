@@ -29,7 +29,8 @@ function fakeFolder(files, content) {
 // the engine built here (with its fonts and menu pictures), and the game libraries built here (wasm/build.mjs)
 const fakeHlsdk = () => fakeFolder(ENGINE_FILES.filter((f) => f.hlsdk), (from) => `hlsdk ${from}`);
 const fakeOpfor = () => fakeFolder(ENGINE_FILES.filter((f) => f.opfor), (from) => `opfor ${from}`);
-const engineFilesOfBuild = ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor);
+const fakeBshift = () => fakeFolder(ENGINE_FILES.filter((f) => f.bshift), (from) => `bshift ${from}`);
+const engineFilesOfBuild = ENGINE_FILES.filter((f) => !f.hlsdk && !f.opfor && !f.bshift);
 const fakeRebuilt = () => fakeFolder(engineFilesOfBuild, (from) => `rebuilt ${from}`);
 // a stand-in for the shell's web/ folder: an entry, its style sheet and nothing else
 function fakeShell() {
@@ -38,7 +39,7 @@ function fakeShell() {
 	fs.writeFileSync(path.join(dir, 'style.css'), 'body {}\n');
 	return dir;
 }
-const build = () => ({ rebuilt: fakeRebuilt(), hlsdk: fakeHlsdk(), opfor: fakeOpfor(), shell: fakeShell() });
+const build = () => ({ rebuilt: fakeRebuilt(), hlsdk: fakeHlsdk(), opfor: fakeOpfor(), bshift: fakeBshift(), shell: fakeShell() });
 
 const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
 	.filter((e) => e.isFile())
@@ -120,6 +121,15 @@ test('the Opposing Force libraries come from their own build, and a changed one 
 	for (const file of ['hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm']) assert.match(fs.readFileSync(path.join(out, file), 'utf8'), /^opfor gearbox\//, file);
 	fs.writeFileSync(path.join(builds.opfor, 'gearbox/dlls/opfor_emscripten_wasm32.wasm'), 'tampered');
 	assert.throws(() => pack({ ...builds, out, report: path.join(temp(), 'r.md') }), /opfor_emscripten_wasm32\.wasm does not match/);
+});
+
+test('the Blue Shift libraries come from their own build, and a changed one stops the pack', () => {
+	const builds = build(), out = path.join(temp(), 'docs'), report = path.join(temp(), 'r.md');
+	pack({ ...builds, out, report });
+	for (const file of ['hlsdk/bshift/dlls/bshift_emscripten_wasm32.wasm', 'hlsdk/bshift/cl_dlls/client_emscripten_wasm32.wasm']) assert.match(fs.readFileSync(path.join(out, file), 'utf8'), /^bshift bshift\//, file);
+	assert.match(fs.readFileSync(report, 'utf8').split('\n').find((line) => line.startsWith('| `hlsdk/bshift/dlls/')), /branch bshift at 8cffc250/);
+	fs.writeFileSync(path.join(builds.bshift, 'bshift/dlls/bshift_emscripten_wasm32.wasm'), 'tampered');
+	assert.throws(() => pack({ ...builds, out, report }), /bshift_emscripten_wasm32\.wasm does not match/);
 });
 
 test('a changed binary stops the pack and leaves the output alone', () => {

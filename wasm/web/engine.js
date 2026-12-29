@@ -12,10 +12,11 @@ const librariesOf = (renderer) => ({
 	'cl_dlls/menu_emscripten_wasm32.wasm': './xash3d/libmenu.wasm'
 });
 
-// the two libraries of each game folder's game: the engine asks for the server's by the name in the game's liblist.gam (hl.dll, opfor.dll)
+// the two libraries of each game folder's game: the engine asks for the server's by the name in the game's liblist.gam (hl.dll, opfor.dll; Blue Shift's names a Linux library, bshift.so, and that name is taken)
 const GAME_LIBRARIES = {
 	valve: { 'dlls/hl_emscripten_wasm32.wasm': './hlsdk/dlls/hl_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/cl_dlls/client_emscripten_wasm32.wasm' },
-	gearbox: { 'dlls/opfor_emscripten_wasm32.wasm': './hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm' }
+	gearbox: { 'dlls/opfor_emscripten_wasm32.wasm': './hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm' },
+	bshift: { 'dlls/bshift_emscripten_wasm32.wasm': './hlsdk/bshift/dlls/bshift_emscripten_wasm32.wasm', 'cl_dlls/client_emscripten_wasm32.wasm': './hlsdk/bshift/cl_dlls/client_emscripten_wasm32.wasm' }
 };
 
 /** Every file of the engine that this game needs: the script, the engine and the libraries it asks for. */

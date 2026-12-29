@@ -27,6 +27,8 @@ export const GAMES = [
 	// Opposing Force is a mod of Half-Life: a game folder of its own (gearbox, with its own libraries, saved games and settings) over the base game, whose data it needs. opfor.zip is the demo's files (its kb_def.lst, a leftover of Team Fortress that took the night vision off F, replaced by the base game's with keys 6 and 7), those of its
 	// pak0.pak unpacked among them, so that the page can read its key lists and arrange them as the others
 	{ id: 'opfor', title: 'Half-Life: Opposing Force (Demo)', name: 'Opposing Force', about: 'The demo', series: 'Half-Life', map: 'of0a0', folder: 'gearbox', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457, 'cb2b97985f602609c66d504207f87d59545c7d2a849efb8a459be6af0190c19b'), zip('opfor.zip', 27612708, '6dca093081d6ce1581efa7be73969b2d402b9c638b76e70cdab5ef6ce1137cbc')] },
+	// Blue Shift is a mod of the same kind (bshift), and the full game. bshift.zip is its folder without its libraries, saved games, personal settings, driver files and music, and without what is the same as in the Half-Life archives
+	{ id: 'bshift', title: 'Half-Life: Blue Shift', name: 'Blue Shift', about: 'The full game', series: 'Half-Life', map: 'ba_tram1', folder: 'bshift', files: [TITLE, BACKGROUND, zip('hl1.zip', 98961457, 'cb2b97985f602609c66d504207f87d59545c7d2a849efb8a459be6af0190c19b'), zip('bshift.zip', 47940718, '515bc9f239a1078d9d9cd61bb5de8e8893f08c803a83a392aa4b275f004015d4')] },
 	{ id: 'hldm', title: 'Half-Life: Deathmatch (Multiplayer)', name: 'Deathmatch', about: 'Multiplayer', series: 'Half-Life', map: 'crossfire', files: [TITLE, BACKGROUND, zip('hldm.zip', 64654514, '21d425d81aeedef6e0689a78d6abea481142a1325359d559331cf293e719dda2')], disabled: 'Multiplayer is coming later' }
 ];
 

@@ -47,6 +47,7 @@ test('the versions file is read as the shell reads it, and names the compiler th
 	const versions = readVersions(fs.readFileSync(path.join(wasm, 'recipe', 'versions.env'), 'utf8'));
 	assert.match(versions.EMCC_VERSION, /^\d+\.\d+\.\d+$/);
 	assert.match(versions.HLSDK_OPFOR_COMMIT, /^[0-9a-f]{40}$/);
+	assert.match(versions.HLSDK_BSHIFT_COMMIT, /^[0-9a-f]{40}$/);
 	assert.match(versions.ENGINE_COMMIT_DATE, /^\d{4}-\d\d-\d\d$/);
 	assert.match(versions.ENGINE_SOURCE_DATE_EPOCH, /^\d+$/);
 	// the engine's compiler date and its commit's date, which the build number is counted from, are of one commit
