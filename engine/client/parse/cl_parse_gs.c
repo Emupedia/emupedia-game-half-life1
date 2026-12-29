@@ -249,9 +249,10 @@ static void CL_DeltaEntityGS( const delta_header_t *hdr, sizebuf_t *msg, frame_t
 			from = &ent->baseline;
 	}
 
+	*to = *from;
+
 	if( has_update )
 		Delta_ReadGSFields( msg, CL_GetEntityDelta( hdr, newnum ), from, to, cl.mtime[0] );
-	else memcpy( to, from, sizeof( entity_state_t ));
 
 	to->entityType = hdr->custom ? ENTITY_BEAM : ENTITY_NORMAL;
 	to->number = newnum;
@@ -301,7 +302,7 @@ static int CL_ParsePacketEntitiesGS( sizebuf_t *msg, qboolean delta )
 		Host_Error( "%s: client entities are not initialized\n", __func__ );
 
 	// save first uncompressed packet as timestamp
-	if( cls.changelevel && !delta && cls.demorecording )
+	if( cls.signon == ( SIGNONS - 1 ) && !delta && cls.demorecording )
 		CL_WriteDemoJumpTime();
 
 	int count = MSG_ReadWord( msg );
@@ -686,10 +687,12 @@ void CL_ParseGoldSrcServerMessage( sizebuf_t *msg )
 			CL_ParseExtraInfo( msg );
 			break;
 		case svc_goldsrc_timescale:
-			// we can set sys_timescale to anything we want but in GoldSrc it's locked for
-			// HLTV and demoplayback. Do we really want to have it then if both are out of scope?
-			Con_Reportf( S_ERROR "%s: svc_goldsrc_timescale: implement me!\n", __func__ );
-			MSG_ReadFloat( msg );
+			cl.timescale = MSG_ReadFloat( msg );
+
+			// GoldSrc only allows it for HLTV and demo playback
+			if( !( cl.timescale >= 0.1f ) || !( cls.spectator || cls.demoplayback ))
+				cl.timescale = 1.0f;
+			cl.timescale = Q_min( cl.timescale, 100.0f );
 			break;
 		default:
 			CL_ParseUserMessage( msg, cmd, proto );
