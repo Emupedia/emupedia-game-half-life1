@@ -97,12 +97,11 @@ test('the entries are laid out as the buttons of the game\'s menu are, in the un
 	assert.match(rules, /\.container\s*\{[^}]*--s:\s*calc\(var\(--u\) \/ 1\.6\)/);
 	// (in a window narrower than 4:3 the game's menu is centred in its height, by yOffset, and the title is not: the entries are moved down by what is over)
 	assert.match(rules, /\.container\s*\{[^}]*--yoff:\s*max\(0px, calc\(\(100vh - 100vw \* 3 \/ 4\) \/ 2\)\)/);
-	assert.match(rules, /\.container \.menu\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(var\(--s\) \* 368 \+ var\(--yoff\)\)[^}]*left:\s*calc\(var\(--s\) \* 112\)/);
+	assert.match(rules, /\.container \.menu\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(var\(--s\) \* 272 \+ var\(--yoff\)\)[^}]*left:\s*calc\(var\(--s\) \* 112\)/);
 	assert.match(rules, /\.container \.menu li\s*\{[^}]*height:\s*calc\(var\(--s\) \* 49\)/);
 	assert.match(rules, /\.container \.menu button\s*\{[^}]*width:\s*calc\(var\(--s\) \* 250\)[^}]*height:\s*calc\(var\(--s\) \* 42\)[^}]*text-align:\s*left/);
 	assert.match(rules, /\.container \.menu \.note\s*\{[^}]*left:\s*calc\(var\(--s\) \* 290\)[^}]*color:\s*#a0a0a0/);
-	// the old page's first entry is where it was: 230 of 480 is 368 of 768
-	assert.equal(230 / 480 * 768, 368);
+	// (higher than the game's menu has its first button, at 368: the page has more entries than that menu, and the bar of a download under them)
 });
 
 // the font of the names is made for 26 units of height plus 4 pixels, over the 1.2 that the ascent and the descent of Fira Sans come to (stb_truetype); a browser that has no round() has the
@@ -148,6 +147,28 @@ test('every entry has its picture, shown in the room to the right of the menu on
 	assert.match(read('index.html'), /<img class="picture" src="images\/entries\/hc\.jpg" alt="">/);
 	assert.match(css(), /\.container \.picture\s*\{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
 	assert.match(css(), /\.container \.picture\.shown\s*\{[^}]*opacity:\s*1/);
+});
+
+// an entry added to the menu once ran it into the bar of the download: the bar and its line are placed under the last entry, in the units of the 768 of the window's height
+test('the bar and the line under it are below the last entry, however many entries there are, and on the screen', async () => {
+	const { GAMES } = await import('../web/games.js');
+	const units = (selector) => Number(new RegExp(`${selector}\\s*\\{[^}]*top:\\s*calc\\(var\\(--s\\) \\* (\\d+) \\+ var\\(--yoff\\)\\)`).exec(css())?.[1]);
+	const menu = units('\\.container \\.menu'), bar = units('\\.container progress'), line = units('\\.container \\.status, \\.container \\.error');
+	const lastEntryEnds = menu + (GAMES.length - 1) * 49 + 42;
+	assert.ok(bar >= lastEntryEnds + 12, `the bar at ${bar}, the last entry ends at ${lastEntryEnds}`);
+	assert.ok(line >= bar + 23 + 8, `the line at ${line} is under the bar at ${bar}, which is 14 of the old page's units (22.4 of these) high`);
+	assert.ok(line + 40 <= 768, 'and there is room for it');
+});
+
+// the title goes up with the menu: the canvas it is drawn on, which is the whole window, and the film that stands in for it
+test('the title is higher than the game\'s menu has it, by as much as the canvas and the film are moved up', () => {
+	assert.match(css(), /\.container \.title\s*\{[^}]*top:\s*calc\(var\(--s\) \* -56\)/);
+	assert.match(css(), /\.container \.logo\s*\{[^}]*top:\s*calc\(var\(--u\) \* 70 - var\(--s\) \* 56\)/);
+});
+
+test('the pictures of the entries have a frame that is seen', () => {
+	assert.match(css(), /\.container \.picture\s*\{[^}]*border:\s*max\(3px, calc\(var\(--s\) \* 4\)\) solid #6b6b6b/);
+	assert.match(css(), /\.container \.picture\s*\{[^}]*top:\s*calc\(var\(--s\) \* 272 \+ var\(--yoff\)\)/);
 });
 
 test('the films of the intro are shown over the whole window, whole', () => {
