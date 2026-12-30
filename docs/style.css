@@ -123,7 +123,7 @@ body {
    tall and 250 wide, the name 7 units into it, and the words beside it 290 units from its left. The first is higher than the game has it (see the title). */
 .container .menu {
 	position: absolute;
-	top: calc(var(--s) * 272 + var(--yoff));
+	top: calc(var(--s) * 222 + var(--yoff));
 	left: calc(var(--s) * 112);
 	margin: 0;
 	padding: 0;
@@ -132,7 +132,38 @@ body {
 
 .container .menu li {
 	position: relative;
-	height: calc(var(--s) * 49);
+	height: calc(var(--s) * 40);
+}
+
+/* the full games, and then the demos: the first entry of each kind has its words over it (landing-menu.js), in the console font and grey as the notes are, with a line under them across the entries and
+   their notes, and the second kind stands a little off the first. The entries are closer than the game's menu has its buttons, so that both kinds are above the bar of the download */
+.container .menu li[data-group] {
+	padding-top: calc(var(--s) * 30);
+	/* (the shell sizes every box with its padding in it: the entry's own 40 are added to the 30 of the words) */
+	height: calc(var(--s) * 70);
+}
+
+.container .menu li[data-group] ~ li[data-group] {
+	margin-top: calc(var(--s) * 12);
+}
+
+.container .menu li[data-group]::before {
+	content: attr(data-group);
+	position: absolute;
+	top: calc(var(--s) * 3);
+	left: calc(var(--s) * 6.1);
+	width: calc(var(--s) * 560);
+	padding-bottom: calc(var(--s) * 3);
+	border-bottom: max(1px, calc(var(--s) * 1.5)) solid #4d4d4d;
+	color: #8c8c8c;
+	font-family: 'Half-Life Console', Tahoma, 'Segoe UI', sans-serif;
+	font-size: calc(var(--s) * 15);
+	letter-spacing: calc(var(--s) * 3);
+	text-transform: uppercase;
+}
+
+.container .menu li[data-group] .note {
+	top: calc(var(--s) * 30.8);
 }
 
 /* The name of a button of the game's menu is written twice (CMenuPicButton::Draw), in Fira Sans of the height of 26 units + 4 pixels over 1.2 (the font is made for that height: stb_truetype's
@@ -241,13 +272,12 @@ body {
 	background: #7f7f7f;
 }
 
-/* the picture of the entry under the cursor, in the room to the right of the menu: from the first entry down to about the last, as far in from the right as the menu is from the left, less what the
-   title of a window narrower than 16:9 leaves, and never over the words beside the entries (which end about 700 units from the left) */
+/* the picture of the entry under the cursor, in the room to the right of the menu: from the first entry down to about the last, as far in from the right as the menu is from the left, and never over the words beside the entries (which end about 700 units from the left) */
 .container .picture {
 	position: absolute;
-	top: calc(var(--s) * 272 + var(--yoff));
-	right: calc(var(--s) * 72);
-	width: clamp(0px, calc(100vw - var(--s) * 774), calc(var(--s) * 546));
+	top: calc(var(--s) * 252 + var(--yoff));
+	right: calc(var(--s) * 112);
+	width: clamp(0px, calc(100vw - var(--s) * 814), calc(var(--s) * 546));
 	aspect-ratio: 5 / 3;
 	object-fit: cover;
 	border: max(3px, calc(var(--s) * 4)) solid #6b6b6b;
@@ -277,8 +307,8 @@ body {
 .container progress, .container .status, .container .error {
 	position: absolute;
 	left: calc(var(--u) * 70);
-	/* to where the picture of an entry ends: from the menu's left edge across the page */
-	width: calc(100% - var(--u) * 70 - var(--s) * 72);
+	/* in the middle of the page: as far from its right edge as the menu is from its left (70 of these units are the menu's 112), where the picture of an entry ends too */
+	width: calc(100% - var(--u) * 140);
 	margin: 0;
 }
 

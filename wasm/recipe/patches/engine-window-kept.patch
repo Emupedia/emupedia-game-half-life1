@@ -1,0 +1,573 @@
+The engine changes its renderer in a running game (page_renderer): between two client frames, on the window and the context it has, with the models and the server kept, every texture made again and the map set up again.
+
+diff --git a/engine/ref_api.h b/engine/ref_api.h
+index 017cba1..c2c84db 100644
+--- a/engine/ref_api.h
++++ b/engine/ref_api.h
+@@ -662,6 +662,12 @@ typedef struct ref_interface_s
+ 
+ 	// makes a texture of the page's record again at the number it had (pic NULL: from the file of its name); answers the number, or 0
+ 	int	(*GL_MakeTextureAt)( int texnum, const char *name, int flags, rgbdata_t *pic );
++
++	// forgets what the renderer hangs on the map's surfaces (surface cache, buffers, pictures of its own), before another renderer takes the map over
++	void	(*R_DropMapData)( void );
++
++	// NULL, or: the window's size in pixels in, the size the renderer draws at out (it puts that picture over the whole window)
++	void	(*R_FitWindow)( int *width, int *height );
+ } ref_interface_t;
+ 
+ typedef int (*REFAPI)( int version, ref_interface_t *pFunctionTable, ref_api_t* engfuncs, ref_globals_t *pGlobals );
+diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
+index d44fac5..181e677 100644
+--- a/engine/client/dll_int/ref_common.c
++++ b/engine/client/dll_int/ref_common.c
+@@ -23,9 +23,11 @@ GNU General Public License for more details.
+ #if XASH_EMSCRIPTEN
+ #include <emscripten.h>
+ 
++static void R_QueueRenderer( const char *name );
++
+ static void R_PageRenderer_f( void )
+ {
+-	EM_ASM( { Module.callbacks?.rendererChosen?.( UTF8ToString( $0 )) }, Cmd_Argv( 1 ));
++	R_QueueRenderer( Cmd_Argv( 1 ));
+ }
+ #endif
+ 
+@@ -329,6 +331,7 @@ static qboolean R_Init_Video_( ref_graphic_apis_t type )
+ // What a renderer makes for the engine, its libraries and the models is told to the page, which keeps it outside the engine's memory, so that another renderer can make each texture again at the number
+ // it had (a change of renderer in a running game). The page's callbacks: textureMade, textureFreed, textureReserved.
+ static qboolean r_unloading; // the renderer that is being unloaded frees every texture it has: the record stays
++static qboolean r_changing; // a renderer takes over in a running game: it is given the built-in pictures from the record, and does not make them
+ 
+ static void R_TextureMade( int texnum, const char *name, int flags, const rgbdata_t *pic )
+ {
+@@ -342,11 +345,11 @@ static void R_TextureMade( int texnum, const char *name, int flags, const rgbdat
+ 		Module.callbacks?.textureMade?.( {
+ 			num: $0, name: UTF8ToString( $1 ), flags: $2, width: $3, height: $4, type: $5, picFlags: $6,
+ 			pixels: $7 ? HEAPU8.subarray( $7, $7 + $8 ) : null, palette: $9 ? HEAPU8.subarray( $9, $9 + $10 ) : null,
+-			depth: $11, mips: $12, encode: $13, fog: $14 >>> 0
++			depth: $11, mips: $12, encode: $13, fog: $14 >>> 0, force: $15
+ 		} );
+ 	}, texnum, name, flags, pic ? pic->width : 0, pic ? pic->height : 0, pic ? pic->type : 0, pic ? pic->flags : 0,
+ 		pixels, pixels ? (int)pic->size : 0, palette, palette ? palettesize : 0,
+-		pic ? pic->depth : 0, pic ? pic->numMips : 0, pic ? pic->encode : 0, (int)fog );
++		pic ? pic->depth : 0, pic ? pic->numMips : 0, pic ? pic->encode : 0, (int)fog, pic ? 0 : image.used_flags );
+ #endif
+ }
+ 
+@@ -517,7 +520,7 @@ static void R_UnloadProgs( void )
+ 
+ 	Cvar_FullSet( "host_refloaded", "0", FCVAR_READ_ONLY );
+ 
+-	Cvar_Unlink( FCVAR_RENDERINFO | FCVAR_GLCONFIG | FCVAR_REFDLL );
++	Cvar_Unlink( r_changing ? FCVAR_REFDLL : FCVAR_RENDERINFO | FCVAR_GLCONFIG | FCVAR_REFDLL );
+ 	Cmd_Unlink( CMD_REFDLL );
+ 
+ 	COM_FreeLibrary( ref.hInstance );
+@@ -644,7 +647,8 @@ static qboolean R_LoadProgs( const char *name )
+ 	Cvar_FullSet( "host_refloaded", "1", FCVAR_READ_ONLY );
+ 	ref.initialized = true;
+ 
+-	R_CreateBuiltinTextures();
++	if( !r_changing )
++		R_CreateBuiltinTextures();
+ 	CL_FillTriAPI( &gTriApi );
+ 
+ 	return true;
+@@ -717,6 +721,269 @@ static qboolean R_LoadRenderer( const char *refopt, qboolean quiet )
+ 	return true;
+ }
+ 
++#if XASH_EMSCRIPTEN
++/*
++==============================================================================
++
++A CHANGE OF RENDERER IN A RUNNING GAME
++
++The page asks for it with page_renderer. The window, its context, the models and the server stay: the renderer's library is unloaded and the other one loaded, it is given every texture again at the
++number it had (the page's record), and the running map is set up again as at a map's start.
++==============================================================================
++*/
++static char r_queued[64]; // the renderer asked for: taken at the start of a client frame
++
++static void R_QueueRenderer( const char *name )
++{
++	for( int i = 0; i < ref.num_renderers; i++ )
++	{
++		if( Q_strcmp( name, ref.short_names[i] ))
++			continue;
++
++		// (the running one: there is nothing to do, and what was queued before is taken back)
++		Q_strncpy( r_queued, Q_strcmp( name, r_refdll_loaded.string ) ? name : "", sizeof( r_queued ));
++		return;
++	}
++
++	Con_Printf( S_ERROR "there is no renderer %s\n", name );
++}
++
++// every texture of the page's record, made again by the renderer that has just started
++static void R_ReplayTextures( void )
++{
++	int count = EM_ASM_INT( { return Module.callbacks?.textureCount?.() ?? 0; } );
++	int failed = 0;
++
++	for( int i = 0; i < count; i++ )
++	{
++		int info[13]; // num, flags, width, height, type, picFlags, depth, mips, encode, fog, bytes of the pixels and of the palette, flags it was read with
++		char name[256];
++		rgbdata_t *pic = NULL;
++
++		EM_ASM( {
++			const e = Module.callbacks.textureAt( $0 );
++			let at = $1 >> 2;
++			HEAP32[at++] = e.num; HEAP32[at++] = e.flags; HEAP32[at++] = e.width; HEAP32[at++] = e.height; HEAP32[at++] = e.type; HEAP32[at++] = e.picFlags;
++			HEAP32[at++] = e.depth; HEAP32[at++] = e.mips; HEAP32[at++] = e.encode; HEAP32[at++] = e.fog; HEAP32[at++] = e.pixels ? e.pixels.length : 0; HEAP32[at++] = e.palette ? e.palette.length : 0; HEAP32[at] = e.force;
++			stringToUTF8( e.name, $2, $3 );
++		}, i, info, name, (int)sizeof( name ));
++
++		if( info[2] ) // a width: the record holds the picture, or its size (else the file of its name makes it)
++		{
++			pic = Mem_Calloc( host.imagepool, sizeof( *pic ));
++			pic->width = info[2];
++			pic->height = info[3];
++			pic->type = info[4];
++			pic->flags = info[5];
++			pic->depth = info[6];
++			pic->numMips = info[7];
++			pic->encode = info[8];
++			memcpy( pic->fogParams, &info[9], sizeof( pic->fogParams ));
++			pic->size = info[10] ? info[10] : (size_t)info[2] * info[3] * Q_max( info[6], 1 ) * 4;
++
++			// (in the engine's memory: the renderer may give the picture another buffer as it processes it)
++			if( info[10] )
++				pic->buffer = Mem_Malloc( host.imagepool, info[10] );
++			if( info[11] )
++				pic->palette = Mem_Malloc( host.imagepool, info[11] );
++
++			EM_ASM( {
++				const e = Module.callbacks.textureAt( $0 );
++				if( $1 ) HEAPU8.set( e.pixels, $1 );
++				if( $2 ) HEAPU8.set( e.palette, $2 );
++			}, i, pic->buffer, pic->palette );
++		}
++		else
++			Image_SetForceFlags( info[12] ); // (read from its file as it was the first time: a decal's see-through background comes from a flag)
++
++		if( ref.dllFuncs.GL_MakeTextureAt( info[0], name, info[1], pic ) != info[0] )
++			failed++;
++		Image_ClearForceFlags();
++
++		if( pic )
++			FS_FreeImage( pic );
++	}
++
++	if( failed )
++		Con_Printf( S_WARN "%i textures of %i were not made again\n", failed, count );
++}
++
++// unloads the running renderer, loads the other one on the window that is there, and gives it the textures
++static qboolean R_SwapRenderer( const char *name )
++{
++	ref_globals_t kept = refState;
++	string refdll;
++
++	R_GetRendererName( refdll, sizeof( refdll ), name );
++	R_UnloadProgs();
++	refState = kept; // (the window is the same one)
++
++	if( !R_LoadProgs( refdll ))
++	{
++		R_UnloadProgs();
++		refState = kept;
++		return false;
++	}
++
++	R_ReplayTextures();
++	return true;
++}
++
++// the running map set up for the renderer that took over, as at its start, with the decals it had
++static void R_SetUpMapAgain( const decallist_t *decals, int numdecals )
++{
++	efrag_t **efrags;
++
++	for( int i = 0; i < cl.nummodels; i++ )
++	{
++		model_t *mod = CL_ModelHandle( i + 1 );
++
++		if( !mod || mod->type != mod_brush || mod->name[0] == '*' )
++			continue;
++
++		// what the old renderer marked as seen: the new one counts its frames from the start, and would take the old marks for its own
++		for( int j = 0; j < mod->numnodes; j++ )
++			mod->nodes[j].visframe = 0;
++		for( int j = 0; j <= mod->numleafs; j++ )
++			mod->leafs[j].visframe = 0;
++
++		for( int j = 0; j < mod->numsurfaces; j++ )
++		{
++			msurface_t *surf = &mod->surfaces[j];
++
++			surf->visframe = surf->dlightframe = 0;
++
++			// water and lava: ref/gl draws them from polygons that it cuts as the map loads, which ref/soft does not
++			if( FBitSet( surf->flags, SURF_DRAWTURB ) && !surf->polys )
++				ref.dllFuncs.GL_SubdivideSurface( mod, surf );
++		}
++	}
++
++	// (a map's start empties the leafs' lists of the static entities, which nothing would fill again)
++	efrags = Mem_Malloc( host.mempool, sizeof( *efrags ) * ( cl.worldmodel->numleafs + 1 ));
++	for( int i = 0; i <= cl.worldmodel->numleafs; i++ )
++		efrags[i] = cl.worldmodel->leafs[i].efrags;
++
++	R_SetupSky( clgame.movevars.skyName );
++	ref.dllFuncs.R_NewMap();
++	Mod_LoadDetailTextures( cl.worldmodel );
++
++	for( int i = 0; i <= cl.worldmodel->numleafs; i++ )
++		cl.worldmodel->leafs[i].efrags = efrags[i];
++	Mem_Free( efrags );
++
++	for( int i = 0; i < numdecals; i++ )
++	{
++		const decallist_t *entry = &decals[i];
++		int texture = CL_DecalIndex( CL_DecalIndexFromName( entry->name ));
++		cl_entity_t *ent = CL_GetEntityByIndex( entry->entityIndex );
++		vec3_t position;
++
++		if( !texture || FBitSet( entry->flags, FDECAL_STUDIO ))
++			continue;
++
++		VectorCopy( entry->position, position );
++		ref.dllFuncs.R_DecalShoot( texture, entry->entityIndex, ent && entry->entityIndex > 0 ? ent->curstate.modelindex : 0, position, entry->flags, entry->scale );
++	}
++
++	// what the engine hands a renderer in each frame of a game (the entities, the light styles) it skips while the game is paused: once, or the paused map would be drawn black and empty
++	if( cl.paused )
++	{
++		cl.paused = false;
++		CL_EmitEntities();
++		cl.paused = true;
++	}
++}
++
++static qboolean R_ChangeRenderer( const char *name )
++{
++	qboolean inmap = cls.state == ca_active && cl.video_prepped && cl.worldmodel;
++	decallist_t *decals = NULL;
++	int numdecals = 0;
++	string previous;
++	qboolean ok;
++	char *held;
++	int wait;
++	qboolean table;
++	ref_globals_t drawn;
++
++	drawn = refState; // (the size the picture was drawn at: another renderer may draw at another)
++	Q_strncpy( previous, r_refdll_loaded.string, sizeof( previous ));
++	Con_Printf( "Changing renderer: %s -> %s\n", previous, name );
++
++	// what the old renderer holds that has to be there after it
++	if( inmap )
++	{
++		decals = Mem_Calloc( host.mempool, sizeof( *decals ) * MAX_RENDER_DECALS * 2 );
++		numdecals = ref.dllFuncs.R_CreateDecalList( decals );
++	}
++	// the new renderer's settings file runs as it starts, as at the engine's start: what waits in the command buffer is set aside meanwhile
++	held = Cbuf_Hold( &wait );
++	table = clgame.remap_info != NULL;
++	CL_ClearAllRemaps(); // (the player colours are made again as they are needed)
++	// the table of them went with that, and the engine makes it only as the number of entities changes: made again, or the next colours would be written through nothing
++	if( table )
++		clgame.remap_info = (remap_info_t **)Mem_Calloc( clgame.mempool, sizeof( remap_info_t * ) * clgame.maxRemapInfos );
++	Host_WriteOpenGLConfig(); // the old renderer's own settings
++	ref.dllFuncs.R_DropMapData();
++
++	vid_keep_window = true;
++	r_changing = true;
++
++	ok = R_SwapRenderer( name );
++	if( !ok && !R_SwapRenderer( previous ))
++		Sys_Error( "Can't start the %s renderer again\n", previous );
++
++	r_changing = false;
++	vid_keep_window = false;
++	Cbuf_Release( held, wait );
++
++	Cvar_FullSet( "r_refdll_loaded", ok ? name : previous, FCVAR_READ_ONLY );
++	Cvar_DirectSet( &r_refdll, ok ? name : previous );
++
++	// the client's entities, which the engine hands to a renderer only as it makes them
++	if( clgame.entities )
++		ref.dllFuncs.R_ProcessEntData( true, clgame.entities, clgame.maxEntities );
++
++	// the client's studio renderer and render interface keep the renderer's functions
++	CL_InitStudioAPI();
++	R_InitRenderAPI();
++
++	// the client and the menu are told of another size now that every picture is there (the engine kept from telling them while the renderer started)
++	if( refState.width != drawn.width || refState.height != drawn.height )
++		SCR_VidInit();
++
++	if( inmap )
++		R_SetUpMapAgain( decals, numdecals );
++
++	if( decals )
++		Mem_Free( decals );
++
++	return ok;
++}
++
++void R_ApplyRenderer( void )
++{
++	string name;
++	qboolean ok;
++
++	if( !r_queued[0] )
++		return;
++
++	// not while a map loads or a level changes: it waits until the map is up
++	if( GameState->nextstate != STATE_RUNFRAME || ( SV_Active() && cls.state != ca_active ) || cls.state == ca_connecting || cls.state == ca_connected
++		|| cls.state == ca_validate || cls.changelevel || ( cls.state == ca_active && !cl.video_prepped ))
++		return;
++
++	Q_strncpy( name, r_queued, sizeof( name ));
++	r_queued[0] = 0;
++
++	ok = R_ChangeRenderer( name );
++
++	EM_ASM( { Module.callbacks?.rendererChanged?.( UTF8ToString( $0 ), !!$1 ); }, name, ok );
++}
++#endif // XASH_EMSCRIPTEN
++
+ static void SetWidthAndHeightFromCommandLine( void )
+ {
+ 	int width, height;
+diff --git a/engine/platform/sdl2/vid_sdl2.c b/engine/platform/sdl2/vid_sdl2.c
+index 0795320..2823487 100644
+--- a/engine/platform/sdl2/vid_sdl2.c
++++ b/engine/platform/sdl2/vid_sdl2.c
+@@ -897,10 +897,24 @@ int GL_GetAttribute( int attr, int *val )
+ R_Init_Video
+ ==================
+ */
++qboolean vid_keep_window; // a change of renderer in a running game: the window and its context stay as they are
++
+ qboolean R_Init_Video( ref_graphic_apis_t type )
+ {
+ 	string safe;
+ 	SDL_DisplayMode display_mode;
++
++	if( vid_keep_window && type == REF_GL )
++	{
++		int width, height;
++
++		ref.dllFuncs.GL_InitExtensions();
++		SDL_GetWindowSize( host.hWnd, &width, &height );
++		VID_SaveWindowSize( width, height ); // the new renderer is told the size and how the picture is turned and scaled
++		host.renderinfo_changed = false;
++		return true;
++	}
++
+ 	SDL_GetCurrentDisplayMode( VID_GetDisplayIndex( __func__, NULL ), &display_mode );
+ 
+ 	refState.desktopBitsPixel = SDL_BITSPERPIXEL( display_mode.format );
+@@ -1155,6 +1169,12 @@ R_Free_Video
+ */
+ void R_Free_Video( void )
+ {
++	if( vid_keep_window )
++	{
++		ref.dllFuncs.GL_ClearExtensions();
++		return;
++	}
++
+ 	GL_DeleteContext ();
+ 
+ 	VID_DestroyWindow ();
+diff --git a/engine/platform/platform.h b/engine/platform/platform.h
+index 19829f4..679945f 100644
+--- a/engine/platform/platform.h
++++ b/engine/platform/platform.h
+@@ -353,6 +353,7 @@ typedef enum ref_graphic_apis_e ref_graphic_apis_t;
+ // Window
+ qboolean  R_Init_Video( ref_graphic_apis_t type );
+ void      R_Free_Video( void );
++extern qboolean vid_keep_window; // set while one renderer takes over from another: the window and its context stay
+ qboolean  VID_SetMode( void );
+ rserr_t   R_ChangeDisplaySettings( int width, int height, window_mode_t window_mode );
+ int       R_MaxVideoModes( void );
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+index cc248ce..ba8794e 100644
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -3706,6 +3706,9 @@ void Host_ClientFrame( void )
+ {
+ 	// if client is not active, do nothing
+ 	if( !cls.initialized ) return;
++#if XASH_EMSCRIPTEN
++	R_ApplyRenderer(); // a change of renderer that was asked for, once no map is loading
++#endif
+ 	if( cls.key_dest == key_game && cls.state == ca_active && !Con_Visible() )
+ 		Platform_SetTimer( cl_maxframetime.value );
+ 
+diff --git a/engine/client/vid_common.c b/engine/client/vid_common.c
+index 03444d9..b6e9b2d 100644
+--- a/engine/client/vid_common.c
++++ b/engine/client/vid_common.c
+@@ -81,7 +81,9 @@ void R_SaveVideoMode( int w, int h, int render_w, int render_h, qboolean maximiz
+ 	// check for 4:3 or 5:4
+ 	refState.wideScreen = render_w * 3 != render_h * 4 && render_w * 4 != render_h * 5;
+ 
+-	SCR_VidInit(); // tell client.dll that vid_mode has changed
++	// (not while one renderer takes over from another: it has no pictures yet, and whatever was loaded now would be loaded again; R_ChangeRenderer tells the client after)
++	if( !vid_keep_window )
++		SCR_VidInit(); // tell client.dll that vid_mode has changed
+ }
+ 
+ /*
+@@ -166,6 +168,10 @@ void VID_SetDisplayTransform( int *render_w, int *render_h )
+ 
+ 		ref.rotation = REF_ROTATE_NONE;
+ 	}
++
++	// a renderer that cannot draw a window of this size draws a smaller picture, which it stretches over the window: the engine, the HUD and the menu go by the size that is drawn
++	if( ref.dllFuncs.R_FitWindow )
++		ref.dllFuncs.R_FitWindow( render_w, render_h );
+ }
+ 
+ static void VID_Mode_f( void )
+diff --git a/engine/client/ref_common.h b/engine/client/ref_common.h
+index 679a32e..c76006c 100644
+--- a/engine/client/ref_common.h
++++ b/engine/client/ref_common.h
+@@ -52,6 +52,7 @@ static inline void R_GetTextureParms( int *w, int *h, int texnum )
+ void GL_RenderFrame( const struct ref_viewpass_s *rvp );
+ 
+ void R_SetupSky( const char *name );
++void R_ApplyRenderer( void );
+ 
+ // common engine and renderer cvars
+ extern convar_t r_decals;
+diff --git a/engine/client/dll_int/cl_game.c b/engine/client/dll_int/cl_game.c
+index b8ee2c4..ac65089 100644
+--- a/engine/client/dll_int/cl_game.c
++++ b/engine/client/dll_int/cl_game.c
+@@ -3942,7 +3942,7 @@ static engine_studio_api_t gStudioAPI =
+ 	.IsHardware              = pfnStudio_IsHardware,
+ };
+ 
+-static void CL_InitStudioAPI( void )
++void CL_InitStudioAPI( void )
+ {
+ 	static r_studio_interface_t gDefaultStudioDraw;
+ 
+diff --git a/engine/client/client.h b/engine/client/client.h
+index fdcb685..da17709 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -1054,6 +1054,7 @@ void CL_ClearAllRemaps( void );
+ // cl_render.c
+ //
+ qboolean R_InitRenderAPI( void );
++void CL_InitStudioAPI( void );
+ intptr_t CL_RenderGetParm( const int parm, const int arg, const qboolean checkRef );
+ lightstyle_t *CL_GetLightStyle( int number );
+ int R_FatPVS( const vec3_t org, float radius, byte *visbuffer, qboolean merge, qboolean fullvis );
+diff --git a/engine/common/cmd.c b/engine/common/cmd.c
+index 569dbee..452738d 100644
+--- a/engine/common/cmd.c
++++ b/engine/common/cmd.c
+@@ -153,6 +153,34 @@ static void Cbuf_InsertTextLen( const char *text, size_t len, size_t requested_l
+ 	Cbuf_InsertTextToBuffer( &cmd_text, text, len, requested_len );
+ }
+ 
++char *Cbuf_Hold( int *wait )
++{
++	char *held = NULL;
++
++	// (a change of renderer: its settings file then runs at once and alone)
++	if( cmd_text.cursize )
++	{
++		held = Mem_Calloc( host.mempool, cmd_text.cursize + 1 );
++		memcpy( held, cmd_text.data, cmd_text.cursize );
++		cmd_text.cursize = 0;
++	}
++
++	*wait = cmd_wait;
++	cmd_wait = 0;
++	return held;
++}
++
++void Cbuf_Release( char *held, int wait )
++{
++	if( held )
++	{
++		Cbuf_InsertText( held );
++		Mem_Free( held );
++	}
++
++	cmd_wait = wait;
++}
++
+ void Cbuf_InsertText( const char *text )
+ {
+ 	size_t l = Q_strlen( text );
+diff --git a/engine/common/common.h b/engine/common/common.h
+index 41e6074..8c3477f 100644
+--- a/engine/common/common.h
++++ b/engine/common/common.h
+@@ -448,6 +448,8 @@ void Cbuf_AddText( const char *text );
+ void Cbuf_AddTextf( const char *text, ... ) FORMAT_CHECK( 1 );
+ void Cbuf_AddFilteredText( const char *text );
+ void Cbuf_InsertText( const char *text );
++char *Cbuf_Hold( int *wait ); // sets aside what waits in the buffer, to be put back with Cbuf_Release
++void Cbuf_Release( char *held, int wait );
+ void Cbuf_ExecStuffCmds( void );
+ void Cbuf_Execute( void );
+ qboolean Cmd_CurrentCommandIsPrivileged( void );
+diff --git a/engine/common/cvar.c b/engine/common/cvar.c
+index 1b5dec9..7794927 100644
+--- a/engine/common/cvar.c
++++ b/engine/common/cvar.c
+@@ -310,7 +310,12 @@ static int Cvar_UnlinkVar( const char *var_name, uint32_t group )
+ 		if( FBitSet( var->flags, FCVAR_ALLOCATED ))
+ 			Cvar_Free( var );
+ 		else
++		{
+ 			freestring( var->string );
++			// (the variable is the library's, and in the browser the library stays loaded once unlinked: its next start registers this variable again, and would copy the freed text)
++			if( FBitSet( var->flags, FCVAR_REFDLL ) && FBitSet( var->flags, FCVAR_EXTENDED ))
++				var->string = var->def_string;
++		}
+ 		count++;
+ 	}
+ 
+diff --git a/engine/common/imagelib/imagelib.h b/engine/common/imagelib/imagelib.h
+index d67fc6f..0584a63 100644
+--- a/engine/common/imagelib/imagelib.h
++++ b/engine/common/imagelib/imagelib.h
+@@ -94,6 +94,7 @@ typedef struct imglib_s
+ 	byte			*tempbuffer;	// for convert operations
+ 	int			cmd_flags;	// global imglib flags
+ 	int			force_flags;	// override cmd_flags
++	int			used_flags;	// the force flags of the last picture read, which the page's record of textures keeps
+ 	qboolean			custom_palette;	// custom palette was installed
+ } imglib_t;
+ 
+diff --git a/engine/common/imagelib/img_main.c b/engine/common/imagelib/img_main.c
+index 86e8ed6..49e3afb 100644
+--- a/engine/common/imagelib/img_main.c
++++ b/engine/common/imagelib/img_main.c
+@@ -174,7 +174,8 @@ static MALLOC_LIKE( FS_FreeImage, 1 ) rgbdata_t *ImagePack( const char *name )
+ 	if( Image_CheckFlag( IL_LOAD_PLAYER_DECAL ))
+ 		SetBits( image.flags, IMAGE_PLAYERDECAL );
+ 
+-	// clear any force flags
++	// clear any force flags (those of this picture are kept: a change of renderer reads it from its file again)
++	image.used_flags = image.force_flags;
+ 	image.force_flags = 0;
+ 
+ 	if( image.cubemap && image.num_sides != 6 )

@@ -2,7 +2,7 @@
 // The regression harness: plays several builds of the page side by side and judges each against the first, the baseline. Before an engine built another way (another compiler, other options) goes to
 // players. It needs the game data, a graphics card and a computer doing little else, and takes hours; it is not part of `node --test`.
 //
-//   node wasm/regress.mjs --data=<the game data folder> --build=<name>=<source> --build=<name>=<source> ... [--out=<folder>] [--suites=static,boot,maps,determinism,saves,speed,sound,checks]
+//   node wasm/regress.mjs --data=<the game data folder> --build=<name>=<source> --build=<name>=<source> ... [--out=<folder>] [--suites=static,boot,maps,determinism,saves,speed,sound,checks,guards]
 //                         [--entries=hc,uplink,dayone,hl1,opfor] [--maps=<n>] [--only=<regular expression>] [--rounds=7] [--quiet=30] [--quick] [--resume] [--expected=<rules.json>]
 //
 // --quick takes two maps of each entry and leaves out the slow suites. --resume goes on with a stopped run in the same --out folder. --expected names the differences that are meant, each with its reason.
@@ -30,8 +30,8 @@ import { movesSuite, transitionsSuite } from './regress/journeys.mjs';
 import { carryoverSuite, consoleSuite, menusSuite } from './regress/screens.mjs';
 
 // the suites in the order they run; `quick` leaves out those that take long and what --suites does not name
-const ALL = ['static', 'boot', 'console', 'maps', 'tour', 'transitions', 'moves', 'menus', 'determinism', 'saves', 'speed', 'sound', 'carryover', 'checks'];
-const QUICK = ['static', 'boot', 'console', 'tour', 'transitions', 'moves', 'menus', 'saves', 'sound', 'carryover'];
+const ALL = ['static', 'boot', 'console', 'maps', 'tour', 'transitions', 'moves', 'menus', 'determinism', 'saves', 'speed', 'sound', 'carryover', 'checks', 'guards'];
+const QUICK = ['static', 'boot', 'console', 'tour', 'transitions', 'moves', 'menus', 'saves', 'sound', 'carryover', 'guards'];
 const RUN = { ...SUITES, console: consoleSuite, tour: tourSuite, transitions: transitionsSuite, moves: movesSuite, menus: menusSuite, carryover: carryoverSuite };
 
 const wasm = path.dirname(fileURLToPath(import.meta.url));

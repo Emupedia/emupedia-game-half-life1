@@ -1,0 +1,5 @@
+{
+	"hl1": ["sound/ambience/explode.wav", "sound/debris/beamstart13.wav"],
+	"op4": ["sound/ambience/wood2.wav"],
+	"bshift": ["sound/ambience/videogame.wav", "sound/debris/debris1.wav", "sound/tram/tr_door.wav"]
+}

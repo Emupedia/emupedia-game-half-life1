@@ -170,3 +170,148 @@ test('in the browser the engine ends with an exit, which the page is told of, an
 	const host = fs.readFileSync(path.join(tree, 'engine/common/host.c'), 'utf8');
 	assert.match(host, /void Host_ExitInMain\( void \)\s*\{\s*#if XASH_EMSCRIPTEN[^#]*emscripten_force_exit\( error_on_exit \);\s*#else\s*longjmp\( return_from_main_buf, 1 \);\s*#endif/);
 });
+
+// the server announces voice chat as every map starts, and opening a capture device in a browser asks the player for their microphone and shows that the page listens
+test('in the browser the microphone is opened when the player first talks, not when a map starts', () => {
+	const tree = tempFolder('hl-voice-'), root = path.join(wasm, '..');
+	fs.mkdirSync(path.join(tree, 'engine/client/sound'), { recursive: true });
+	fs.copyFileSync(path.join(root, 'engine/client/sound/voice.c'), path.join(tree, 'engine/client/sound/voice.c'));
+	execFileSync('git', ['apply', '-p1', path.join(wasm, 'recipe/patches/engine-web-microphone.patch')], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const voice = fs.readFileSync(path.join(tree, 'engine/client/sound/voice.c'), 'utf8');
+	const init = voice.slice(voice.indexOf('qboolean Voice_Init('), voice.indexOf('voice_audio_info_t Voice_GetAudioInfo')), record = voice.slice(voice.indexOf('void Voice_RecordStart( void )'), voice.indexOf('void Voice_Disconnect'));
+	assert.match(init, /#if !XASH_EMSCRIPTEN[^#]*voice\.device_opened = VoiceCapture_Init\(\);[^#]*#endif/);
+	assert.match(record, /#if XASH_EMSCRIPTEN[^#]*voice\.device_opened = VoiceCapture_Init\(\);[^#]*#endif[\s\S]*VoiceCapture_Activate\( true \)/);
+});
+
+// a picture that starts left of the screen (a drifting glow of the title, a tile of the background) was drawn as wide as before from what was left of it: stretched sideways
+test('the software renderer narrows what starts left of the screen, a picture or a fill, and does not stretch it', () => {
+	const tree = tempFolder('hl-clip-'), root = path.join(wasm, '..');
+	fs.cpSync(path.join(root, 'ref/soft'), path.join(tree, 'ref/soft'), { recursive: true });
+	const patches = path.join(wasm, 'recipe/patches');
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => name.startsWith('ref-soft-'))) execFileSync('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const draw = fs.readFileSync(path.join(tree, 'ref/soft/r_draw.c'), 'utf8');
+	assert.match(draw, /if\( x < 0 \)\s*\{\s*s1 \+= \( -x \) \* \( s2 - s1 \) \/ w;\s*w \+= x;[^\n]*\s*x = 0;\s*\}/);
+	assert.match(draw.slice(draw.indexOf('void Draw_Fill( int x'), draw.indexOf('void Draw_FillBlended')), /if\( x < 0 \)\s*\{\s*w \+= x;\s*x = 0;\s*\}/);
+});
+
+// both renderers must draw on one canvas for a change between them in a running game: the software one puts its picture there by a draw call, with the context that ref/gl asks for
+test('in the browser the software renderer draws through the WebGL context that the other renderer would have asked for', () => {
+	const tree = tempFolder('hl-out-'), root = path.join(wasm, '..');
+	fs.cpSync(path.join(root, 'ref/soft'), path.join(tree, 'ref/soft'), { recursive: true });
+	const patches = path.join(wasm, 'recipe/patches');
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => name.startsWith('ref-soft-'))) execFileSync('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const main = fs.readFileSync(path.join(tree, 'ref/soft/r_main.c'), 'utf8'), blit = fs.readFileSync(path.join(tree, 'ref/soft/r_glblit.c'), 'utf8');
+	assert.match(main, /#if XASH_EMSCRIPTEN[^#]*glblit = true;[^#]*#endif/);
+	assert.match(blit, /REF_GL_DEPTH_SIZE, 24/);
+	assert.match(blit, /REF_GL_STENCIL_SIZE, 8/);
+	assert.match(blit, /GL_UNPACK_ALIGNMENT, 2/);
+	assert.match(blit, /pglDrawArrays\( GL_TRIANGLES, 0, 3 \)/);
+	assert.match(blit, /pglDeleteTextures\(/);
+});
+
+// a change of renderer in a running game makes every texture again at its number: each renderer tells the page of what it makes for the engine, its libraries and the models, and not of its own
+test('each renderer tells of the textures it makes and frees, keeps a number that is kept for one, and can make one at a number', () => {
+	const tree = tempFolder('hl-tex-'), root = path.join(wasm, '..');
+	for (const part of ['ref/soft', 'ref/gl', 'engine']) fs.cpSync(path.join(root, part), path.join(tree, part), { recursive: true });
+	const patches = path.join(wasm, 'recipe/patches');
+	const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) };
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => /^(engine|ref-soft|ref-webgl)-/.test(name))) execFileSync('git', ['apply', '-p1', '--include=ref/soft/*', '--include=ref/gl/*', '--include=engine/*', path.join(patches, patch)], { cwd: tree, env });
+	const read = (file) => fs.readFileSync(path.join(tree, file), 'utf8');
+	assert.match(read('engine/ref_api.h'), /#define REF_API_VERSION 18\b/);
+	const body = (source, start) => source.slice(source.indexOf(start), source.indexOf('\n}\n', source.indexOf(start)));
+	for (const file of ['ref/gl/gl_image.c', 'ref/soft/r_image.c']) {
+		const source = read(file);
+		for (const entry of ['GL_LoadTexture( const char *name, const byte *buf', 'GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic']) assert.match(body(source, entry), /GL_ReportTexture\(/, `${file}: ${entry}`);
+		assert.match(body(source, 'GL_DeleteTexture( '), /R_TextureFreed\(/, `${file}: freed`);
+		assert.match(body(source, 'GL_AllocTexture( const char *name'), /R_SlotReserved\(/, `${file}: the numbers kept`);
+		assert.match(source, /int GL_MakeTextureAt\( int texnum, const char \*name, int flags, rgbdata_t \*pic \)|int GAME_EXPORT GL_MakeTextureAt\( int texnum, const char \*name, int flags, rgbdata_t \*pic \)/, `${file}: made at a number`);
+		assert.match(body(source, 'static void GL_NoteBuiltin( '), /REF_DEFAULT_TEXTURE[\s\S]*REF_PARTICLE_TEXTURE[\s\S]*REF_WHITE_TEXTURE[\s\S]*REF_GRAY_TEXTURE[\s\S]*REF_BLACK_TEXTURE/, `${file}: the built-in pictures`);
+		assert.match(body(source, 'static void GL_ReportTexture( '), /"\*lightmap"[^;]*"\*dlight"[^;]*\)\)\s*gEngfuncs\.R_TextureMade\(/, `${file}: the renderer's own are not told of`);
+	}
+});
+// the record stays while the renderer that is being unloaded frees what it has, and the page hears of each texture with what another renderer needs to make it
+test('the engine passes the page each texture and keeps quiet while a renderer is unloaded', () => {
+	const patch = fs.readFileSync(path.join(wasm, 'recipe/patches/engine-swap-textures.patch'), 'utf8').replaceAll('\r\n', '\n');
+	assert.match(patch, /\+\s*r_unloading = true;\n[+ ]\s*ref\.dllFuncs\.R_Shutdown\(\);\n\+\s*r_unloading = false;/);
+	assert.match(patch, /\+\s*if\( !r_unloading \)\n\+\s*EM_ASM\( \{ Module\.callbacks\?\.textureFreed/);
+	for (const field of ['num', 'name', 'flags', 'width', 'height', 'type', 'picFlags', 'pixels', 'palette', 'depth', 'mips', 'encode', 'fog']) assert.match(patch, new RegExp(`[\\s{,]${field}: `), field);
+});
+
+// a change of renderer in a running game: the engine does it between two of the client's frames, not while a map loads, on the window it has, and the map is set up again as at its start
+test('the engine changes its renderer between two client frames, keeping the window, the models and the server', () => {
+	const tree = tempFolder('hl-swap-'), root = path.join(wasm, '..');
+	for (const part of ['ref/soft', 'ref/gl', 'ref/common', 'engine']) fs.cpSync(path.join(root, part), path.join(tree, part), { recursive: true });
+	const patches = path.join(wasm, 'recipe/patches'), env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) };
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => /^(engine|ref)-/.test(name))) execFileSync('git', ['apply', '-p1', '--include=ref/soft/*', '--include=ref/gl/*', '--include=ref/common/*', '--include=engine/*', path.join(patches, patch)], { cwd: tree, env });
+	const read = (file) => fs.readFileSync(path.join(tree, file), 'utf8').replaceAll('\r\n', '\n');
+	const body = (source, start) => { const at = source.indexOf(start); assert.ok(at >= 0, `no ${start}`); return source.slice(at, source.indexOf('\n}\n', at)); };
+	const common = read('engine/client/dll_int/ref_common.c'), video = read('engine/platform/sdl2/vid_sdl2.c');
+
+	// page_renderer queues a renderer the engine knows, and the queue is emptied at the start of a client frame, but not while a map loads or changes
+	assert.match(body(common, 'static void R_PageRenderer_f( void )'), /R_QueueRenderer\( Cmd_Argv\( 1 \)\);/);
+	assert.match(body(common, 'void R_ApplyRenderer( void )'), /nextstate != STATE_RUNFRAME[\s\S]*cls\.changelevel[\s\S]*R_ChangeRenderer\([\s\S]*rendererChanged/);
+	assert.match(body(read('engine/client/cl_main.c'), 'void Host_ClientFrame( void )'), /R_ApplyRenderer\(\);/);
+
+	// the change: decals and the map's data first, the other library on the same window, every texture again, the map set up again; never Mod_FreeAll
+	// ref/soft draws at most 1920 by 1200 (its tables, and its 12.20 fixed point across the screen): in a larger window it draws a whole fraction of the size, and the output stretches that over the window
+	const fit = body(read('ref/soft/r_glblit.c'), 'void R_FitWindow( int *width, int *height )');
+	assert.match(fit, /out_window_width = \*width;\s+out_window_height = \*height;[\s\S]*while\( \*width \/ divisor > MAXWIDTH \|\| \*height \/ divisor > MAXHEIGHT \)\s+divisor\+\+;\s+\*width \/= divisor;\s+\*height \/= divisor;/);
+	assert.match(body(read('ref/soft/r_glblit.c'), 'static void R_Unlock_Canvas( void )'), /pglViewport\( 0, 0, out_window_width, out_window_height \);/);
+	assert.match(read('ref/soft/r_context.c'), /R_DropMapData,\n\s*R_FitWindow,\n\};/);
+	assert.match(body(read('engine/client/vid_common.c'), 'void VID_SetDisplayTransform( int *render_w, int *render_h )'), /if\( ref\.dllFuncs\.R_FitWindow \)\s+ref\.dllFuncs\.R_FitWindow\( render_w, render_h \);/);
+	// the size changes with the renderer then: the client and the menu are told once the new one has every texture, not while it starts
+	assert.match(body(read('engine/client/vid_common.c'), 'void R_SaveVideoMode('), /if\( !vid_keep_window \)\s+SCR_VidInit\(\);/);
+	assert.doesNotMatch(body(common, 'void R_ApplyRenderer( void )'), /too-large|1920/);
+	const change = body(common, 'static qboolean R_ChangeRenderer( ');
+	assert.match(change, /R_SwapRenderer\([\s\S]*if\( refState\.width != drawn\.width \|\| refState\.height != drawn\.height \)\s+SCR_VidInit\(\);[\s\S]*R_SetUpMapAgain\(/);
+	assert.match(change, /R_CreateDecalList\([\s\S]*R_DropMapData\(\)[\s\S]*vid_keep_window = true;[\s\S]*R_SwapRenderer\([\s\S]*vid_keep_window = false;[\s\S]*CL_InitStudioAPI\(\);[\s\S]*R_InitRenderAPI\(\);[\s\S]*R_SetUpMapAgain\(/);
+	const swap = body(common, 'static qboolean R_SwapRenderer( ');
+	assert.match(swap, /R_UnloadProgs\(\);[\s\S]*refState = kept;[\s\S]*R_LoadProgs\([\s\S]*R_ReplayTextures\(\);/);
+	assert.match(body(common, 'static void R_ReplayTextures( void )'), /GL_MakeTextureAt\(/);
+	assert.match(body(common, 'static void R_SetUpMapAgain( '), /GL_SubdivideSurface\([\s\S]*R_SetupSky\([\s\S]*R_NewMap\(\);[\s\S]*Mod_LoadDetailTextures\([\s\S]*R_DecalShoot\(/);
+	for (const part of [change, swap]) assert.doesNotMatch(part, /Mod_FreeAll|R_Shutdown\(\)/);
+	// what the engine tells a renderer once, the new one is told again, and marks of what was visible do not outlive the renderer that made them
+	assert.match(change, /R_ProcessEntData\( true, clgame\.entities, clgame\.maxEntities \);/);
+	// clearing the player colours frees their table too, which the engine makes only with the entities: a later remap would write through nothing
+	// (made again whenever it was there, with or without entities: the engine would not make it again for a table it believes it has)
+	assert.match(change, /table = clgame\.remap_info != NULL;[^;]*?CL_ClearAllRemaps\(\);[^;]*?if\( table \)\s+clgame\.remap_info = [^;]*Mem_Calloc\(/);
+	assert.match(body(common, 'static void R_SetUpMapAgain( '), /nodes\[[^\]]*\]\.visframe = 0;[\s\S]*leafs\[[^\]]*\]\.visframe = 0;[\s\S]*R_NewMap\(\);/);
+	assert.match(body(read('ref/soft/r_main.c'), 'void GAME_EXPORT R_NewMap( void )'), /r_oldviewcluster = -1;/);
+	// the library stays loaded after a renderer is unloaded: its settings must not keep pointing at the freed text, or the next start reads freed memory
+	assert.match(body(read('engine/common/cvar.c'), 'static int Cvar_UnlinkVar('), /freestring\( var->string \);[\s\S]*?if\( FBitSet\( var->flags, FCVAR_REFDLL \) && FBitSet\( var->flags, FCVAR_EXTENDED \)\)\s+var->string = var->def_string;/);
+	// and a change unlinks the renderer's own settings only: the engine's video settings share the other flags, and nothing would register them again
+	assert.match(body(common, 'static void R_UnloadProgs( void )'), /Cvar_Unlink\( r_changing \? FCVAR_REFDLL : FCVAR_RENDERINFO \| FCVAR_GLCONFIG \| FCVAR_REFDLL \);/);
+	// its settings file runs as it starts, and nothing that waits in the command buffer runs with it
+	assert.match(change, /Cbuf_Hold\([\s\S]*R_SwapRenderer\([\s\S]*Cbuf_Release\(/);
+	assert.match(body(read('engine/common/cmd.c'), 'char *Cbuf_Hold('), /cmd_text\.cursize = 0;[\s\S]*cmd_wait = 0;/);
+	// a paused game hands a renderer no entities and no light styles in its frames: once, for the one that took over, or it draws the map black and empty
+	assert.match(body(common, 'static void R_SetUpMapAgain( '), /R_NewMap\(\);[\s\S]*if\( cl\.paused \)\s*\{\s*cl\.paused = false;\s*CL_EmitEntities\(\);\s*cl\.paused = true;/);
+	assert.match(body(common, 'static qboolean R_LoadProgs( const char *name )'), /if\( !r_changing \)\s+R_CreateBuiltinTextures\(\);/);
+
+	// the window and its context are made once
+	assert.match(body(video, 'void R_Free_Video( void )'), /if\( vid_keep_window \)\s*\{\s*ref\.dllFuncs\.GL_ClearExtensions\(\);\s*return;/);
+	assert.match(body(video, 'qboolean R_Init_Video( ref_graphic_apis_t type )'), /if\( vid_keep_window[^)]*\)[\s\S]*?GL_InitExtensions\(\);[\s\S]*?return true;/);
+
+	// each renderer can drop what it hangs on the map, and leaves nothing behind that a second start would make twice or find stale
+	for (const file of ['ref/soft/r_context.c', 'ref/gl/gl_context.c']) assert.match(read(file), /GL_MakeTextureAt,\n\s*R_DropMapData,/, file);
+	assert.match(read('ref/gl/gl_context.c'), /R_DropMapData,\n\};/, 'ref/gl draws a window of any size');
+	assert.match(body(read('ref/soft/r_main.c'), 'void GAME_EXPORT R_Shutdown( void )'), /R_FreeBlit\(\);[\s\S]*D_ForgetCaches\(\);[\s\S]*Mem_FreePool\( &r_temppool \);[\s\S]*memset\( &vid, 0[\s\S]*memset\( &tr, 0/);
+	assert.match(body(read('ref/gl/gl_opengl.c'), 'void R_Shutdown( void )'), /memset\( &tr, 0[\s\S]*memset\( &RI, 0/);
+	// a picture that is made again from its file is read with the same flags as the first time (a decal's see-through background comes from one)
+	assert.match(body(read('engine/common/imagelib/img_main.c'), 'static MALLOC_LIKE( FS_FreeImage, 1 ) rgbdata_t *ImagePack('), /image\.used_flags = image\.force_flags;[\s\S]*image\.force_flags = 0;/);
+	assert.match(body(common, 'static void R_TextureMade('), /force: \$15[\s\S]*pic \? 0 : image\.used_flags \);/);
+	assert.match(body(common, 'static void R_ReplayTextures( void )'), /Image_SetForceFlags\( info\[12\] \);[\s\S]*GL_MakeTextureAt\([\s\S]*Image_ClearForceFlags\(\);/);
+	// the walls that are tiled at random look the same after a change: both renderers fill their table from the same seed
+	assert.match(body(read('ref/common/ref_context.c'), 'void GL_InitRandomTable( void )'), /COM_SetRandomSeed\( 255 \);[\s\S]*COM_RandomLong\([\s\S]*COM_SetRandomSeed\( 0 \);/);
+
+	// the buffer that pictures are resampled in is in the renderer's pool, which its shutdown frees: a later start of the library must not take it for its own
+	const resample = read('ref/common/ref_image.c');
+	assert.match(resample, /^static byte\s*\*scaledImage;/m);
+	assert.match(body(resample, 'void GL_ForgetScaled( void )'), /scaledImage = NULL;/);
+	assert.match(body(read('ref/soft/r_main.c'), 'void GAME_EXPORT R_Shutdown( void )'), /GL_ForgetScaled\(\);[\s\S]*Mem_FreePool\( &r_temppool \);/);
+	assert.match(body(read('ref/gl/gl_opengl.c'), 'void R_Shutdown( void )'), /GL_ForgetScaled\(\);/);
+
+	const shim = read('ref/gl/gl2_shim/gl2_shim.c');
+	assert.doesNotMatch(shim, /r_temppool/);
+	assert.match(body(shim, 'int GL2_ShimInit( void )'), /if\( gl2wrap_init \)\s*\{[\s\S]*GL2_ShimInstall\(\);[\s\S]*gl2wrap\.cur_prog = NULL;/);
+});

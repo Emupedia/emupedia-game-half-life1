@@ -1,0 +1,202 @@
+In the browser the software renderer puts its picture on the canvas through WebGL 2 (a draw call of one triangle from a texture that is kept), with the context that ref/gl asks for,
+so that both renderers can draw on the one canvas.
+
+diff --git a/ref/soft/r_glblit.c b/ref/soft/r_glblit.c
+index 6ff7be9..84a6027 100644
+--- a/ref/soft/r_glblit.c
++++ b/ref/soft/r_glblit.c
+@@ -85,6 +85,21 @@ void GAME_EXPORT GL_SetupAttributes( int safegl )
+ #if GLDEBUG
+ 	gEngfuncs.Con_Reportf( "Creating an extended GL context for debug...\n" );
+ 	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_FLAGS, REF_GL_CONTEXT_DEBUG_FLAG );
++#endif
++#if XASH_EMSCRIPTEN
++	// the canvas's context is made once, for whichever renderer starts, and ref/gl draws on it too: ask for what ref/gl asks for, or its world would have no depth buffer to draw into
++	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_PROFILE_MASK, REF_GL_CONTEXT_PROFILE_ES );
++	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_EGL, 1 );
++	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_MAJOR_VERSION, 3 );
++	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_MINOR_VERSION, 0 );
++	gEngfuncs.GL_SetAttribute( REF_GL_DOUBLEBUFFER, 1 );
++	gEngfuncs.GL_SetAttribute( REF_GL_RED_SIZE, 8 );
++	gEngfuncs.GL_SetAttribute( REF_GL_GREEN_SIZE, 8 );
++	gEngfuncs.GL_SetAttribute( REF_GL_BLUE_SIZE, 8 );
++	gEngfuncs.GL_SetAttribute( REF_GL_ALPHA_SIZE, 8 );
++	gEngfuncs.GL_SetAttribute( REF_GL_DEPTH_SIZE, 24 );
++	gEngfuncs.GL_SetAttribute( REF_GL_STENCIL_SIZE, 8 );
++	return;
+ #endif
+ 	// untill we have any blitter in ref api, setup GL
+ 	gEngfuncs.GL_SetAttribute( REF_GL_CONTEXT_PROFILE_MASK, REF_GL_CONTEXT_PROFILE_ES );
+@@ -166,6 +181,30 @@ void GAME_EXPORT GL_InitExtensions( void )
+ 	LOAD( glFramebufferTexture2D );
+ 	LOAD( glBlitFramebuffer );
+ 	LOAD( glGenTextures );
++#if XASH_EMSCRIPTEN
++	// (WebGL 2 has these by their core names)
++	pglCreateShaderObjectARB = gEngfuncs.GL_GetProcAddress( "glCreateShader" );
++	pglShaderSourceARB = gEngfuncs.GL_GetProcAddress( "glShaderSource" );
++	pglCompileShaderARB = gEngfuncs.GL_GetProcAddress( "glCompileShader" );
++	pglGetObjectParameterivARB = gEngfuncs.GL_GetProcAddress( "glGetShaderiv" );
++	pglCreateProgramObjectARB = gEngfuncs.GL_GetProcAddress( "glCreateProgram" );
++	pglAttachObjectARB = gEngfuncs.GL_GetProcAddress( "glAttachShader" );
++	pglLinkProgramARB = gEngfuncs.GL_GetProcAddress( "glLinkProgram" );
++	pglUseProgramObjectARB = gEngfuncs.GL_GetProcAddress( "glUseProgram" );
++	LOAD( glGenVertexArrays );
++	LOAD( glBindVertexArray );
++	LOAD( glActiveTexture );
++	LOAD( glTexSubImage2D );
++	LOAD( glPixelStorei );
++	LOAD( glDeleteTextures );
++	LOAD( glBindBuffer );
++	LOAD( glDisable );
++	LOAD( glViewport );
++	LOAD( glTexImage2D );
++	LOAD( glTexParameteri );
++	LOAD( glBindTexture );
++	LOAD( glDrawArrays );
++#endif
+ 	gEngfuncs.Con_Printf( "version:%s\n", pglGetString( GL_VERSION ));
+ #if GLDEBUG
+ 	if( gpGlobals->developer )
+@@ -253,6 +292,111 @@ static qboolean R_CreateBuffer_GLES1( int width, int height, uint *stride, uint
+ 	return true;
+ }
+ 
++#if XASH_EMSCRIPTEN
++#ifndef GL_TEXTURE0
++#define GL_TEXTURE0 GL_TEXTURE0_ARB
++#endif
++#define GL_RGB565 0x8D62
++// In the browser the picture is put on the canvas by a draw call of one triangle that covers it, from one texture that is kept: with the WebGL 2 context that ref/gl asks for, so that both
++// renderers draw on the one canvas (a change between them in a running game keeps it)
++static GLuint out_prog, out_tex, out_vao;
++static int out_width, out_height;
++
++static const char *out_vs =
++	"#version 300 es\n"
++	"out vec2 uv;\n"
++	"void main() { vec2 p = vec2( float(( gl_VertexID << 1 ) & 2 ), float( gl_VertexID & 2 )); uv = vec2( p.x, 1.0 - p.y ); gl_Position = vec4( p * 2.0 - 1.0, 0.0, 1.0 ); }\n";
++static const char *out_fs =
++	"#version 300 es\n"
++	"precision mediump float;\n"
++	"uniform sampler2D frame; in vec2 uv; out vec4 colour;\n"
++	"void main() { colour = vec4( texture( frame, uv ).rgb, 1.0 ); }\n";
++
++static GLuint R_CompileOutput( GLenum type, const char *source )
++{
++	GLuint shader = pglCreateShaderObjectARB( type );
++	GLint ok = 0;
++
++	pglShaderSourceARB( shader, 1, &source, NULL );
++	pglCompileShaderARB( shader );
++	pglGetObjectParameterivARB( shader, GL_OBJECT_COMPILE_STATUS_ARB, &ok );
++	if( !ok )
++		gEngfuncs.Host_Error( "%s: the output shader does not compile\n", __func__ );
++
++	return shader;
++}
++
++static void *R_Lock_Canvas( void )
++{
++	return glbuf;
++}
++
++static void R_Unlock_Canvas( void )
++{
++	// (what another renderer may have left set)
++	pglBindFramebuffer( GL_FRAMEBUFFER, 0 );
++	pglDisable( GL_BLEND );
++	pglDisable( GL_DEPTH_TEST );
++	pglDisable( GL_SCISSOR_TEST );
++	pglDisable( GL_CULL_FACE );
++	pglBindBuffer( GL_PIXEL_UNPACK_BUFFER, 0 );
++
++	pglActiveTexture( GL_TEXTURE0 );
++	pglBindTexture( GL_TEXTURE_2D, out_tex );
++	pglPixelStorei( GL_UNPACK_ALIGNMENT, 2 ); // a row of an odd width is not a multiple of 4 bytes: with 4 the picture was sheared
++	pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, out_width, out_height, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, glbuf );
++	pglPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
++
++	pglViewport( 0, 0, out_width, out_height );
++	pglUseProgramObjectARB( out_prog );
++	pglBindVertexArray( out_vao );
++	pglDrawArrays( GL_TRIANGLES, 0, 3 ); // (a draw call: the game bar counts frames by them)
++	pglBindVertexArray( 0 );
++	pglUseProgramObjectARB( 0 );
++
++	gEngfuncs.GL_SwapBuffers();
++}
++
++static qboolean R_CreateBuffer_Canvas( int width, int height, uint *stride, uint *bpp, uint *r, uint *g, uint *b )
++{
++	if( !out_prog )
++	{
++		out_prog = pglCreateProgramObjectARB();
++		pglAttachObjectARB( out_prog, R_CompileOutput( GL_VERTEX_SHADER_ARB, out_vs ));
++		pglAttachObjectARB( out_prog, R_CompileOutput( GL_FRAGMENT_SHADER_ARB, out_fs ));
++		pglLinkProgramARB( out_prog ); // (its sampler is of unit 0, which is where the texture is bound)
++		pglGenVertexArrays( 1, &out_vao );
++	}
++
++	if( width != out_width || height != out_height || !out_tex )
++	{
++		if( out_tex )
++			pglDeleteTextures( 1, &out_tex );
++		pglGenTextures( 1, &out_tex );
++		pglBindTexture( GL_TEXTURE_2D, out_tex );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++		pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGB565, width, height, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL );
++
++		if( glbuf )
++			Mem_Free( glbuf );
++		glbuf = Mem_Calloc( r_temppool, width * height * 2 );
++		out_width = width;
++		out_height = height;
++	}
++
++	*stride = width;
++	*bpp = 2;
++	*r = MASK( 5 ) << ( 6 + 5 );
++	*g = MASK( 6 ) << 5;
++	*b = MASK( 5 );
++
++	return true;
++}
++#endif // XASH_EMSCRIPTEN
++
+ static void *R_Lock_GLES3( void )
+ {
+ 	void *buf = NULL;
+@@ -531,6 +675,14 @@ qboolean R_InitBlit( qboolean glblit )
+ 		swblit.pUnlockBuffer = R_Unlock_GLES1;
+ 		swblit.pCreateBuffer = R_CreateBuffer_GLES1;
+ 	}
++#if XASH_EMSCRIPTEN
++	else if( glblit )
++	{
++		swblit.pLockBuffer = R_Lock_Canvas;
++		swblit.pUnlockBuffer = R_Unlock_Canvas;
++		swblit.pCreateBuffer = R_CreateBuffer_Canvas;
++	}
++#endif
+ 	else if( glblit )
+ 	{
+ 		swblit.pLockBuffer = R_Lock_GLES3;
+diff --git a/ref/soft/r_main.c b/ref/soft/r_main.c
+index 563d9a3..cb593b8 100644
+--- a/ref/soft/r_main.c
++++ b/ref/soft/r_main.c
+@@ -1359,6 +1359,10 @@ qboolean GAME_EXPORT R_Init( void )
+ 	r_temppool = Mem_AllocPool( "ref_soft zone" );
+ 
+ 	glblit = !!gEngfuncs.Sys_CheckParm( "-glblit" );
++#if XASH_EMSCRIPTEN
++	// the canvas is one that both renderers draw on: the software one puts its picture there through WebGL
++	glblit = true;
++#endif
+ 
+ 	// create the window and set up the context
+ 	if( !glblit && !gEngfuncs.R_Init_Video( REF_SOFTWARE )) // request software blitter

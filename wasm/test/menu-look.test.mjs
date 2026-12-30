@@ -86,3 +86,15 @@ test('with the software renderer the menu is drawn with its bitmaps until the pl
 	assert.deepEqual(run({ renderer: 'soft', menulook: 'text' }), ['text', ['ui_render_text 1']]);
 	assert.deepEqual(run({ renderer: 'webgl2' }), ['text', ['ui_render_text 1']]);
 });
+
+test('where nothing was chosen, another renderer in a running game brings its own style; what was chosen stays', () => {
+	for (const [kept, expected] of [[{}, 'pictures'], [{ menulook: 'text' }, 'text']]) {
+		const stored = new Map(Object.entries(kept)), select = Object.assign(new EventTarget(), { value: '' }), sent = [], refreshed = [];
+		select.addEventListener('refresh', () => refreshed.push(select.value));
+		const look = bindMenuLook({ prefs: { get: (n, d) => stored.get(n) ?? d, set: (n, v) => stored.set(n, v) }, select, command: (text) => sent.push(text) });
+		stored.set('renderer', 'soft');
+		look.refresh();
+		look.apply();
+		assert.deepEqual([select.value, sent, refreshed], [expected, [`ui_render_text ${expected === 'pictures' ? 0 : 1}`], [expected]]);
+	}
+});

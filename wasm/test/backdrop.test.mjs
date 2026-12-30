@@ -24,38 +24,23 @@ function fakeCanvas() {
 		getContext: (kind) => (kind === '2d' ? { putImageData: (image, x, y) => painted.push([image.width, image.height, x, y, image.data.length]) } : null)
 	};
 }
-const prefs = (value) => ({ get: (name, fallback) => (name === 'hdbackground' && value !== undefined ? value : fallback) });
-function run({ pref, zip = entries(), load } = {}) {
+function run({ prefs, zip = entries(), load } = {}) {
 	const canvas = fakeCanvas(), calls = { load: 0, unzip: 0 };
 	const result = showBackdrop({
-		canvas, prefs: prefs(pref), ImageDataCtor: FakeImageData,
+		canvas, prefs, ImageDataCtor: FakeImageData,
 		load: load ?? (async () => { calls.load++; return Uint8Array.of(9); }),
 		unzip: async () => { calls.unzip++; return zip; }
 	});
 	return { canvas, calls, result };
 }
 
-test('with HD background On (the default) every tile is painted at its place on a canvas the size of the layout, and the canvas is shown', async () => {
+test('every tile is painted at its place on a canvas the size of the layout, and the canvas is shown', async () => {
 	const { canvas, calls, result } = run();
 	assert.equal(await result, true);
 	assert.deepEqual([canvas.width, canvas.height], [4, 2]);
 	assert.deepEqual(canvas.painted, [[2, 2, 0, 0, 16], [2, 2, 2, 0, 16]]);
 	assert.ok(canvas.classes.has('ready'));
 	assert.equal(calls.load, 1);
-});
-
-test('what the player kept that is not off is on', async () => {
-	for (const pref of ['on', 'bogus', '']) {
-		const { canvas, result } = run({ pref });
-		assert.equal(await result, true, pref);
-		assert.ok(canvas.classes.has('ready'), pref);
-	}
-});
-
-test('with HD background Off nothing is downloaded and nothing is painted', async () => {
-	const { canvas, calls, result } = run({ pref: 'off' });
-	assert.equal(await result, false);
-	assert.deepEqual([calls.load, calls.unzip, canvas.painted.length, canvas.classes.size, canvas.width], [0, 0, 0, 0, 5]);
 });
 
 test('without the layout, or without a tile it names, or with a layout the menu would not take, nothing is shown (a part of a picture is worse than the old one)', async () => {
@@ -87,24 +72,21 @@ test('releasing the canvas gives its memory back and hides it', async () => {
 	releaseBackdrop(null);                                                              // (a page without one has nothing to give back)
 });
 
-test('the older picture is put behind the menu only where the HD background is not to be: Off, not whole, or not to be had', async () => {
-	const paint = async ({ pref, zip = entries(), load = async () => Uint8Array.of(9) } = {}) => {
+test('the older picture is put behind the menu only where the HD background is not to be: not whole, or not to be had', async () => {
+	const paint = async ({ zip = entries(), load = async () => Uint8Array.of(9) } = {}) => {
 		const classes = new Set();
-		const shown = await paintBackground({ classList: { add: (name) => classes.add(name) } }, { canvas: fakeCanvas(), prefs: prefs(pref), ImageDataCtor: FakeImageData, load, unzip: async () => zip });
+		const shown = await paintBackground({ classList: { add: (name) => classes.add(name) } }, { canvas: fakeCanvas(), ImageDataCtor: FakeImageData, load, unzip: async () => zip });
 		return [shown, classes.has('old-picture')];
 	};
 	assert.deepEqual(await paint(), [true, false]);
-	assert.deepEqual(await paint({ pref: 'off' }), [false, true]);
 	assert.deepEqual(await paint({ zip: entries({ tiles: ['a'] }) }), [false, true]);
 	assert.deepEqual(await paint({ load: async () => { throw new Error('Download failed'); } }), [false, true]);
 });
 
-test('with the software renderer the older picture is behind the menu until the player turns HD backgrounds on', async () => {
-	const paint = async (kept) => {
-		const classes = new Set();
-		const shown = await paintBackground({ classList: { add: (name) => classes.add(name) } }, { canvas: fakeCanvas(), prefs: { get: (name, dflt) => kept[name] ?? dflt }, ImageDataCtor: FakeImageData, load: async () => Uint8Array.of(9), unzip: async () => entries() });
-		return [shown, classes.has('old-picture')];
-	};
-	assert.deepEqual(await paint({ renderer: 'soft' }), [false, true]);
-	assert.deepEqual(await paint({ renderer: 'soft', hdbackground: 'on' }), [true, false]);
+// the page's own menu is not drawn by the game: neither the game's renderer nor its HD backgrounds switch takes the picture away (each once did)
+test('the HD background is behind the page\'s menu whatever the player chose for the game', async () => {
+	const kept = { hdbackground: 'off', renderer: 'soft' };
+	const { canvas, result } = run({ prefs: { get: (name, dflt) => kept[name] ?? dflt } });
+	assert.equal(await result, true);
+	assert.ok(canvas.classes.has('ready'));
 });

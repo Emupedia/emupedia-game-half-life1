@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hotkeysOf, menuItem, pressedEntry, writeNotes, bindPictures } from '../web/landing-menu.js';
+import { groupsOf, hotkeysOf, menuItem, pressedEntry, writeNotes, bindPictures } from '../web/landing-menu.js';
 
 // a document that can make elements and say what it made: { tag, class, attrs, data, text (its own), children }
 function fakeDocument() {
@@ -131,4 +131,10 @@ test('the picture beside the menu is that of the entry under the cursor, or with
 	items[1].say('pointerenter');
 	items[0].say('focusout');
 	assert.equal(shows(), 'images/entries/1.jpg');
+});
+
+test('the entries are listed under a heading for each kind, full games and demos, and the first of a kind carries its words', () => {
+	assert.deepEqual(groupsOf([{}, {}, { demo: true }, { demo: true }]), ['Full games', null, 'Demos', null]);
+	assert.equal(menuItem(fakeDocument(), { id: 'hl1', name: 'Half-Life', group: 'Full games' }, null).dataset.group, 'Full games');
+	assert.equal(menuItem(fakeDocument(), { id: 'hl1', name: 'Half-Life' }, null).dataset.group, undefined);
 });

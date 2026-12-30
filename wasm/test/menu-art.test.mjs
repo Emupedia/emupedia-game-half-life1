@@ -102,3 +102,14 @@ test('with the software renderer the HD background is off until the player says 
 	const said = make({ renderer: 'soft', hdbackground: 'on' });
 	assert.equal(said.pressed(said.background), 'true');
 });
+
+test('where nothing was chosen, another renderer in a running game brings its own background; a chosen one stays', () => {
+	for (const [saved, expected] of [[{}, 'false'], [{ hdbackground: 'on' }, 'true']]) {
+		const { stored, background, sent, art, pressed } = make(saved);
+		stored.set('renderer', 'soft');
+		art.refresh();
+		art.apply();
+		assert.equal(pressed(background), expected);
+		assert.ok(sent.includes(`ui_prefer_won_background ${expected === 'true' ? 0 : 1}`), sent.join());
+	}
+});

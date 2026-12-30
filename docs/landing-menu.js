@@ -18,11 +18,14 @@ export function hotkeysOf(names) {
 	});
 }
 
+/** The words over the first entry of each kind: the full games are listed first and then the demos (games.js). null for an entry that goes on under the words of one before it. */
+export const groupsOf = (games) => games.map((game, index) => (index && Boolean(game.demo) === Boolean(games[index - 1].demo) ? null : game.demo ? 'Demos' : 'Full games'));
+
 /**
- * The list item of an entry: { id, name, note?, disabled? } (disabled: the reason, an entry that cannot be started), hotkey as hotkeysOf makes it (or null). document: the page's.
+ * The list item of an entry: { id, name, note?, disabled?, group? } (disabled: the reason, an entry that cannot be started; group: the words over it, groupsOf), hotkey as hotkeysOf makes it (or null). document: the page's.
  * <li><button data-id data-text aria-keyshortcuts><span class="soft" aria-hidden>Name</span><span class="name">N<span class="hot">a</span>me</span></button><span class="note">…</span></li>
  */
-export function menuItem(document, { id, name, note = null, disabled = '' }, hotkey) {
+export function menuItem(document, { id, name, note = null, disabled = '', group = null }, hotkey) {
 	const span = (className, text) => {
 		const element = document.createElement('span');
 		element.className = className;
@@ -47,6 +50,7 @@ export function menuItem(document, { id, name, note = null, disabled = '' }, hot
 	button.append(soft, label);
 
 	const item = document.createElement('li');
+	if (group) item.dataset.group = group; // (the words are drawn by the style sheet: the list stays one item an entry)
 	item.append(button);
 	if (note !== null) item.append(span('note', note)); // (an empty one keeps the place for words that come later: writeNotes)
 	return item;

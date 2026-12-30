@@ -1,0 +1,290 @@
+The WebGL 2 renderer tells of the textures it makes and frees, keeps a number that the page's record keeps, and makes a texture at a number: a change of renderer in a running game.
+
+diff --git a/ref/gl/gl_image.c b/ref/gl/gl_image.c
+index 42e0901..6724244 100644
+--- a/ref/gl/gl_image.c
++++ b/ref/gl/gl_image.c
+@@ -1219,6 +1219,22 @@ static gl_texture_t *GL_TextureForName( const char *name )
+ GL_AllocTexture
+ ================
+ */
++static void GL_InitTexture( gl_texture_t *tex, GLuint texnum, const char *name, texFlags_t flags )
++{
++	// copy initial params
++	Q_strncpy( tex->name, name, sizeof( tex->name ));
++	tex->texnum = texnum;
++	tex->flags = flags;
++
++	// increase counter
++	gl_numTextures = Q_max(( tex - gl_textures ) + 1, gl_numTextures );
++
++	// add to hash table
++	tex->hashValue = COM_HashKey( name, TEXTURES_HASH_SIZE );
++	tex->nextHash = gl_texturesHashTable[tex->hashValue];
++	gl_texturesHashTable[tex->hashValue] = tex;
++}
++
+ static gl_texture_t *GL_AllocTexture( const char *name, texFlags_t flags )
+ {
+ 	const qboolean skyboxhack = FBitSet( flags, TF_SKYSIDE ) && glConfig.context == CONTEXT_TYPE_GL;
+@@ -1237,12 +1253,13 @@ static gl_texture_t *GL_AllocTexture( const char *name, texFlags_t flags )
+ 	else texnum = tr.skyboxbasenum;
+ 
+ 	// try to match texture slot and texture handle because of buggy games
+-	if( texnum >= MAX_TEXTURES || gl_textures[texnum].texnum != 0 )
++	// (a number that the page's record keeps for a texture is not given to another one; 0 means no texture)
++	if( texnum >= MAX_TEXTURES || gl_textures[texnum].texnum != 0 || gEngfuncs.R_SlotReserved( texnum ))
+ 	{
+ 		// find a free texture_t slot
+-		for( uint i = 0; i < MAX_TEXTURES; i++ )
++		for( uint i = 1; i < MAX_TEXTURES; i++ )
+ 		{
+-			if( gl_textures[i].texnum )
++			if( gl_textures[i].texnum || gEngfuncs.R_SlotReserved( i ))
+ 				continue;
+ 
+ 			tex = &gl_textures[i];
+@@ -1257,21 +1274,10 @@ static gl_texture_t *GL_AllocTexture( const char *name, texFlags_t flags )
+ 		return NULL;
+ 	}
+ 
+-	// copy initial params
+-	Q_strncpy( tex->name, name, sizeof( tex->name ));
+-	tex->texnum = texnum;
+-	tex->flags = flags;
+-
+-	// increase counter
+-	gl_numTextures = Q_max(( tex - gl_textures ) + 1, gl_numTextures );
++	GL_InitTexture( tex, texnum, name, flags );
+ 	if( skyboxhack )
+ 		tr.skyboxbasenum++;
+ 
+-	// add to hash table
+-	tex->hashValue = COM_HashKey( name, TEXTURES_HASH_SIZE );
+-	tex->nextHash = gl_texturesHashTable[tex->hashValue];
+-	gl_texturesHashTable[tex->hashValue] = tex;
+-
+ 	return tex;
+ }
+ 
+@@ -1332,6 +1338,7 @@ static void GL_DeleteTexture( gl_texture_t *tex )
+ 
+ 	if( glw_state.initialized )
+ 		pglDeleteTextures( 1, &tex->texnum );
++	gEngfuncs.R_TextureFreed( tex - gl_textures );
+ 	memset( tex, 0, sizeof( *tex ));
+ }
+ 
+@@ -1366,20 +1373,26 @@ void GL_UpdateTexSize( int texnum, int width, int height, int depth )
+ 
+ /*
+ ================
+-GL_LoadTexture
++GL_ReportTexture
++
++tells the page of a texture made for the engine, its libraries or a model, with its picture as it is before it is processed (NULL: made from the file of its name), so that another renderer can make it
++again at the same number. What the renderer makes for itself it makes again by itself: not told of.
+ ================
+ */
+-int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
++static void GL_ReportTexture( const gl_texture_t *tex, const rgbdata_t *pic )
+ {
+-	uint picFlags = 0;
+-
+-	if( !GL_CheckTexName( name ))
+-		return 0;
++	if( Q_strncmp( tex->name, "*lightmap", 9 ) && Q_strcmp( tex->name, "*dlight" ) && Q_strncmp( tex->name, "*rippletex_", 11 ))
++		gEngfuncs.R_TextureMade( tex - gl_textures, tex->name, tex->flags, pic );
++}
+ 
+-	// see if already loaded
+-	gl_texture_t *tex;
+-	if(( tex = GL_TextureForName( name )))
+-		return (tex - gl_textures);
++/*
++================
++GL_LoadPicture
++================
++*/
++static rgbdata_t *GL_LoadPicture( const char *name, const byte *buf, size_t size, int flags )
++{
++	uint picFlags = 0;
+ 
+ 	if( FBitSet( flags, TF_NOFLIP_TGA ))
+ 		SetBits( picFlags, IL_DONTFLIP_TGA );
+@@ -1390,15 +1403,54 @@ int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
+ 	// set some image flags
+ 	gEngfuncs.Image_SetForceFlags( picFlags );
+ 
+-	rgbdata_t *pic = gEngfuncs.FS_LoadImage( name, buf, size );
++	return gEngfuncs.FS_LoadImage( name, buf, size );
++}
++
++/*
++================
++GL_NoteBuiltin
++================
++*/
++static void GL_NoteBuiltin( const char *name, int texnum )
++{
++	if( !Q_strcmp( name, REF_DEFAULT_TEXTURE ))
++		tr.defaultTexture = texnum;
++	else if( !Q_strcmp( name, REF_PARTICLE_TEXTURE ))
++		tr.particleTexture = texnum;
++	else if( !Q_strcmp( name, REF_WHITE_TEXTURE ))
++		tr.whiteTexture = texnum;
++	else if( !Q_strcmp( name, REF_GRAY_TEXTURE ))
++		tr.grayTexture = texnum;
++	else if( !Q_strcmp( name, REF_BLACK_TEXTURE ))
++		tr.blackTexture = texnum;
++}
++
++/*
++================
++GL_LoadTexture
++================
++*/
++int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
++{
++	if( !GL_CheckTexName( name ))
++		return 0;
++
++	// see if already loaded
++	gl_texture_t *tex;
++	if(( tex = GL_TextureForName( name )))
++		return (tex - gl_textures);
++
++	rgbdata_t *pic = GL_LoadPicture( name, buf, size, flags );
+ 	if( !pic ) return 0; // couldn't loading image
+ 
+ 	// allocate the new one
+ 	tex = GL_AllocTexture( name, flags );
++	GL_ReportTexture( tex, buf ? pic : NULL ); // (a picture of a file is made from the file again)
+ 	GL_ProcessImage( tex, pic );
+ 
+ 	if( !GL_UploadTexture( tex, pic ))
+ 	{
++		gEngfuncs.R_TextureFreed( tex - gl_textures );
+ 		memset( tex, 0, sizeof( gl_texture_t ));
+ 		gEngfuncs.FS_FreeImage( pic ); // release source texture
+ 		return 0;
+@@ -1545,10 +1597,12 @@ int GL_LoadTextureArray( const char **names, int flags )
+ 
+ 	// allocate the new one
+ 	tex = GL_AllocTexture( name, flags );
++	GL_ReportTexture( tex, pic );
+ 	GL_ProcessImage( tex, pic );
+ 
+ 	if( !GL_UploadTexture( tex, pic ))
+ 	{
++		gEngfuncs.R_TextureFreed( tex - gl_textures );
+ 		memset( tex, 0, sizeof( gl_texture_t ));
+ 		gEngfuncs.FS_FreeImage( pic ); // release source texture
+ 		return 0;
+@@ -1591,10 +1645,12 @@ int GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic, texFlags_t flags
+ 		tex = GL_AllocTexture( name, flags );
+ 	}
+ 
++	GL_ReportTexture( tex, pic );
+ 	GL_ProcessImage( tex, pic );
+ 
+ 	if( !GL_UploadTexture( tex, pic ))
+ 	{
++		gEngfuncs.R_TextureFreed( tex - gl_textures );
+ 		memset( tex, 0, sizeof( gl_texture_t ));
+ 		return 0;
+ 	}
+@@ -1650,17 +1706,59 @@ int GL_CreateTexture( const char *name, int width, int height, const void *buffe
+ 
+ 	int texnum = GL_LoadTextureFromBuffer( name, &r_empty, flags, update );
+ 
+-	if( !Q_strcmp( name, REF_DEFAULT_TEXTURE ))
+-		tr.defaultTexture = texnum;
+-	else if( !Q_strcmp( name, REF_PARTICLE_TEXTURE ))
+-		tr.particleTexture = texnum;
+-	else if( !Q_strcmp( name, REF_WHITE_TEXTURE ))
+-		tr.whiteTexture = texnum;
+-	else if( !Q_strcmp( name, REF_GRAY_TEXTURE ))
+-		tr.grayTexture = texnum;
+-	else if( !Q_strcmp( name, REF_BLACK_TEXTURE ))
+-		tr.blackTexture = texnum;
++	GL_NoteBuiltin( name, texnum );
++
++	return texnum;
++}
++
++/*
++================
++GL_MakeTextureAt
++
++a texture of the page's record, made again at the number it had (a change of renderer in a running game); pic NULL: from the file of its name
++================
++*/
++int GL_MakeTextureAt( int texnum, const char *name, int flags, rgbdata_t *pic )
++{
++	rgbdata_t *loaded = NULL;
++	GLuint handle = 1;
++	qboolean done;
++
++	if( texnum <= 0 || texnum >= MAX_TEXTURES || gl_textures[texnum].texnum || !GL_CheckTexName( name ))
++		return 0;
++
++	if( !pic && !( pic = loaded = GL_LoadPicture( name, NULL, 0, flags )))
++		return 0;
++
++	do
++	{
++		pglGenTextures( 1, &handle );
++	}
++	while( handle >= SKYBOX_BASE_NUM && handle <= SKYBOX_BASE_NUM + SKYBOX_MAX_SIDES );
++
++	gl_texture_t *tex = &gl_textures[texnum];
++
++	GL_InitTexture( tex, handle, name, flags );
++	GL_ProcessImage( tex, pic );
++	done = GL_UploadTexture( tex, pic );
++
++	if( done )
++		GL_ApplyTextureParams( tex );
++	else
++	{
++		// (the record keeps it: the number stays its own)
++		gl_texturesHashTable[tex->hashValue] = tex->nextHash;
++		pglDeleteTextures( 1, &tex->texnum );
++		memset( tex, 0, sizeof( *tex ));
++	}
++
++	if( loaded )
++		gEngfuncs.FS_FreeImage( loaded );
++
++	if( !done )
++		return 0;
+ 
++	GL_NoteBuiltin( name, texnum );
+ 	return texnum;
+ }
+ 
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index e6e7712..089d17e 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -335,6 +335,7 @@ qboolean GL_TextureFilteringEnabled( const gl_texture_t *tex );
+ void GL_ApplyTextureParams( gl_texture_t *tex );
+ int GL_FindTexture( const char *name );
+ void GL_FreeTexture( unsigned int texnum );
++int GL_MakeTextureAt( int texnum, const char *name, int flags, rgbdata_t *pic );
+ void R_InitDlightTexture( void );
+ void R_TextureList_f( void );
+ void R_InitImages( void );
+diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
+index b98dbd4..4236381 100644
+--- a/ref/gl/gl_context.c
++++ b/ref/gl/gl_context.c
+@@ -575,5 +575,7 @@ const ref_interface_t gReffuncs =
+ 	R_FillTriAPI,
+ 
+ 	VGUI_SetupDrawing,
++
++	GL_MakeTextureAt,
+ };
+ 

@@ -3,21 +3,21 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { folderOf, GAMES } from '../web/games.js';
+import { GAMES } from '../web/games.js';
 import { readZip } from '../web/zip.js';
 import { sleep } from './browser.mjs';
 import { entitiesOfBsp, transitionsOf } from './bsp.mjs';
 import { compareStates, summarise } from './compare.mjs';
 import { decodeSave } from './savefile.mjs';
+import { ownArchives } from './suites.mjs';
 import { attempted, beyondChance, browsers, COMING, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
 
 /** The entities of the maps that each entry's own archives hold, by entry and map. */
 async function entryLevels(data, ids) {
 	const levels = {};
 	for (const game of GAMES.filter((g) => ids.includes(g.id))) {
-		const own = game.files.filter((file) => file.zip && !/animated-title|hd-background/.test(file.url));
 		const maps = new Map();
-		for (const file of folderOf(game) === 'valve' ? own : own.slice(-1)) {
+		for (const file of ownArchives(game)) {
 			for (const entry of await readZip(new Uint8Array(fs.readFileSync(path.join(data, file.url))))) {
 				const map = /(?:^|\/)maps\/([^/]+)\.bsp$/i.exec(file.into + entry.path)?.[1].toLowerCase();
 				if (map) maps.set(map, entitiesOfBsp(entry.bytes));

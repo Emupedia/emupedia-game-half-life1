@@ -39,7 +39,7 @@ const entries = option('entries', 'hl1,hc,uplink,opfor,bshift').split(',');
 // a new profile, and one that has the engine's own keys stored (a game played before the first game started with its own keys)
 const profiles = option('profiles', 'new,played,kept').split(',');
 const ZIPS = { hl1: 'hl1.zip', hc: 'hc.zip', uplink: 'uplink.zip', opfor: 'opfor.zip', bshift: 'bshift.zip', hldm: 'hldm.zip' };
-const FOLDERS = { opfor: 'gearbox', bshift: 'bshift' }; // a mod's list is in its own folder
+const FOLDERS = { opfor: 'gearbox', op4: 'gearbox', bshift: 'bshift' }; // a mod's list is in its own folder
 const QUICK = { f6: 'save quick', f7: 'load quick' };
 
 const site = createServer({ docs, data: path.resolve(data) });

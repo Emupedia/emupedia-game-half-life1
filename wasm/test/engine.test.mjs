@@ -44,7 +44,7 @@ test('a mod starts with its folder named and its own two game libraries, and lis
 	const running = await startEngine({ game: game('opfor'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
 	const { dynamicLibraries, locateFile } = engine.seen.options;
 	assert.deepEqual(dynamicLibraries.map(locateFile), [
-		'./xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
+		'./xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libref_soft.wasm', './xash3d/libmenu.wasm',
 		'./hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm', './hlsdk/gearbox/cl_dlls/client_emscripten_wasm32.wasm'
 	]);
 	assert.deepEqual(running.savedGames(), [{ name: 'a', size: 5 }]);
@@ -75,25 +75,36 @@ test('the files an entry writes are among the game\'s when it starts, after the 
 	assert.equal(new TextDecoder().decode(started.files.get('valve/bot.cfg')), 'pause 5\naddbot\naddbot\naddbot\n');
 });
 
-test('the player\'s renderer is the one the engine is started with, and the one library of a renderer that is fetched', () => {
+test('the player\'s renderer is the one the engine is started with, and both renderers\' libraries are fetched, so that a change in a running game downloads nothing', () => {
 	assert.deepEqual(engineArguments(game('hc'), { renderer: 'soft' }), ['-windowed', '-console', '-ref', 'soft', '+sv_cheats', '1', '+map', 't0a0']);
-	assert.ok(engineFiles(game('hc'), 'soft').includes('./xash3d/libref_soft.wasm'));
-	assert.ok(!engineFiles(game('hc'), 'soft').some((url) => url.includes('webgl')));
-	assert.ok(!engineFiles(game('hc')).some((url) => url.includes('soft')));
+	for (const library of ['./xash3d/libref_webgl2.wasm', './xash3d/libref_soft.wasm']) assert.ok(engineFiles(game('hc')).includes(library), library);
 });
 
 test('a game that is taken up again after a restart is loaded from its save instead of starting on the entry\'s map', () => {
 	assert.deepEqual(engineArguments(game('opfor'), { renderer: 'soft', load: '_restart' }), ['-windowed', '-console', '-ref', 'soft', '-game', 'gearbox', '+sv_cheats', '1', '+load', '_restart']);
 });
 
-test('the libraries the engine is given are the chosen renderer\'s, and the engine\'s own screen can say that the player chose another', async () => {
-	const engine = fakeEngine(), chosen = [];
-	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, renderer: 'soft', onRenderer: (name) => chosen.push(name), onStop: () => {}, target: new EventTarget() });
+test('the engine starts with the chosen renderer, and tells the page when it has changed it in a running game', async () => {
+	const engine = fakeEngine(), changed = [];
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, renderer: 'soft', onRendererChanged: (name, ok) => changed.push([name, ok]), onStop: () => {}, target: new EventTarget() });
 	const { dynamicLibraries, locateFile, callbacks, arguments: args } = engine.seen.options;
-	assert.deepEqual(dynamicLibraries.map(locateFile).filter((url) => url.includes('libref')), ['./xash3d/libref_soft.wasm']);
+	assert.deepEqual(dynamicLibraries.map(locateFile).filter((url) => url.includes('libref')), ['./xash3d/libref_webgl2.wasm', './xash3d/libref_soft.wasm']);
 	assert.equal(args[args.indexOf('-ref') + 1], 'soft');
-	callbacks.rendererChosen('webgl2');
-	assert.deepEqual(chosen, ['webgl2']);
+	callbacks.rendererChanged('webgl2', true);
+	callbacks.rendererChanged('soft', false);
+	assert.deepEqual(changed, [['webgl2', true], ['soft', false]]);
+	assert.equal(callbacks.rendererChosen, undefined);
+});
+
+// a change of renderer makes every texture again from the page's record, which the engine's callbacks feed
+test('the engine is given a record of the textures that its renderer makes, and asks it which numbers are kept', async () => {
+	const engine = fakeEngine();
+	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
+	const { callbacks } = engine.seen.options;
+	callbacks.textureMade({ num: 7, name: 'a', pixels: null, palette: null });
+	assert.deepEqual([callbacks.textureReserved(7), callbacks.textureReserved(8), callbacks.textureCount(), callbacks.textureAt(0).name], [true, false, 1, 'a']);
+	callbacks.textureFreed(7);
+	assert.deepEqual([callbacks.textureReserved(7), callbacks.textureCount()], [false, 0]);
 });
 
 test('a restart\'s save is put among the game\'s saves, and the engine is told to load it', async () => {
@@ -125,7 +136,7 @@ test('where the page is older than what is published, it is loaded anew before a
 });
 
 test('the engine\'s files of a game are its script, its engine and every library that game asks for', () => {
-	assert.deepEqual(engineFiles(game('hc')), ['./xash3d/raw.js', './xash3d/xash.wasm', './xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
+	assert.deepEqual(engineFiles(game('hc')), ['./xash3d/raw.js', './xash3d/xash.wasm', './xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libref_soft.wasm', './xash3d/libmenu.wasm',
 		'./hlsdk/dlls/hl_emscripten_wasm32.wasm', './hlsdk/cl_dlls/client_emscripten_wasm32.wasm']);
 	assert.ok(engineFiles(game('opfor')).includes('./hlsdk/gearbox/dlls/opfor_emscripten_wasm32.wasm'));
 });
@@ -160,7 +171,7 @@ test('every library the engine asks for is found in the site', async () => {
 	await startEngine({ game: game('hc'), files: new Map(), canvas: {}, factory: engine.factory, onStop: () => {}, target: new EventTarget() });
 	const { dynamicLibraries, locateFile } = engine.seen.options;
 	assert.deepEqual([...dynamicLibraries, 'xash.wasm'].map(locateFile), [
-		'./xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libmenu.wasm',
+		'./xash3d/filesystem_stdio.wasm', './xash3d/libref_webgl2.wasm', './xash3d/libref_soft.wasm', './xash3d/libmenu.wasm',
 		'./hlsdk/dlls/hl_emscripten_wasm32.wasm', './hlsdk/cl_dlls/client_emscripten_wasm32.wasm', './xash3d/xash.wasm'
 	]);
 });
@@ -269,7 +280,7 @@ test('a second start while one is loading does nothing', async () => {
 	await launcher.start('dayone');
 	release();
 	await first;
-	assert.deepEqual(asked, ['extras.pk3', 'animated-title.zip', 'hd-background.zip', 'uplink.zip']);
+	assert.deepEqual(asked, ['extras.pk3', 'animated-title.zip', 'hd-background.zip', 'uplink.zip', 'uplink-extras.zip']);
 });
 
 test('a disabled entry cannot be started', async () => {
@@ -556,6 +567,7 @@ test('the bar sweeps while a big file is unpacked and while the game starts', as
 	};
 	const art = ['extras.pk3', 'animated-title.zip', 'Unpacking…', 'hd-background.zip', 'Unpacking…'];
 	assert.deepEqual(await said('hc'), [...art, 'hc.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
-	assert.deepEqual(await said('hl1'), [...art, 'hl1.zip', 'Unpacking…', 'waiting', 'hl1maps.zip', 'Unpacking…', 'waiting', 'Starting…', 'waiting', 'start']);
-	for (const id of ['uplink', 'dayone']) assert.deepEqual((await said(id)).slice(-5), ['Unpacking…', 'waiting', 'Starting…', 'waiting', 'start'], id);
+	assert.deepEqual(await said('hl1'), [...art, 'hl1.zip', 'Unpacking…', 'waiting', 'hl1maps.zip', 'Unpacking…', 'waiting', 'hl1-extras.zip', 'Unpacking…', 'Starting…', 'waiting', 'start']);
+	// (their small archives of what they lacked unpack with no wait of their own)
+	for (const id of ['uplink', 'dayone']) assert.deepEqual((await said(id)).slice(-7), ['Unpacking…', 'waiting', `${id}-extras.zip`, 'Unpacking…', 'Starting…', 'waiting', 'start'], id);
 });

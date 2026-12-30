@@ -44,17 +44,10 @@ test('the HD background has a canvas of its own inside the menu, hidden until it
 	assert.ok(fs.existsSync(path.join(wasm, 'web/images/bg.png')));
 });
 
-// with no HD background to come (Off, or not to be had) the older picture is all there is, and covers the window as it did; a player who has it Off must not see it jump there
-test('with no HD background the older picture covers the window, from the first moment where the player has it Off', () => {
+// with no HD background to be had the older picture is all there is, and covers the window
+test('the older picture covers the window only where the HD one is not to be had: the page says so after it has tried, and nothing before', () => {
 	assert.match(css(), /html\.old-picture\s*\{[^}]*background-position:\s*center;[^}]*background-size:\s*cover/);
-	const script = /<head>[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<\/head>/.exec(read('index.html'))[1];
-	const marked = (kept) => {
-		const classes = [];
-		new Function('localStorage', 'document', script)({ getItem: (key) => { if (kept instanceof Error) throw kept; return key === 'half-life.hdbackground' ? kept : null; } }, { documentElement: { classList: { add: (name) => classes.push(name) } } });
-		return classes;
-	};
-	assert.deepEqual(marked('off'), ['old-picture']);
-	for (const kept of ['on', null, new Error('storage is blocked')]) assert.deepEqual(marked(kept), []);
+	assert.doesNotMatch(read('index.html'), /old-picture|half-life\.hdbackground/);
 });
 
 test('the glow of a button is the menu\'s: a light blur always, added to the picture, and a heavy one behind it while the cursor is on it, which fades out over half a second after it leaves', () => {
@@ -97,11 +90,11 @@ test('the entries are laid out as the buttons of the game\'s menu are, in the un
 	assert.match(rules, /\.container\s*\{[^}]*--s:\s*calc\(var\(--u\) \/ 1\.6\)/);
 	// (in a window narrower than 4:3 the game's menu is centred in its height, by yOffset, and the title is not: the entries are moved down by what is over)
 	assert.match(rules, /\.container\s*\{[^}]*--yoff:\s*max\(0px, calc\(\(100vh - 100vw \* 3 \/ 4\) \/ 2\)\)/);
-	assert.match(rules, /\.container \.menu\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(var\(--s\) \* 272 \+ var\(--yoff\)\)[^}]*left:\s*calc\(var\(--s\) \* 112\)/);
-	assert.match(rules, /\.container \.menu li\s*\{[^}]*height:\s*calc\(var\(--s\) \* 49\)/);
+	assert.match(rules, /\.container \.menu\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(var\(--s\) \* 222 \+ var\(--yoff\)\)[^}]*left:\s*calc\(var\(--s\) \* 112\)/);
+	assert.match(rules, /\.container \.menu li\s*\{[^}]*height:\s*calc\(var\(--s\) \* 40\)/);
 	assert.match(rules, /\.container \.menu button\s*\{[^}]*width:\s*calc\(var\(--s\) \* 250\)[^}]*height:\s*calc\(var\(--s\) \* 42\)[^}]*text-align:\s*left/);
 	assert.match(rules, /\.container \.menu \.note\s*\{[^}]*left:\s*calc\(var\(--s\) \* 290\)[^}]*color:\s*#a0a0a0/);
-	// (higher than the game's menu has its first button, at 368: the page has more entries than that menu, and the bar of a download under them)
+	// (higher and closer than the game's menu has its buttons, the first of them at 368 and one every 49: the page has more entries than that menu, in two kinds, and the bar of a download under them)
 });
 
 // the font of the names is made for 26 units of height plus 4 pixels, over the 1.2 that the ascent and the descent of Fira Sans come to (stb_truetype); a browser that has no round() has the
@@ -154,7 +147,14 @@ test('the bar and the line under it are below the last entry, however many entri
 	const { GAMES } = await import('../web/games.js');
 	const units = (selector) => Number(new RegExp(`${selector}\\s*\\{[^}]*top:\\s*calc\\(var\\(--s\\) \\* (\\d+) \\+ var\\(--yoff\\)\\)`).exec(css())?.[1]);
 	const menu = units('\\.container \\.menu'), bar = units('\\.container progress'), line = units('\\.container \\.status, \\.container \\.error');
-	const lastEntryEnds = menu + (GAMES.length - 1) * 49 + 42;
+	// (two headings of 30, 12 between the two kinds, and an entry every 40)
+	const lastEntryEnds = menu + 2 * 30 + 12 + (GAMES.length - 1) * 40 + 42;
+	assert.match(css(), /\.container \.menu li\s*\{[^}]*height:\s*calc\(var\(--s\) \* 40\)/);
+	assert.match(css(), /\.container \.menu li\[data-group\]\s*\{[^}]*padding-top:\s*calc\(var\(--s\) \* 30\)/);
+	// (the shell sizes every box with its padding in it: the entry's own height is added to the heading's)
+	assert.match(css(), /\.container \.menu li\[data-group\]\s*\{[^}]*height:\s*calc\(var\(--s\) \* 70\)/);
+	assert.match(css(), /\.container \.menu li\[data-group\] ~ li\[data-group\]\s*\{[^}]*margin-top:\s*calc\(var\(--s\) \* 12\)/);
+	assert.match(css(), /\.container \.menu li\[data-group\]::before\s*\{[^}]*content:\s*attr\(data-group\)/);
 	assert.ok(bar >= lastEntryEnds + 12, `the bar at ${bar}, the last entry ends at ${lastEntryEnds}`);
 	assert.ok(line >= bar + 23 + 8, `the line at ${line} is under the bar at ${bar}, which is 14 of the old page's units (22.4 of these) high`);
 	assert.ok(line + 40 <= 768, 'and there is room for it');
@@ -168,7 +168,8 @@ test('the title is higher than the game\'s menu has it, by as much as the canvas
 
 test('the pictures of the entries have a frame that is seen', () => {
 	assert.match(css(), /\.container \.picture\s*\{[^}]*border:\s*max\(3px, calc\(var\(--s\) \* 4\)\) solid #6b6b6b/);
-	assert.match(css(), /\.container \.picture\s*\{[^}]*top:\s*calc\(var\(--s\) \* 272 \+ var\(--yoff\)\)/);
+	// (beside the first entry, which is under its heading)
+	assert.match(css(), /\.container \.picture\s*\{[^}]*top:\s*calc\(var\(--s\) \* 252 \+ var\(--yoff\)\)/);
 });
 
 test('the films of the intro are shown over the whole window, whole', () => {
@@ -235,19 +236,10 @@ test('what it says under the bar is in the console font and grey, as the words b
 	assert.match(status, /color:\s*#a0a0a0/i);
 });
 
-test('with the software renderer chosen and no word on HD backgrounds, the older picture covers the window from the first moment', () => {
-	const script = /<head>[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<\/head>/.exec(read('index.html'))[1];
-	const marked = (kept) => {
-		const classes = [];
-		new Function('localStorage', 'document', script)({ getItem: (key) => kept[key] ?? null }, { documentElement: { classList: { add: (name) => classes.push(name) } } });
-		return classes;
-	};
-	assert.deepEqual(marked({ 'half-life.renderer': 'soft' }), ['old-picture']);
-	assert.deepEqual(marked({ 'half-life.renderer': 'soft', 'half-life.hdbackground': 'on' }), []);
-	assert.deepEqual(marked({ 'half-life.renderer': 'webgl2' }), []);
-});
-
-test('the bar of the download and the words under it are as wide as the page\'s content, from the menu\'s left edge to the right edge of the entry\'s picture', () => {
-	assert.match(css(), /\.container progress, \.container \.status, \.container \.error\s*\{[^}]*left:\s*calc\(var\(--u\) \* 70\);[^}]*width:\s*calc\(100% - var\(--u\) \* 70 - var\(--s\) \* 72\)/);
-	assert.match(css(), /\.container \.picture\s*\{[^}]*right:\s*calc\(var\(--s\) \* 72\)/);
+test('the bar of the download and the words under it are in the middle of the page, as far from its right edge as the menu is from its left, and the picture of an entry ends with them', () => {
+	const rules = css();
+	// (70 of the old page's units are 112 of the game menu's: --u is 1.6 of --s)
+	assert.match(rules, /\.container progress, \.container \.status, \.container \.error\s*\{[^}]*left:\s*calc\(var\(--u\) \* 70\);[^}]*width:\s*calc\(100% - var\(--u\) \* 140\)/);
+	assert.match(rules, /\.container \.menu\s*\{[^}]*left:\s*calc\(var\(--s\) \* 112\)/);
+	assert.match(rules, /\.container \.picture\s*\{[^}]*right:\s*calc\(var\(--s\) \* 112\);\s*width:\s*clamp\(0px, calc\(100vw - var\(--s\) \* 814\), calc\(var\(--s\) \* 546\)\)/);
 });

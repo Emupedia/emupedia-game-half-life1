@@ -18,16 +18,20 @@ export const MENU_ART_MODEL = `<button type="button" id="hdbackground" class="bt
 /**
  * Makes the two switches act: they start at what the prefs kept (when there is nothing, menuDefaults of renderer.js; on when there is something else), and a click is kept and typed into the engine at once.
  * background, title: the buttons of MENU_ART_MODEL (null when the page has none); command(text): types a console command into the engine, which does nothing until it is up.
- * Returns { apply() }: the engine is up now, so it is told what is kept (the menu starts with both on).
+ * Returns { apply(), refresh() }: apply() as the engine is up, which is then told what is kept (the menu starts with both on); refresh() sets the switches from what is kept now (another
+ * renderer has other defaults).
  */
 export function bindMenuArt({ prefs, background, title, command }) {
 	const parts = [
-		bindTogglePref({ prefs, key: 'hdbackground', normalize: onOf, fallback: menuDefaults(prefs).hdbackground, button: background, say: (value) => command(`ui_prefer_won_background ${value === 'off' ? 1 : 0}`) }),
+		bindTogglePref({ prefs, key: 'hdbackground', normalize: onOf, fallback: () => menuDefaults(prefs).hdbackground, button: background, say: (value) => command(`ui_prefer_won_background ${value === 'off' ? 1 : 0}`) }),
 		bindTogglePref({ prefs, key: 'animatedtitle', normalize: onOf, button: title, say: (value) => command(`ui_animated_title ${value === 'off' ? 0 : 1}`) })
 	];
 	return {
 		apply() {
 			for (const part of parts) part.apply();
+		},
+		refresh() {
+			for (const part of parts) part.refresh();
 		}
 	};
 }

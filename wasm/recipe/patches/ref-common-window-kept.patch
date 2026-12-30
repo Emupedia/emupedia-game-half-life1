@@ -1,0 +1,55 @@
+What both renderers share, for a change of renderer: walls that are tiled at random keep their pictures (the same seed), and the buffer that pictures are resampled in is forgotten as a renderer shuts down.
+
+diff --git a/ref/common/ref_context.c b/ref/common/ref_context.c
+index 2bd1120..02a0ca3 100644
+--- a/ref/common/ref_context.c
++++ b/ref/common/ref_context.c
+@@ -45,6 +45,9 @@ void *_Mem_Realloc( poolhandle_t poolptr, void *memptr, size_t size, qboolean cl
+ 
+ void GL_InitRandomTable( void )
+ {
++	// the same table at every start, in either renderer: walls that are tiled at random keep their pictures when one renderer takes over from the other
++	gEngfuncs.COM_SetRandomSeed( 255 );
++
+ 	for( int tu = 0; tu < MOD_FRAMES; tu++ )
+ 	{
+ 		for( int tv = 0; tv < MOD_FRAMES; tv++ )
+diff --git a/ref/common/ref_image.c b/ref/common/ref_image.c
+index aed5b08..45c90da 100644
+--- a/ref/common/ref_image.c
++++ b/ref/common/ref_image.c
+@@ -16,6 +16,15 @@ GNU General Public License for more details.
+ #include "ref_common.h"
+ #include "xash3d_mathlib.h"
+ 
++// (the buffer that pictures are resampled in: in the renderer's pool, and here rather than in the function, for a shutdown to forget it)
++static byte	*scaledImage;
++
++// the library stays loaded when its renderer shuts down, which frees the pool: a later start must not take the old buffer for its own
++void GL_ForgetScaled( void )
++{
++	scaledImage = NULL;
++}
++
+ /*
+ ================
+ GL_ResampleTexture
+@@ -25,7 +34,6 @@ Assume input buffer is RGBA
+ */
+ byte *GL_ResampleTexture( const byte *source, int inWidth, int inHeight, int outWidth, int outHeight, qboolean isNormalMap )
+ {
+-	static byte	*scaledImage = NULL;	// pointer to a scaled image
+ 	uint		p1[0x1000], p2[0x1000];
+ 
+ 	if( !source ) return NULL;
+diff --git a/ref/common/ref_common.h b/ref/common/ref_common.h
+index 82d868f..cd289e4 100644
+--- a/ref/common/ref_common.h
++++ b/ref/common/ref_common.h
+@@ -91,5 +91,6 @@ void R_UpdateSurfaceCachedLight( msurface_t *surf );
+ // ref_image.c
+ //
+ byte *GL_ResampleTexture( const byte *source, int in_w, int in_h, int out_w, int out_h, qboolean isNormalMap );
++void GL_ForgetScaled( void ); // as a renderer shuts down: the buffer is in its pool
+ 
+ #endif // REF_COMMON_H
