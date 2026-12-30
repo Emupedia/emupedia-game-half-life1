@@ -9,8 +9,8 @@
 //   quit      Quit (the menu's dialog, or typed) left a black page and then an error dialog, in both renderers
 //   colour    the software renderer drew the soft glows behind the title as hard yellow and purple rings, and tinted purple all that a dialog darkens
 //   defaults  with the software renderer the menu starts with its bitmaps and the older background, with WebGL 2 with its fonts and the HD one
-//   files     sounds that games ask for were not in their archives: every map of every entry is loaded (--maps=start: only the one it starts on), and no file is missing but those that
-//             known-missing.json says its data has not got
+//   files     sounds that games ask for were not in their archives, and later the texture files of models that were added to them: every map of every entry is loaded (--maps=start:
+//             only the one it starts on), and no file is missing but those that known-missing.json says its data has not got
 //   layout    an entry lay over another; the bar of a download lay over the entries, was off the middle of the page; the entries, and the sizes said beside them, changed after the page was first drawn
 //   limit     a frame rate chosen in the game bar was not held to
 //   reload    the software renderer froze the page when a map that had been shot at was loaded again
@@ -22,6 +22,7 @@
 //   output    the software renderer draws through WebGL, on the one canvas of both renderers: not sheared at a width that is no multiple of four, and counted by the game bar
 //   swap      a change of renderer in a running game: the picture after it is the one that a start in that renderer draws, in every entry; decals, memory, the menu, the console, a map that
 //             loads, a saved game, a resize, a hidden page and Quit after it
+//   tiles     walls tiled at random were arranged the same way at every start (a fixed number, put in for the change of renderer) where they follow the clock
 // Exit code 1 on a MISS.
 
 import fs from 'node:fs';
@@ -48,7 +49,9 @@ const RENDERERS = ['webgl2', 'soft'];
 // the files that a map of an entry asks for and the game never shipped (the installed game has none of them: a wrong folder, a name past the last of its numbers), each left as it is, as silent as in
 // the original. An entry that is not named there misses nothing
 const KNOWN_MISSING = JSON.parse(fs.readFileSync(new URL('./regress/known-missing.json', import.meta.url), 'utf8'));
-const missingIn = (lines) => [...new Set(lines.map((line) => /could ?n.?t load [a-z ]*?([\w!./-]+\.[a-z0-9]{2,4})\b/i.exec(line)?.[1].toLowerCase()).filter(Boolean))].sort();
+// (a model whose textures are in a second file says only that it has none: that file's name is the model's with a t)
+const textureFileIn = (line) => /Mod_LoadStudioModel: ([\w!./-]+)\.mdl missing textures file/i.exec(line)?.[1].concat('t.mdl');
+const missingIn = (lines) => [...new Set(lines.map((line) => (/could ?n.?t load [a-z ]*?([\w!./-]+\.[a-z0-9]{2,4})\b/i.exec(line)?.[1] ?? textureFileIn(line))?.toLowerCase()).filter(Boolean))].sort();
 
 const stamp = () => new Date().toTimeString().slice(0, 8);
 let failed = false;
@@ -405,6 +408,35 @@ const held = (s) => s.chrome.evaluate(`(() => {
 	return { top: at * 4, textures: record.textureCount(), bytes };
 })()`);
 const fine = { 'half-life.animatedtitle': 'off' };
+
+// ---- walls that are tiled at random (the desert's rock): arranged by the clock, as in the original game, and left as they are by a change of renderer
+if (entries.includes('hl1')) {
+	await guard('tiles: walls', { virtual: true, storage: fine }, async (session) => {
+		await place(session, 'hl1', 'c2a5w');
+		const first = await session.shot();
+		await change(session, 'soft');
+		const changed = await session.shot();
+		await change(session, 'webgl2');
+		const kept = await session.difference(first, await session.shot());
+		check('tiles: a change of renderer and back leaves the walls as they were', kept.mean < STEADY, `differs by ${kept.mean.toFixed(1)}`);
+		const soft = await openBrowser({ virtual: true, renderer: 'soft', storage: fine });
+		try {
+			await place(soft, 'hl1', 'c2a5w');
+			const taken = await session.difference(await soft.shot(), changed);
+			check('tiles: the software renderer takes over the walls as a start in it arranges them', taken.mean < STEADY, `differs by ${taken.mean.toFixed(1)}`);
+		} finally {
+			await soft.close();
+		}
+		const later = await openBrowser({ virtual: true, storage: fine, seed: 1 });
+		try {
+			await place(later, 'hl1', 'c2a5w');
+			const other = await session.difference(first, await later.shot());
+			check('tiles: a start at another time arranges the walls another way', other.changed > 0.05, `${(other.changed * 100).toFixed(1)}% of the picture differs`);
+		} finally {
+			await later.close();
+		}
+	});
+}
 
 await guard('swap: twenty changes', { virtual: true, storage: fine }, async (session) => {
 	await place(session, 'hc', 't0a0');
