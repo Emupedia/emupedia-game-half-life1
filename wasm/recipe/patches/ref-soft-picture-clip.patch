@@ -1,0 +1,35 @@
+A picture or a fill that started left of the screen kept its whole width: the source was advanced past the hidden part and what was left of it was stretched over all of w (the drifting glows of
+the menu's title, the left tiles of its background). The width is narrowed too.
+
+diff --git a/ref/soft/r_draw.c b/ref/soft/r_draw.c
+index d9826d2..e3d3ba0 100644
+--- a/ref/soft/r_draw.c
++++ b/ref/soft/r_draw.c
+@@ -128,6 +128,7 @@ static void R_DrawStretchPicImplementation( int x, int y, int w, int h, int s1,
+ 	if( x < 0 )
+ 	{
+ 		s1 += ( -x ) * ( s2 - s1 ) / w;
++		w += x; // what is left of the screen is not drawn: without this the rest was stretched over the whole width
+ 		x = 0;
+ 	}
+ 	if( x + w > vid.width )
+@@ -141,7 +142,7 @@ static void R_DrawStretchPicImplementation( int x, int y, int w, int h, int s1,
+ 		h = vid.height - y;
+ 	}
+ 
+-	if( !pic->pixels[0] || s1 >= s2 || t1 >= t2 )
++	if( !pic->pixels[0] || s1 >= s2 || t1 >= t2 || w <= 0 )
+ 		return;
+ 
+ 	// gEngfuncs.Con_Printf ("pixels is %p\n", pic->pixels[0] );
+@@ -253,7 +254,10 @@ void Draw_Fill( int x, int y, int w, int h )
+ 	int     alpha = vid.alpha;
+ 
+ 	if( x < 0 )
++	{
++		w += x;
+ 		x = 0;
++	}
+ 
+ 	if( x + w > vid.width )
+ 		w = vid.width - x;

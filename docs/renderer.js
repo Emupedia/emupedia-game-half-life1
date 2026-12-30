@@ -1,4 +1,4 @@
-// Which renderer draws the game. The engine takes its renderer only as it starts, so for another one the page saves the game that is being played, loads itself anew and takes that game up again.
+// Which renderer draws the game. The engine is started with the player's (-ref) and changes it in a running game when the page asks (page_renderer), without loading anything anew.
 
 export const RENDERERS = {
 	dflt: 'webgl2',
@@ -14,7 +14,7 @@ export const rendererOf = (value) => (RENDERERS.choices.some((c) => c.value === 
  *  background, the menu of the game as it was on the computers that drew it so. prefs: the shell's { get(name, fallback) }. index.html says the same of the background before any module runs. */
 export const menuDefaults = (prefs) => (rendererOf(prefs.get('renderer', RENDERERS.dflt)) === 'soft' ? { menulook: 'pictures', hdbackground: 'off' } : { menulook: 'text', hdbackground: 'on' });
 
-/** The saved game of a restart: written for it, and removed as soon as it has been taken up. */
+/** The saved game of a restart (after a publish): written for it, and removed as soon as it has been taken up. */
 export const RESTART_SAVE = '_restart';
 const KEY = 'half-life.restart'; // what a restart leaves for the page that comes up (sessionStorage: this tab, this visit)
 const UPDATED = 'half-life.updated'; // the published version of the page that this tab has loaded itself anew for
@@ -36,31 +36,24 @@ const toText = (bytes) => {
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 const keepRestart = (store, entry, save) => store.setItem(KEY, JSON.stringify({ entry, save: save ? toText(save) : null }));
 
-/** Starts the running game again, so that it starts with the renderer that is kept. Answers false, leaving the game as it is, when a game is being played and cannot be saved now.
- *  engine: the running engine (command, cvar, FS); store: a Storage that lasts over a reload; flush(): what must be kept is kept; reload(): loads the page anew. */
-export async function restartGame({ entry, folder, engine, store, flush, reload }) {
-	let save = null;
-	if (engine.cvar('host_serverstate') === 2) {
-		removeRestartSave(engine.FS, folder); // one that was left behind is not this place
-		engine.command(`save ${RESTART_SAVE}`);
-		try {
-			save = engine.FS.readFile(`/rodir/${folder}/save/${RESTART_SAVE}.sav`);
-		} catch {
-			return false;
-		}
-		removeRestartSave(engine.FS, folder);
+/**
+ * What the engine says of a change of renderer that it made in a running game (the engine patch engine-window-kept.patch): where the renderer took over, it is what is kept, and the menus that
+ * depend on it are told its defaults; where it did not, the one that runs is kept again and the player is told.
+ * prefs: the shell's { set(name, value) }; running: the renderer the game had; menus: what reads the kept renderer, { refresh(), apply() } each; toast(text): tells the player.
+ */
+export function rendererDone(name, ok, { prefs, running, menus, toast }) {
+	prefs.set('renderer', ok ? rendererOf(name) : running);
+	if (!ok) {
+		toast('The renderer could not be changed.');
+		return;
 	}
-	try {
-		keepRestart(store, entry, save);
-	} catch {
-		return false; // the place could not be kept over the reload
+	for (const menu of menus) {
+		menu.refresh();
+		menu.apply();
 	}
-	await flush();
-	reload();
-	return true;
 }
 
-/** A publish since the page was loaded (engine-files.js): loads the page anew, which takes up the same entry as after a change of renderer. Once for each published version, so that a page that still comes up
+/** A publish since the page was loaded (engine-files.js): loads the page anew, which takes up the same entry. Once for each published version, so that a page that still comes up
  *  as the old one starts as it is instead of loading itself for ever. Answers false, doing nothing, where that was done already or the browser keeps nothing. */
 export function restartForUpdate({ entry, save, version, store, reload }) {
 	try {

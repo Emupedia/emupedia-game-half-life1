@@ -5,7 +5,7 @@ import { paintBackground, releaseBackdrop } from './backdrop.js';
 import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { engineFiles, startEngine } from './engine.js';
-import { removeRestartSave, rendererOf, RENDERERS, restartForUpdate, restartGame, takeRestart } from './renderer.js';
+import { removeRestartSave, rendererDone, rendererOf, RENDERERS, restartForUpdate, takeRestart } from './renderer.js';
 import { engineSizes, planEngine } from './engine-files.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
@@ -16,7 +16,7 @@ import { createCanvasShell } from './shell/canvas-shell.js';
 import { quietResize } from './resize-guard.js';
 import { bindMenuArt } from './menu-art.js';
 import { bindMenuCursor } from './menu-cursor.js';
-import { bindPictures, hotkeysOf, menuItem, pressedEntry, writeNotes } from './landing-menu.js';
+import { bindPictures, groupsOf, hotkeysOf, menuItem, pressedEntry, writeNotes } from './landing-menu.js';
 import { createMenuSound } from './menu-sound.js';
 import { bindPageTitle } from './page-title.js';
 import { bindMenuLook } from './menu-look.js';
@@ -83,23 +83,24 @@ const shell = createCanvasShell({
 	mount
 });
 
-// ---- the renderer (renderer.js): what the player chose is in the shell's prefs; the engine takes it as it starts, so a running game is saved, and the page loaded anew, for another one
+// ---- the renderer (renderer.js): what the player chose is in the shell's prefs; the engine is started with it, and a running game changes it when the page asks
 
 const chosenRenderer = () => rendererOf(shell.prefs.get('renderer', RENDERERS.dflt));
 let renderer = RENDERERS.dflt; // the one that the game was started with
 let entry = null; // and the entry that is played
 
-async function changeRenderer() {
-	if (!running || chosenRenderer() === renderer) return; // no game yet: the next one starts with what is chosen
-	const restarted = await restartGame({
-		entry, folder, engine: running, store: sessionStorage,
-		flush: async () => {
-			running.saveSettings();
-			await saves.flush();
-		},
-		reload: () => shell.core.reload()
-	});
-	if (!restarted) shell.core.toast('The game cannot be saved now: the renderer changes when it next starts.', 6000);
+function changeRenderer() {
+	running?.command(`page_renderer ${chosenRenderer()}`); // no game yet: the next one starts with what is chosen; the engine does nothing for the one that runs
+}
+// what the engine says once it has changed it, or could not (also after Apply in the game's Video modes): kept, and the menu told the new renderer's defaults where the player chose none
+function rendererChanged(name, ok) {
+	rendererDone(name, ok, { prefs: shell.prefs, running: renderer, menus: [menuLook, menuArt], toast: (text) => shell.core.toast(text, 6000) });
+	if (ok) renderer = rendererOf(name);
+	const select = $('#renderer');
+	if (select) {
+		select.value = chosenRenderer();
+		select.dispatchEvent(new Event('refresh', { bubbles: true }));
+	}
 }
 // The shell's own listeners are on the window now and the engine's come when a game starts: from here the engine hears the resizes of the window once the window has been quiet
 // (a drag of its edge costs it a rebuild of the menu's fonts at every few steps otherwise, see resize-guard.js).
@@ -185,8 +186,9 @@ const stopFilms = () => document.querySelectorAll('video').forEach((video) => vi
 const hotkeys = hotkeysOf(GAMES.map((game) => game.name));
 // the size said of an entry is everything that it needs before it can be seen, as the bar under the menu counts it: the engine (once its size is read) as well as the game's data
 const noteOf = (game, engine) => game.disabled || `${game.about} (${sizeLabel(engine + ENGINE_EXTRAS.bytes + totalBytes(game))})`;
+const groups = groupsOf(GAMES); // full games, and demos
 GAMES.forEach((game, index) => {
-	menu.append(menuItem(document, { id: game.id, name: game.name, note: game.disabled ?? '', disabled: game.disabled }, hotkeys[index]));
+	menu.append(menuItem(document, { id: game.id, name: game.name, note: game.disabled ?? '', disabled: game.disabled, group: groups[index] }, hotkeys[index]));
 });
 // the picture of the entry under the cursor, in the room to the right of the menu; all of them are asked for at once, so that none is waited for when its entry is pointed at
 const pictureOf = (index) => `images/entries/${GAMES[index].id}.jpg`;
@@ -223,7 +225,7 @@ function showError(message) {
 const backdrop = $('.container .backdrop');
 let landing = true; // false once a game has the screen
 paintBackground(document.documentElement, {
-	canvas: backdrop, prefs: shell.prefs, unzip: readZip,
+	canvas: backdrop, unzip: readZip,
 	load: () => loadFile(DATA_BASE + HD_BACKGROUND.url, HD_BACKGROUND, () => {})
 }).then(() => { if (!landing) releaseBackdrop(backdrop); });
 
@@ -241,7 +243,7 @@ const launcher = createLauncher({
 	forget: forgetFile,
 	engine: (game) => {
 		renderer = chosenRenderer(); // of this start: what is fetched and what the engine is given
-		return planEngine(engineFiles(game, renderer));
+		return planEngine(engineFiles(game));
 	},
 	// published since the page was loaded: loaded anew, it starts this entry again (renderer.js)
 	renew: (what) => restartForUpdate({ ...what, store: sessionStorage, reload: () => shell.core.reload() }),
@@ -276,17 +278,15 @@ const launcher = createLauncher({
 			settings,
 			renderer,
 			load,
-			// Apply in the game's Video modes: kept as the game bar's choice is, and acted on once the engine has finished the command that said it
-			onRenderer: (name) => {
-				shell.prefs.set('renderer', rendererOf(name));
-				setTimeout(changeRenderer, 0);
-			},
+			// the engine says it from inside one of its frames: acted on once that frame is done
+			onRendererChanged: (name, ok) => setTimeout(() => rendererChanged(name, ok), 0),
 			onStop: () => {
 				shell.stop();
 				shell.core.reload();
 			}
 		}).then((started) => {
 			running = started;
+			changeRenderer();                           // a renderer chosen while the game loaded is taken up now (nothing changes where it is the one that started)
 			keys.start(lists);                          // the game bar's key screens appear now: the bindings can be read
 			shell.picture.apply();                      // the engine is up: it is asked for the Scale the player chose (1x asks nothing)
 			menuLook.apply();                           // and told how the player wants its menu lettered (it starts with text)

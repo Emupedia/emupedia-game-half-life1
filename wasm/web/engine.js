@@ -4,13 +4,14 @@
 import { pauseWhenHidden, resumeOnClick } from './auto-pause.js';
 import { folderOf } from './games.js';
 import { RENDERERS } from './renderer.js';
+import { createTextureRecord } from './texture-record.js';
 
-// the engine's own libraries, among them the one renderer that it is started with (renderer.js)
-const librariesOf = (renderer) => ({
+// the engine's own libraries, among them both renderers' (renderer.js): the engine starts with the player's (-ref), and a change in a running game loads the other with nothing to download
+const ENGINE_LIBRARIES = {
 	'filesystem_stdio.wasm': './xash3d/filesystem_stdio.wasm',
-	[`libref_${renderer}.wasm`]: `./xash3d/libref_${renderer}.wasm`,
+	...Object.fromEntries(RENDERERS.choices.map(({ value }) => [`libref_${value}.wasm`, `./xash3d/libref_${value}.wasm`])),
 	'cl_dlls/menu_emscripten_wasm32.wasm': './xash3d/libmenu.wasm'
-});
+};
 
 // the two libraries of each game folder's game: the engine asks for the server's by the name in the game's liblist.gam (hl.dll, opfor.dll; Blue Shift's names a Linux library, bshift.so, and that name is taken)
 const GAME_LIBRARIES = {
@@ -23,7 +24,7 @@ const GAME_LIBRARIES = {
 const gameLibraries = (game) => GAME_LIBRARIES[game.libraries ?? folderOf(game)];
 
 /** Every file of the engine that this game needs: the script, the engine and the libraries it asks for. */
-export const engineFiles = (game, renderer = RENDERERS.dflt) => ['./xash3d/raw.js', './xash3d/xash.wasm', ...Object.values({ ...librariesOf(renderer), ...gameLibraries(game) })];
+export const engineFiles = (game) => ['./xash3d/raw.js', './xash3d/xash.wasm', ...Object.values({ ...ENGINE_LIBRARIES, ...gameLibraries(game) })];
 
 // -console: the engine opens its console on the ` key, which it keeps for that (key-names.js), and its main menu has Console.  +sv_cheats 1: cheats are on, set before the map is loaded
 // load: the saved game to take up instead of starting on the entry's map
@@ -41,10 +42,10 @@ const restoreFirst = (saves) => (Module) => {
  * onStop is called once if the running game then quits or dies; target is where the browser reports uncaught errors.
  * saves (see saves.js) keeps the saved games and settings (see settings.js) the key bindings and settings; without them both last as long
  * as the page. */
-export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, renderer = RENDERERS.dflt, load, onRenderer, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
+export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, address = (url) => url, onStop, target = globalThis, saves, settings, renderer = RENDERERS.dflt, load, onRendererChanged, hidden = () => globalThis.document?.visibilityState === 'hidden' }) {
 	return new Promise((resolve, reject) => {
 		let up = false, stopped = false, engine = null;
-		const libraries = { ...librariesOf(renderer), ...gameLibraries(game) };
+		const libraries = { ...ENGINE_LIBRARIES, ...gameLibraries(game) };
 		// where the engine writes the games it saves (saves.js keeps that folder across reloads)
 		const saveDir = `/rodir/${folderOf(game)}/save`;
 		const stop = () => {
@@ -115,6 +116,7 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 			target.addEventListener('pagehide', writeSettings);
 		};
 
+		const textures = createTextureRecord(); // what the renderer of this game makes, for another one to make again
 		const started = factory({
 			arguments: engineArguments(game, { renderer, load }),
 			canvas,
@@ -127,8 +129,14 @@ export function startEngine({ game, files, canvas, factory = globalThis.Xash3D, 
 					saves?.changed();
 					if (engine) settings?.changed(engine.FS);
 				},
-				// Apply in the game's Video modes, with another renderer (the engine patch engine-renderer-choice.patch)
-				rendererChosen: (name) => onRenderer?.(name)
+				// the renderer changed in the running game, as the game bar or the game's Video modes asked (the engine patch engine-window-kept.patch): ok is false where it did not take over
+				rendererChanged: (name, ok) => onRendererChanged?.(name, ok),
+				// each texture that the renderer makes for the engine, its libraries and the models, and the numbers that are kept for them (recipe/patches/engine-swap-textures.patch)
+				textureMade: (entry) => textures.made(entry),
+				textureFreed: (num) => textures.freed(num),
+				textureReserved: (num) => textures.has(num),
+				textureCount: () => textures.count(),
+				textureAt: (index) => textures.at(index)
 			},
 			onRuntimeInitialized() {
 				try {

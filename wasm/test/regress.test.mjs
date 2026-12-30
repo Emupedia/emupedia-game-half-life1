@@ -194,3 +194,25 @@ test('a file that the history never had is an error that names it', async () => 
 	const { data, site, same } = fixture();
 	await assert.rejects(dataFor(site([{ url: 'hc.zip', bytes: 3, sha256: 'x'.repeat(64) }, same]), data, path.join(tempFolder('regress-out-'), 'data')), /hc\.zip/);
 });
+
+test('each line of the guards is a result of its own: a miss fails a candidate and is a known fault of the baseline, and guards that did not run fail', async () => {
+	const { guardVerdicts } = await import('../regress/analyze.mjs');
+	const log = 'noise of the browser\n19:58:03 ok    quit: from the menu goes back to the start page (webgl2)  \n19:59:00 MISS  colour: what is drawn behind a dialog is an even grey  mean colour 8/6/8\n';
+	assert.deepEqual(guardVerdicts(log, { baseline: false }), [
+		{ name: 'quit: from the menu goes back to the start page (webgl2)', status: 'pass', detail: '' },
+		{ name: 'colour: what is drawn behind a dialog is an even grey', status: 'fail', detail: 'mean colour 8/6/8' }
+	]);
+	assert.deepEqual(guardVerdicts(log, { baseline: true }).map((result) => result.status), ['pass', 'warn']);
+	assert.deepEqual(guardVerdicts('Error: no browser\n', { baseline: true }), [{ name: 'the guards', status: 'fail', detail: 'they did not run' }]);
+});
+
+// a mod's maps are in its own archives, every one of them after the base game's: the last one alone was read, and an archive added after the maps hid them from the check of every map
+test('the maps of an entry are looked for in all of its own archives, a mod\'s without the base game\'s', async () => {
+	const { ownArchives } = await import('../regress/suites.mjs');
+	const { GAMES } = await import('../web/games.js');
+	const own = (id) => ownArchives(GAMES.find((game) => game.id === id)).map((file) => file.url);
+	assert.deepEqual(own('opfor'), ['opfor.zip', 'opfor-extras.zip']);
+	assert.deepEqual(own('op4'), ['op4.zip', 'op4maps.zip']);
+	assert.deepEqual(own('bshift'), ['bshift.zip']);
+	assert.deepEqual(own('hl1'), ['hl1.zip', 'hl1maps.zip', 'hl1-extras.zip']);
+});

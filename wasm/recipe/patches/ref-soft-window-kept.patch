@@ -1,0 +1,142 @@
+The software renderer forgets what it hangs on the map, and frees what it holds as it shuts down: another start of it, on the window that is kept, finds nothing stale (a change of renderer in a running game).
+
+diff --git a/ref/soft/r_main.c b/ref/soft/r_main.c
+index cb593b8..2cd4a25 100644
+--- a/ref/soft/r_main.c
++++ b/ref/soft/r_main.c
+@@ -1225,6 +1225,7 @@ void GAME_EXPORT R_NewMap( void )
+ 	model_t *world = WORLDMODEL;
+ 
+ 	r_viewcluster = -1;
++	r_oldviewcluster = -1; // (a later start of the library would keep the last one, and mark nothing as seen)
+ 
+ 	tr.draw_list->num_solid_entities = 0;
+ 	tr.draw_list->num_trans_entities = 0;
+@@ -1411,6 +1412,13 @@ qboolean GAME_EXPORT R_Init( void )
+ void GAME_EXPORT R_Shutdown( void )
+ {
+ 	R_ShutdownImages();
++	// a change of renderer starts this library again, which keeps its statics: everything it holds goes now
++	R_FreeBlit();
++	D_ForgetCaches();
++	GL_ForgetScaled();
++	Mem_FreePool( &r_temppool );
++	memset( &vid, 0, sizeof( vid ));
++	memset( &tr, 0, sizeof( tr ));
+ 	gEngfuncs.R_Free_Video();
+ }
+ 
+diff --git a/ref/soft/r_surf.c b/ref/soft/r_surf.c
+index 776fc87..9eaa018 100644
+--- a/ref/soft/r_surf.c
++++ b/ref/soft/r_surf.c
+@@ -793,6 +793,18 @@ void R_InitCaches( void )
+ }
+ 
+ 
++// (a change of renderer: the surfaces forget their places in this renderer's cache, and a later start of the library has none)
++void R_DropMapData( void )
++{
++	if( sc_base )
++		D_FlushCaches();
++}
++
++void D_ForgetCaches( void )
++{
++	sc_base = sc_rover = NULL;
++}
++
+ /*
+ ==================
+ D_FlushCaches
+diff --git a/ref/soft/r_glblit.c b/ref/soft/r_glblit.c
+index b964186..1d91dbe 100644
+--- a/ref/soft/r_glblit.c
++++ b/ref/soft/r_glblit.c
+@@ -326,6 +326,24 @@ static GLuint R_CompileOutput( GLenum type, const char *source )
+ 	return shader;
+ }
+ 
++// ref/soft draws at most MAXWIDTH by MAXHEIGHT (its tables, and its 12.20 fixed point across the screen): in a larger window it draws half of it each way, or a third, and the output puts that picture
++// over the whole window. width and height: the window in pixels in, the size that is drawn out
++static int out_window_width, out_window_height;
++
++void R_FitWindow( int *width, int *height )
++{
++	int divisor = 1;
++
++	out_window_width = *width;
++	out_window_height = *height;
++#if XASH_EMSCRIPTEN // (only this output stretches the picture)
++	while( *width / divisor > MAXWIDTH || *height / divisor > MAXHEIGHT )
++		divisor++;
++	*width /= divisor;
++	*height /= divisor;
++#endif
++}
++
+ static void *R_Lock_Canvas( void )
+ {
+ 	return glbuf;
+@@ -347,7 +365,7 @@ static void R_Unlock_Canvas( void )
+ 	pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, out_width, out_height, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, glbuf );
+ 	pglPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+ 
+-	pglViewport( 0, 0, out_width, out_height );
++	pglViewport( 0, 0, out_window_width, out_window_height );
+ 	pglUseProgramObjectARB( out_prog );
+ 	pglBindVertexArray( out_vao );
+ 	pglDrawArrays( GL_TRIANGLES, 0, 3 ); // (a draw call: the game bar counts frames by them)
+@@ -368,7 +386,7 @@ static qboolean R_CreateBuffer_Canvas( int width, int height, uint *stride, uint
+ 		pglGenVertexArrays( 1, &out_vao );
+ 	}
+ 
+-	if( width != out_width || height != out_height || !out_tex )
++	if( width != out_width || height != out_height || !out_tex || !glbuf )
+ 	{
+ 		if( out_tex )
+ 			pglDeleteTextures( 1, &out_tex );
+@@ -988,3 +1006,16 @@ qboolean GAME_EXPORT VID_ScreenShot( const char *filename, int shot_type )
+ 	return result;
+ }
+ 
++
++// what a start allocated, for a later start of this library (a change of renderer): the context's objects stay, with the context
++void R_FreeBlit( void )
++{
++	if( vid.buffer )
++		free( vid.buffer );
++	if( d_pzbuffer )
++		free( d_pzbuffer );
++	vid.buffer = NULL;
++	d_pzbuffer = NULL;
++	glbuf = NULL; // (the renderer's pool holds it)
++	memset( &swblit, 0, sizeof( swblit ));
++}
+diff --git a/ref/soft/r_context.c b/ref/soft/r_context.c
+index aefc903..3f71a52 100644
+--- a/ref/soft/r_context.c
++++ b/ref/soft/r_context.c
+@@ -535,5 +535,7 @@ const ref_interface_t gReffuncs =
+ 	VGUI_SetupDrawing,
+ 
+ 	GL_MakeTextureAt,
++	R_DropMapData,
++	R_FitWindow,
+ };
+ 
+diff --git a/ref/soft/r_local.h b/ref/soft/r_local.h
+index aed93d8..80d633d 100644
+--- a/ref/soft/r_local.h
++++ b/ref/soft/r_local.h
+@@ -352,6 +352,10 @@ void GL_UpdateTexSize( int texnum, int width, int height, int depth );
+ int GL_FindTexture( const char *name );
+ void GL_FreeTexture( unsigned int texnum );
+ int GL_MakeTextureAt( int texnum, const char *name, int flags, rgbdata_t *pic );
++void R_DropMapData( void );
++void R_FitWindow( int *width, int *height );
++void D_ForgetCaches( void );
++void R_FreeBlit( void );
+ const char *GL_Target( unsigned int target );
+ void R_InitDlightTexture( void );
+ void R_TextureList_f( void );

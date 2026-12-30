@@ -89,6 +89,7 @@ test('the engine, its libraries, fonts and menu pictures come from the engine bu
 	const rows = fs.readFileSync(report, 'utf8').split('\n');
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-web-exit\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-web-microphone\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /c2f2ffca/);                    // (the commit of the branch that the engine is)
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-endian-define\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/valve/extras.pk3` |')), /xash-extras 9f5b0179/);
@@ -101,6 +102,15 @@ test('the engine, its libraries, fonts and menu pictures come from the engine bu
 	assert.match(renderer, /ref-webgl-vbo-upstream-fixes\.patch/);
 	assert.match(renderer, /ref-webgl-vbo-default\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-picture-alpha\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-picture-clip\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-gl-output\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-swap-textures\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-swap-textures\.patch/);
+	assert.match(renderer, /ref-webgl-swap-textures\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-window-kept\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-window-kept\.patch/);
+	assert.match(renderer, /ref-webgl-window-kept\.patch/);
+	for (const row of [renderer, rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |'))]) assert.match(row, /ref-common-window-kept\.patch/);
 	const menu = rows.find((line) => line.startsWith('| `xash3d/libmenu.wasm` |'));
 	assert.match(menu, /mainui-video-options-webgl\.patch/);
 	assert.match(menu, /mainui-font-blur\.patch/);

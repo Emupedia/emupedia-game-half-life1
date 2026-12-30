@@ -25,8 +25,9 @@ export const MENU_LOOK_MODEL = `<label class="pick" title="How the menu of the g
 /**
  * Makes the select act: it starts at what the prefs kept (when there is nothing, menuDefaults of renderer.js; text when there is something else), and a change is kept and typed into the engine as `ui_render_text`
  * at once. select: the control of MENU_LOOK_MODEL (null when the page has none); command(text): types a console command into the engine, which does nothing until it is up.
- * Returns { apply() }: the engine is up now, so it is told what is kept (the menu starts with text).
+ * Returns { apply(), refresh() }: apply() as the engine is up, which is then told what is kept (the menu starts with text); refresh() sets the select from what is kept now (another
+ * renderer has other defaults).
  */
 export function bindMenuLook({ prefs, select, command }) {
-	return bindSelectPref({ prefs, key: KEY, fallback: menuDefaults(prefs).menulook, normalize: lookOf, select, say: (look) => command(`ui_render_text ${look === 'pictures' ? 0 : 1}`) });
+	return bindSelectPref({ prefs, key: KEY, fallback: () => menuDefaults(prefs).menulook, normalize: lookOf, select, say: (look) => command(`ui_render_text ${look === 'pictures' ? 0 : 1}`) });
 }

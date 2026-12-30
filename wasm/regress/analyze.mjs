@@ -211,3 +211,10 @@ export function changesPage(results) {
 ${shown.map(item).join('\n')}
 `;
 }
+
+/** What the guards of wasm/guards-check.mjs said of a build, a result a guard. A miss of the baseline is a fault that it already had; of a candidate, a failure. Guards that did not run are a failure too. */
+export function guardVerdicts(log, { baseline }) {
+	const lines = [...log.matchAll(/^\d\d:\d\d:\d\d (ok|MISS) +(.+?) {2}(.*)$/gm)];
+	if (!lines.length) return [{ name: 'the guards', status: 'fail', detail: 'they did not run' }];
+	return lines.map(([, verdict, name, detail]) => ({ name, status: verdict === 'ok' ? 'pass' : baseline ? 'warn' : 'fail', detail: detail.trim() }));
+}

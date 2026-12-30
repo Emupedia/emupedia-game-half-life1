@@ -1,0 +1,38 @@
+The server announces voice chat as every map starts, and the client answered by opening a capture device. In a browser that asks the player for their microphone, and shows that the page listens,
+in a game where nobody talks. It is opened when the player first talks (+voicerecord).
+
+diff --git a/engine/client/sound/voice.c b/engine/client/sound/voice.c
+index c44345d..48d24cf 100644
+--- a/engine/client/sound/voice.c
++++ b/engine/client/sound/voice.c
+@@ -878,6 +878,17 @@ void Voice_RecordStart( void )
+ 		}
+ 	}
+ 
++#if XASH_EMSCRIPTEN
++	// the server announces voice chat as every map starts: the microphone is asked for only when the player first talks
++	if( !Voice_IsRecording( ) && !voice.device_opened )
++	{
++		voice.device_opened = VoiceCapture_Init();
++
++		if( !voice.device_opened )
++			Con_Printf( S_WARN "No microphone is available.\n" );
++	}
++#endif
++
+ 	if( !Voice_IsRecording( ) && voice.device_opened )
+ 		voice.is_recording = VoiceCapture_Activate( true );
+ 
+@@ -1174,10 +1185,12 @@ qboolean Voice_Init( const char *pszCodecName, int quality, qboolean preinit )
+ 		return false;
+ 	}
+ 
++#if !XASH_EMSCRIPTEN
+ 	voice.device_opened = VoiceCapture_Init();
+ 
+ 	if( !voice.device_opened )
+ 		Con_Printf( S_WARN "No microphone is available.\n" );
++#endif // in the browser opening it asks the player for their microphone: Voice_RecordStart does, when they talk
+ 
+ 	voice.initialized = true;
+ 	return true;

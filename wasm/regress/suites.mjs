@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { waitQuiet } from '../computer-facts.mjs';
 import { folderOf, GAMES } from '../web/games.js';
 import { readZip } from '../web/zip.js';
-import { comparableSave, mapsIn, mapsOfSave, median, newComplaints, pictureVerdict, speedVerdict } from './analyze.mjs';
+import { comparableSave, guardVerdicts, mapsIn, mapsOfSave, median, newComplaints, pictureVerdict, speedVerdict } from './analyze.mjs';
 import { keepPicture, openBrowser, sleep } from './browser.mjs';
 import { resourceDiffs, summarise } from './compare.mjs';
 import { soundsIn } from './consolelists.mjs';
@@ -25,13 +25,15 @@ const waits = (n) => Array(n).fill('wait');
 const CONSOLE_AWAY = 'scr_conspeed 10000000';
 const pct = (ratio) => `${ratio >= 1 ? '+' : ''}${((ratio - 1) * 100).toFixed(1)}%`;
 
-/** The maps that each entry's own archives hold: a mod's are its own, not those of the base game it loads too. */
+/** An entry's own archives: all but the menu's pictures, which every entry has, and, for a mod, the base game's, which it loads too. */
+export const ownArchives = (game) => game.files.filter((file) => file.zip && !/animated-title|hd-background/.test(file.url) && (folderOf(game) === 'valve' || !/^hl1(maps)?\.zip$/.test(file.url)));
+
+/** The maps that each entry's own archives hold. */
 export async function entryMaps(data) {
 	const byEntry = {};
 	for (const game of GAMES.filter((g) => !g.disabled)) {
-		const own = game.files.filter((file) => file.zip && !/animated-title|hd-background/.test(file.url));
 		const names = [];
-		for (const file of folderOf(game) === 'valve' ? own : own.slice(-1)) {
+		for (const file of ownArchives(game)) {
 			const entries = await readZip(new Uint8Array(fs.readFileSync(path.join(data, file.url))));
 			names.push(...entries.map((entry) => file.into + entry.path));
 		}
@@ -256,7 +258,7 @@ async function play(session, map, name) {
 /** The same scripted play, at a fixed step and with the random numbers seeded alike, ends in the same saved world, byte for byte (but for comparableSave's one address). */
 export async function determinismSuite(ctx) {
 	for (const id of ctx.entries) {
-		const maps = PLAYS[id].filter((map) => ctx.maps[id].includes(map));
+		const maps = (PLAYS[id] ?? []).filter((map) => ctx.maps[id].includes(map)); // (an entry with no scripted play of its own is left to the other suites)
 		// the engine runs each play itself as it starts, so it begins on the same frame on every run (a command typed from outside comes whenever it happens to, and each frame before it draws random
 		// numbers), and with no sound: a sound ends when the audio device says so, not after a number of frames, and its end draws random numbers that the game's own logic then does not get
 		const plays = async (build) => {
@@ -306,7 +308,7 @@ export async function determinismSuite(ctx) {
 export async function savesSuite(ctx) {
 	const loaded = (session, name) => [CONSOLE_AWAY, `load ${name}`, ...waits(60), 'viewpos', 'pause'];
 	for (const id of ctx.entries) {
-		const map = PLAYS[id].find((m) => ctx.allMaps[id].includes(m)); // (also where --maps takes only the first few maps)
+		const map = PLAYS[id]?.find((m) => ctx.allMaps[id].includes(m)); // (also where --maps takes only the first few maps)
 		if (!map) continue;
 		const sessions = new Map();
 		const of = async (build) => { if (!sessions.has(build.name)) { const s = await openBrowser({ virtual: true }); sessions.set(build.name, s); await s.start(ctx.url(build), id); } return sessions.get(build.name); };
@@ -478,7 +480,7 @@ function runCheck(ctx, build, [name, ...args]) {
 			fs.mkdirSync(path.join(ctx.out, 'checks'), { recursive: true });
 			fs.writeFileSync(path.join(ctx.out, 'checks', `${name}-${build.name}.log`), log);
 			const misses = log.split('\n').filter((line) => /^(MISS|FAIL|not ok)|Error:/.test(line));
-			resolve({ ok: !error, detail: error ? misses.slice(0, 2).join(' | ') || error.message.slice(0, 200) : '' });
+			resolve({ ok: !error, detail: error ? misses.slice(0, 2).join(' | ') || error.message.slice(0, 200) : '', log });
 		});
 	});
 }
@@ -499,4 +501,13 @@ export async function checksSuite(ctx) {
 	}
 }
 
-export const SUITES = { static: staticSuite, boot: bootSuite, maps: mapsSuite, determinism: determinismSuite, saves: savesSuite, speed: perfSuite, sound: soundSuite, checks: checksSuite };
+/** Faults that were found late, each with its guard (wasm/guards-check.mjs): judged on every build by itself, since a fault that both builds share shows in no comparison of them. */
+export async function guardsSuite(ctx) {
+	for (const build of ctx.builds) {
+		const { log } = await runCheck(ctx, build, ['guards', `--entries=${ctx.entries.join(',')}`]);
+		for (const result of guardVerdicts(log, { baseline: build === ctx.baseline })) ctx.add({ suite: 'guards', build: build.name, ...result });
+		ctx.step(`guards ${build.name}`);
+	}
+}
+
+export const SUITES = { static: staticSuite, boot: bootSuite, maps: mapsSuite, determinism: determinismSuite, saves: savesSuite, speed: perfSuite, sound: soundSuite, checks: checksSuite, guards: guardsSuite };
