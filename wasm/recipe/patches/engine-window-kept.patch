@@ -1,10 +1,20 @@
 The engine changes its renderer in a running game (page_renderer): between two client frames, on the window and the context it has, with the models and the server kept, every texture made again and the map set up again.
 
 diff --git a/engine/ref_api.h b/engine/ref_api.h
-index 017cba1..c2c84db 100644
+index 017cba1..74a2349 100644
 --- a/engine/ref_api.h
 +++ b/engine/ref_api.h
-@@ -662,6 +662,12 @@ typedef struct ref_interface_s
+@@ -523,6 +523,9 @@ typedef struct ref_api_s
+ 	void	(*R_TextureMade)( int texnum, const char *name, int flags, const rgbdata_t *pic ); // pic NULL: made from the file of this name
+ 	void	(*R_TextureFreed)( int texnum );
+ 	qboolean	(*R_SlotReserved)( int texnum ); // a number that is kept for a texture of the page's record
++
++	// the table that picks the picture of each tile of a wall that is tiled at random: kept by the engine, and written back over a later renderer's own
++	void	(*R_KeepRandomTable)( uint16_t *table, int count );
+ } ref_api_t;
+ 
+ struct mip_s;
+@@ -662,6 +665,12 @@ typedef struct ref_interface_s
  
  	// makes a texture of the page's record again at the number it had (pic NULL: from the file of its name); answers the number, or 0
  	int	(*GL_MakeTextureAt)( int texnum, const char *name, int flags, rgbdata_t *pic );
@@ -18,7 +28,7 @@ index 017cba1..c2c84db 100644
  
  typedef int (*REFAPI)( int version, ref_interface_t *pFunctionTable, ref_api_t* engfuncs, ref_globals_t *pGlobals );
 diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
-index d44fac5..181e677 100644
+index d44fac5..e62c9ae 100644
 --- a/engine/client/dll_int/ref_common.c
 +++ b/engine/client/dll_int/ref_common.c
 @@ -23,9 +23,11 @@ GNU General Public License for more details.
@@ -56,7 +66,40 @@ index d44fac5..181e677 100644
  #endif
  }
  
-@@ -517,7 +520,7 @@ static void R_UnloadProgs( void )
+@@ -367,6 +370,24 @@ static qboolean R_SlotReserved( int texnum )
+ #endif
+ }
+ 
++// the table that picks the picture of each tile of a wall that is tiled at random: the first renderer's is kept, for one that takes over to show the same walls
++static void R_KeepRandomTable( uint16_t *table, int count )
++{
++	static uint16_t kept[MOD_FRAMES * MOD_FRAMES];
++	static qboolean have;
++
++	if( count != MOD_FRAMES * MOD_FRAMES )
++		return;
++
++	if( have )
++		memcpy( table, kept, sizeof( kept ));
++	else
++	{
++		memcpy( kept, table, sizeof( kept ));
++		have = true;
++	}
++}
++
+ static const ref_api_t gEngfuncs =
+ {
+ 	pfnEngineGetParm,
+@@ -501,6 +522,7 @@ static const ref_api_t gEngfuncs =
+ 	R_TextureMade,
+ 	R_TextureFreed,
+ 	R_SlotReserved,
++	R_KeepRandomTable,
+ };
+ 
+ static void R_UnloadProgs( void )
+@@ -517,7 +539,7 @@ static void R_UnloadProgs( void )
  
  	Cvar_FullSet( "host_refloaded", "0", FCVAR_READ_ONLY );
  
@@ -65,7 +108,7 @@ index d44fac5..181e677 100644
  	Cmd_Unlink( CMD_REFDLL );
  
  	COM_FreeLibrary( ref.hInstance );
-@@ -644,7 +647,8 @@ static qboolean R_LoadProgs( const char *name )
+@@ -644,7 +666,8 @@ static qboolean R_LoadProgs( const char *name )
  	Cvar_FullSet( "host_refloaded", "1", FCVAR_READ_ONLY );
  	ref.initialized = true;
  
@@ -75,7 +118,7 @@ index d44fac5..181e677 100644
  	CL_FillTriAPI( &gTriApi );
  
  	return true;
-@@ -717,6 +721,269 @@ static qboolean R_LoadRenderer( const char *refopt, qboolean quiet )
+@@ -717,6 +740,269 @@ static qboolean R_LoadRenderer( const char *refopt, qboolean quiet )
  	return true;
  }
  

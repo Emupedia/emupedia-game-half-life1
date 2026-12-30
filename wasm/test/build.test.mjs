@@ -301,8 +301,11 @@ test('the engine changes its renderer between two client frames, keeping the win
 	assert.match(body(read('engine/common/imagelib/img_main.c'), 'static MALLOC_LIKE( FS_FreeImage, 1 ) rgbdata_t *ImagePack('), /image\.used_flags = image\.force_flags;[\s\S]*image\.force_flags = 0;/);
 	assert.match(body(common, 'static void R_TextureMade('), /force: \$15[\s\S]*pic \? 0 : image\.used_flags \);/);
 	assert.match(body(common, 'static void R_ReplayTextures( void )'), /Image_SetForceFlags\( info\[12\] \);[\s\S]*GL_MakeTextureAt\([\s\S]*Image_ClearForceFlags\(\);/);
-	// the walls that are tiled at random look the same after a change: both renderers fill their table from the same seed
-	assert.match(body(read('ref/common/ref_context.c'), 'void GL_InitRandomTable( void )'), /COM_SetRandomSeed\( 255 \);[\s\S]*COM_RandomLong\([\s\S]*COM_SetRandomSeed\( 0 \);/);
+	// the walls that are tiled at random follow the clock, as in the original, and look the same after a change: the engine keeps the first renderer's table for the next one
+	const tiles = body(read('ref/common/ref_context.c'), 'void GL_InitRandomTable( void )');
+	assert.match(tiles, /COM_RandomLong\([\s\S]*COM_SetRandomSeed\( 0 \);[\s\S]*R_KeepRandomTable\( &rtable\[0\]\[0\], MOD_FRAMES \* MOD_FRAMES \);/);
+	assert.doesNotMatch(tiles, /COM_SetRandomSeed\( 255 \)/);
+	assert.match(body(common, 'static void R_KeepRandomTable('), /if\( have \)\s+memcpy\( table, kept, sizeof\( kept \)\);[\s\S]*memcpy\( kept, table, sizeof\( kept \)\);\s+have = true;/);
 
 	// the buffer that pictures are resampled in is in the renderer's pool, which its shutdown frees: a later start of the library must not take it for its own
 	const resample = read('ref/common/ref_image.c');
