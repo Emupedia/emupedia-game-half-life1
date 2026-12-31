@@ -10,7 +10,9 @@ import { entitiesOfBsp, transitionsOf } from './bsp.mjs';
 import { compareStates, summarise } from './compare.mjs';
 import { decodeSave } from './savefile.mjs';
 import { ownArchives } from './suites.mjs';
-import { attempted, beyondChance, browsers, COMING, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
+import { confirmed } from './cache.mjs';
+import { applyExpected } from './expected.mjs';
+import { atOnce, attempted, beyondChance, browsers, COMING, kindsOf, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
 
 /** The entities of the maps that each entry's own archives hold, by entry and map. */
 async function entryLevels(data, ids) {
@@ -57,7 +59,9 @@ async function crossing(ctx, pool, id, { from, to, landmark }, name) {
 		return there ? made.maps.get(to) : undefined;
 	});
 	const result = (build, rest) => ({ suite: 'transitions', name, build: build.name, ...rest });
-	const base = await arrive(ctx.baseline);
+	// (the baseline's arrivals are kept from run to run)
+	const keptArrival = (seed) => ctx.baselineVisit(`transitions ${name} ${seed ?? 'own'}`, () => arrive(ctx.baseline, seed));
+	const { value: base, kept } = await keptArrival();
 	const results = [];
 	for (const build of ctx.candidates) {
 		if (base.error) {
@@ -74,36 +78,42 @@ async function crossing(ctx, pool, id, { from, to, landmark }, name) {
 			continue;
 		}
 		const { changes: diffs, seen } = await beyondChance(ctx, 'transitions', name, compareStates(base.got, own.got), async (seed) => {
-			const again = await arrive(ctx.baseline, seed);
+			const { value: again } = await keptArrival(seed);
 			return again.got ? compareStates(base.got, again.got) : [];
 		});
 		results.push(state(diffs, 'transitions', name, build, seen));
+	}
+	// (a difference from what was kept of the baseline, and a few others besides, are believed only if the baseline still answers what was kept)
+	if (kept && (ctx.sampled() || applyExpected(results, ctx.expected).some((each) => each.status === 'fail'))) {
+		const differences = async (a, b) => {
+			if (a.error !== b.error || !a.got !== !b.got) return [`arrival ${a.error ?? b.error ?? 'at all'}`];
+			return a.got ? kindsOf(compareStates(a.got, b.got)) : [];
+		};
+		if (!await confirmed(base, () => arrive(ctx.baseline), differences)) {
+			ctx.forget(`transitions ${name}`);
+			return crossing(ctx, pool, id, { from, to, landmark }, name);
+		}
 	}
 	return results;
 }
 
 export async function transitionsSuite(ctx) {
 	const levels = await entryLevels(ctx.data, ctx.entries);
-	const pool = browsers();
-	try {
-		for (const id of ctx.entries) {
-			const edges = transitionsOf(levels[id]).filter((edge) => !edge.absent && ctx.maps[id].length);
-			const chosen = ctx.quick ? edges.slice(0, 3) : edges;
-			const from = ctx.results.length;
-			for (const edge of chosen) {
-				const name = `${id}/${edge.from} to ${edge.to} (${edge.landmark})`;
-				if (ctx.picks && !ctx.picks(name)) continue;
-				await recorded(ctx, 'transitions', name, () => crossing(ctx, pool, id, edge, name));
-				ctx.step(`transitions ${name}`);
-			}
-			// (one level change the baseline cannot take is its own affair; none at all taken is a fault of the run)
-			const got = ctx.results.slice(from);
-			if (!ctx.partial && got.length && got.every((result) => result.status === 'skip')) {
-				for (const build of ctx.candidates) ctx.add({ suite: 'transitions', name: `${id}: any level change`, build: build.name, status: 'fail', detail: 'the baseline arrived by none of them' });
-			}
+	for (const id of ctx.entries) {
+		const edges = transitionsOf(levels[id]).filter((edge) => !edge.absent && ctx.maps[id].length);
+		const chosen = ctx.quick ? edges.slice(0, 3) : edges;
+		const from = ctx.results.length;
+		const named = chosen.map((edge) => [edge, `${id}/${edge.from} to ${edge.to} (${edge.landmark})`]).filter(([, name]) => !ctx.picks || ctx.picks(name));
+		await atOnce(named, ctx.workers, browsers, async ([edge, name], pool) => {
+			const began = Date.now();
+			const reused = await recorded(ctx, 'transitions', name, () => crossing(ctx, pool, id, edge, name));
+			ctx.step(`transitions ${name}`, { seconds: (Date.now() - began) / 1000, reused });
+		});
+		// (one level change the baseline cannot take is its own affair; none at all taken is a fault of the run)
+		const got = ctx.results.slice(from);
+		if (!ctx.partial && got.length && got.every((result) => result.status === 'skip')) {
+			for (const build of ctx.candidates) ctx.add({ suite: 'transitions', name: `${id}: any level change`, build: build.name, status: 'fail', detail: 'the baseline arrived by none of them' });
 		}
-	} finally {
-		await pool.close();
 	}
 }
 

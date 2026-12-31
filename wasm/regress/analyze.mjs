@@ -212,6 +212,12 @@ ${shown.map(item).join('\n')}
 `;
 }
 
+/** What the baseline's guards are asked for, as guards-check.mjs takes it with --only: the guards that a build missed, or null for none (guards that did not run say of no fault). */
+export function missedGuards(results) {
+	const names = [...new Set(results.filter((result) => result.status === 'fail' && result.name !== 'the guards').map((result) => result.name.split(':')[0]))];
+	return names.length ? `^(${names.join('|')})$` : null;
+}
+
 /** What the guards of wasm/guards-check.mjs said of a build, a result a guard. A miss of the baseline is a fault that it already had; of a candidate, a failure. Guards that did not run are a failure too. */
 export function guardVerdicts(log, { baseline }) {
 	const lines = [...log.matchAll(/^\d\d:\d\d:\d\d (ok|MISS) +(.+?) {2}(.*)$/gm)];

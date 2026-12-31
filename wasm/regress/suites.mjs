@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { waitQuiet } from '../computer-facts.mjs';
 import { folderOf, GAMES } from '../web/games.js';
 import { readZip } from '../web/zip.js';
-import { comparableSave, guardVerdicts, mapsIn, mapsOfSave, median, newComplaints, pictureVerdict, speedVerdict } from './analyze.mjs';
+import { comparableSave, guardVerdicts, mapsIn, mapsOfSave, median, missedGuards, newComplaints, pictureVerdict, speedVerdict } from './analyze.mjs';
 import { keepPicture, openBrowser, sleep } from './browser.mjs';
 import { resourceDiffs, summarise } from './compare.mjs';
 import { soundsIn } from './consolelists.mjs';
+import { entriesOffered } from './data.mjs';
 import { between, CHANCE, marked, saveName, steady, waits as framesOf } from './scripts.mjs';
 
 const wasm = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,11 +74,17 @@ export async function staticSuite(ctx) {
 /** Every entry starts, says nothing that the baseline does not, and throws nothing. */
 export async function bootSuite(ctx) {
 	const said = {}, times = {};
+	// (a game that the baseline's page does not have is not waited for: its button would be waited for twice, a minute each)
+	const offered = await entriesOffered(ctx.baseline.site, ctx.out);
 	for (const build of ctx.builds) {
 		let session;
 		try {
 			session = await openBrowser();
 			for (const id of ENTRIES) {
+				if (build === ctx.baseline && !offered.has(id)) {
+					ctx.add({ suite: 'boot', name: id, build: build.name, status: 'skip', detail: 'the baseline does not offer it' });
+					continue;
+				}
 				const mark = session.chrome.logs.length;
 				try {
 					// (once more when it does not start: a first start downloads the data, and a busy computer can make that long)
@@ -382,7 +389,9 @@ export async function perfSuite(ctx) {
 			if (round % 2) order.reverse();
 			for (const build of order) {
 				if (faults.get(`${build.name}${pass.label}`) >= 2) continue;
+				ctx.waiting?.('for a quiet computer');
 				const busy = await waitQuiet(ctx.quiet, 600);
+				ctx.waiting?.(null);
 				const session = await openBrowser({ uncapped: true, width: 1280, height: 720, renderer: pass.renderer });
 				try {
 					for (const [id, map] of pass.scenes) {
@@ -501,13 +510,20 @@ export async function checksSuite(ctx) {
 	}
 }
 
-/** Faults that were found late, each with its guard (wasm/guards-check.mjs): judged on every build by itself, since a fault that both builds share shows in no comparison of them. */
+/** Faults that were found late, each with its guard (wasm/guards-check.mjs): judged on a build by itself, since a fault that both builds share shows in no comparison of them. The baseline is asked only
+ * about what a build missed, for whether it missed that too. */
 export async function guardsSuite(ctx) {
-	for (const build of ctx.builds) {
-		const { log } = await runCheck(ctx, build, ['guards', `--entries=${ctx.entries.join(',')}`]);
-		for (const result of guardVerdicts(log, { baseline: build === ctx.baseline })) ctx.add({ suite: 'guards', build: build.name, ...result });
+	const entries = `--entries=${ctx.entries.join(',')}`, judged = [];
+	const run = async (build, ...more) => {
+		const { log } = await runCheck(ctx, build, ['guards', entries, ...more]);
+		const found = guardVerdicts(log, { baseline: build === ctx.baseline });
+		for (const result of found) ctx.add({ suite: 'guards', build: build.name, ...result });
 		ctx.step(`guards ${build.name}`);
-	}
+		return found;
+	};
+	for (const build of ctx.candidates) judged.push(...await run(build));
+	const missed = missedGuards(judged);
+	if (missed) await run(ctx.baseline, `--only=${missed}`);
 }
 
 export const SUITES = { static: staticSuite, boot: bootSuite, maps: mapsSuite, determinism: determinismSuite, saves: savesSuite, speed: perfSuite, sound: soundSuite, checks: checksSuite, guards: guardsSuite };

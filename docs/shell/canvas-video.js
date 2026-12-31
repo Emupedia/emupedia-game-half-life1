@@ -72,7 +72,8 @@ const SIZES = [
 // browser's other ways (Native), without Depixelizing (Vector, made on the processor), and without the words about renderers and about the factors of that game's Scale list
 const PIXELATED = 'Nearest pixels: every pixel of the game becomes a block with hard edges. The default.';
 const FACTORS = /^(\d+x( (and|or) \d+x)?( only)?|\d+x, and \d+x by doubling.*|Any Scale|Needs a GPU renderer.*|(It makes|Makes) \d.*|The default)[.]?$/;
-const plain = (help) => help.split(/(?<=[.])\s+/).filter((sentence) => !FACTORS.test(sentence)).join(' ').replace('at 2x', 'at Scale 0.5x');
+const plain = (help) => help.split(/(?<=[.])\s+/).filter((sentence) => !FACTORS.test(sentence)).join(' ').replace('at 2x', 'at Scale 0.5x')
+  .replace('; WebGPU takes a few seconds', '');                           // (the player of a canvas game has no WebGPU renderer to choose)
 const SCALER_FAMILIES = [...SCALING_LIST.matchAll(/<optgroup label="([^"]*)"([^>]*)>([\s\S]*?)<\/optgroup>/g)]
   .filter(([, label]) => label !== 'Native' && label !== 'Vector')
   .map(([, label, attributes, body]) => ({

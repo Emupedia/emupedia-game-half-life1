@@ -6,6 +6,7 @@ import { forgetFile, forgetOldPage, loadFile } from './data.js';
 import { readZip } from './zip.js';
 import { engineFiles, startEngine } from './engine.js';
 import { removeRestartSave, rendererDone, rendererOf, RENDERERS, restartForUpdate, takeRestart } from './renderer.js';
+import { watchContext } from './lost-context.js';
 import { engineSizes, planEngine } from './engine-files.js';
 import { createLauncher, whyNot } from './launcher.js';
 import { createSaves } from './saves.js';
@@ -338,6 +339,13 @@ menu.addEventListener('click', (event) => {
 });
 
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+watchContext({ // a lost WebGL context: the game is saved, and the page loaded anew takes it up (lost-context.js)
+	canvas, store: sessionStorage,
+	game: () => (running ? { entry, folder, engine: running, saves } : null),
+	reload: () => shell.core.reload(),
+	ended: (title, text) => shell.showEnd(title, text),
+	toast: (text) => shell.core.toast(text, 6000)
+});
 
 const reason = whyNot(window);
 if (reason) {

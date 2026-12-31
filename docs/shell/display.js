@@ -12,6 +12,10 @@
 //   display.hide();          // no effect
 //   display.pause();         // the game has ended: the loop stops, the effect and the last picture stay; display.resume() goes on
 //
+// A lost context (a driver reset, sleep, too many contexts) is no fault of the effect: the game's own canvas shows meanwhile, the effect goes on when the browser gives
+// the context back, and a context that stays lost is replaced by a new one at the next show().  A game's own canvas is the game's to bring back.  A compile can fail on a
+// context that is going before isContextLost() says so, so a failure is told (onProblem) only when the context is still there a second later.
+//
 // The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Scale), the bigger they are on the screen.
 
 import { EFFECT_NAMES, glslEffect } from './effect-shaders.js';
@@ -31,14 +35,29 @@ const isScaler = (name) => name !== 'fsr' && !EFFECT_NAMES.includes(name);
  */
 export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer = false }) {
   let canvas = null, gl = null, observer = null, stopRatio = null;
-  let effect = null, handle = 0, timer = 0, copies = 0, lost = false, shown = false, paused = false;
+  let effect = null, handle = 0, timer = 0, copies = 0, lost = false, shown = false, paused = false, had = false;
+  let doubt = 0;                                                             // the timer of a failure that may only be the context going (see problem)
   let programs = new Map(), texture = null, texSize = [0, 0];
   // the pixel-art scalers: their code (loaded once), their runner for this context, the picture as they read it (rows top first) and the program that puts their result on the display
   let code = null, loading = null, runner = null, from = null, present = null, options = null;
   let want = [1, 1];                                                         // the size of the display: the game canvas's box in device pixels (the frame's, or the part of it that an Aspect ratio gives it)
 
   const measure = () => { want = [Math.max(1, Math.round((source.clientWidth || frame.clientWidth) * devicePixelRatio)), Math.max(1, Math.round((source.clientHeight || frame.clientHeight) * devicePixelRatio))]; };
-  const problem = (message) => { hide(); onProblem(message); };
+  // the display is out of sight: the game's own canvas shows until the display has drawn again
+  function unshow() {
+    shown = false;
+    frame.classList.remove('effect');
+    if (canvas) canvas.hidden = true;
+  }
+  const forget = () => { clearTimeout(doubt); doubt = 0; };
+  const tell = (message) => { hide(); onProblem(message); };
+  // What fails on the context may be its doing: a lost context answers no to everything, to a compile too, and the card's side may know that it is going before the page does (isContextLost()
+  // still says no, the event comes some milliseconds later).  Such a failure is believed, and told, only when the context is still there a second later.  The event forgets it.
+  function problem(message) {
+    if (doubt || gl?.isContextLost()) return;
+    unshow();
+    doubt = setTimeout(() => { doubt = 0; if (!gl.isContextLost()) tell(message); }, 1000);
+  }
 
   function compile(type, text) {
     const shader = gl.createShader(type);
@@ -64,6 +83,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
         entry = { p, u: Object.fromEntries(['uTex', 'uOut', 'uLogical', 'uAvg', 'uSharp'].map((u) => [u, gl.getUniformLocation(p, u)])) };
       } catch (error) {
+        if (gl.isContextLost()) return null;                               // (not kept: it is made again when the context is back)
         console.warn(`${name === 'fsr' ? 'FSR 1' : `the screen effect ${name}`} did not compile: ${error.message}`);
       }
       programs.set(name, entry);
@@ -97,10 +117,11 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   // the scaler `effect` on the game's picture, onto the display: made as many times as large as the display is, or the next size it can make above that, and smoothed down to it
   function drawScaled(w, h) {
     const { run, shaders, passes } = code;
-    if (!(effect in shaders.SCALER_IDS) && !passes.passDefinition(effect)) return problem(`${effect} is not a scaler`);
+    if (!(effect in shaders.SCALER_IDS) && !passes.passDefinition(effect)) return tell(`${effect} is not a scaler`);     // (no doing of the context's)
     if (!runner) {
-      runner = run.createScalerRunner(gl, true);
-      present = runner.program(PRESENT);
+      const made = run.createScalerRunner(gl, true);
+      present = made.program(PRESENT);
+      runner = made;                                                       // (only with its program: one that failed is made again)
     }
     if (!runner.supports(effect)) return problem(`${effect} needs float textures, which this graphics card does not give`);
     if (options) Object.assign(shaders.SCALER_OPTIONS.cleanedge, options);
@@ -148,19 +169,21 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     made.hidden = true;                                                    // (it is opaque black until it has drawn: it shows with its first picture)
     const context = made.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: keepBuffer });
     if (!context) {
-      onProblem('WebGL 2 is not available in this browser, so the screen effects cannot be drawn');
+      // (where there was one before, the card is away for a moment: nothing is said, and the next choice asks again)
+      if (!had) onProblem('WebGL 2 is not available in this browser, so the screen effects cannot be drawn');
       return false;
     }
+    had = true;
     canvas = made;
     gl = context;
-    canvas.addEventListener('webglcontextlost', (event) => {
+    made.addEventListener('webglcontextlost', (event) => {
+      if (made !== canvas) return;                                         // (this canvas has been taken away: nothing to bring back)
       event.preventDefault();
       lost = true;
-      shown = false;                                                       // (a lost context is black: the game's own canvas shows until the display has drawn again)
-      frame.classList.remove('effect');
-      canvas.hidden = true;
+      forget();                                                            // (what failed just before was this)
+      unshow();                                                            // (a lost context is black)
     });
-    canvas.addEventListener('webglcontextrestored', () => { setup(); lost = false; });
+    made.addEventListener('webglcontextrestored', () => { if (made === canvas) { setup(); lost = false; } });
     setup();
     source.after(canvas);
     if (typeof ResizeObserver === 'function') {
@@ -173,7 +196,8 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   }
 
   function draw() {
-    if (lost) return;
+    // (the browser says that a context is lost a moment after it is: what fails on it meanwhile is not the effect's doing)
+    if (lost || doubt || gl.isContextLost()) return;
     if (!frame.clientWidth || !frame.clientHeight) return;                 // (the stage is hidden, at the menu: nobody sees it)
     measure();                                                             // (the observer reports a box that came back only after this frame's callbacks)
     const w = source.width, h = source.height;
@@ -227,14 +251,27 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     if (handle) cancelAnimationFrame(handle);
     if (timer) clearTimeout(timer);
     handle = timer = 0;
-    shown = false;
+    forget();
+    unshow();
+  }
+
+  // takes the display canvas and its context away
+  function discard() {
+    observer?.disconnect();
+    stopRatio?.();
+    const [old, context] = [canvas, gl];
+    canvas = gl = observer = stopRatio = null;                             // (first: the canvas's listeners then know that it is gone)
+    lost = shown = false;
     frame.classList.remove('effect');
-    if (canvas) canvas.hidden = true;
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    old?.remove();
   }
 
   return {
     /** Shows the effect (one of EFFECT_NAMES), the enlargement of FSR 1 ('fsr') or of a scaler, over the game's canvas, from the next frame on. */
     show(name) {
+      forget();                                                            // (a new choice is tried at once)
+      if (lost) discard();                                                 // (a context that has not come back may never: a new canvas has a new one)
       if (!ensureCanvas()) return;
       if (isScaler(name)) loadScalers();
       effect = name;
@@ -262,11 +299,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     /** Takes the display canvas away. */
     destroy() {
       hide();
-      observer?.disconnect();
-      stopRatio?.();
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-      canvas?.remove();
-      canvas = gl = observer = stopRatio = null;
+      discard();
     },
   };
 }

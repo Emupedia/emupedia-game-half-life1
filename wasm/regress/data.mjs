@@ -25,14 +25,20 @@ const linkTree = (from, to) => {
 	}
 };
 
-// the files that the site's games.js names, by name, with the length and SHA-256 it expects
-async function named(site, scratch) {
+// the games of the site's games.js
+async function gamesOf(site, scratch) {
 	const copy = path.join(scratch, 'games.mjs'); // (as a module, wherever the site is: a folder of its own may say nothing of the kind of its .js files)
 	fs.copyFileSync(path.join(site, 'games.js'), copy);
 	const { GAMES } = await import(`${pathToFileURL(copy)}?${fs.statSync(copy).mtimeMs}`);
 	fs.rmSync(copy);
-	return new Map(GAMES.flatMap((game) => game.files.map((file) => [file.url, file])));
+	return GAMES;
 }
+
+// the files that the site's games.js names, by name, with the length and SHA-256 it expects
+const named = async (site, scratch) => new Map((await gamesOf(site, scratch)).flatMap((game) => game.files.map((file) => [file.url, file])));
+
+/** The entries that the site's page offers. */
+export const entriesOffered = async (site, scratch) => new Set((await gamesOf(site, scratch)).filter((game) => !game.disabled).map((game) => game.id));
 
 // the bytes of the version of a file of the data folder's history that is the one asked for
 function fromHistory(data, name, { bytes, sha256: wanted }) {

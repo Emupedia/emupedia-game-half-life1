@@ -183,6 +183,20 @@ test('in the browser the microphone is opened when the player first talks, not w
 	assert.match(record, /#if XASH_EMSCRIPTEN[^#]*voice\.device_opened = VoiceCapture_Init\(\);[^#]*#endif[\s\S]*VoiceCapture_Activate\( true \)/);
 });
 
+// the engine kept a pointer to the name of a file and told the page the path when it closed it, by when the buffer was someone else's: the page got a level file's name for a save's
+test('in the browser the engine keeps its own copy of the name of a file that it can write, and frees it with the file', () => {
+	const tree = tempFolder('hl-paths-'), root = path.join(wasm, '..');
+	fs.mkdirSync(path.join(tree, 'filesystem'), { recursive: true });
+	for (const file of ['sys.c', 'io.c']) fs.copyFileSync(path.join(root, 'filesystem', file), path.join(tree, 'filesystem', file));
+	execFileSync('git', ['apply', '-p1', path.join(wasm, 'recipe/patches/engine-web-saved-paths.patch')], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const sys = fs.readFileSync(path.join(tree, 'filesystem/sys.c'), 'utf8'), io = fs.readFileSync(path.join(tree, 'filesystem/io.c'), 'utf8');
+	assert.match(sys, /if \( !memfile && \( mod & \( O_WRONLY \| O_RDWR \)\)\)\s*\{\s*size_t size = Q_strlen\( filepath \) \+ 1;\s*file->filepath = memcpy\( Mem_Malloc\( fs_mempool, size \), filepath, size \);\s*\}/);
+	assert.doesNotMatch(sys, /file->filepath = filepath;/);
+	const close = io.slice(io.indexOf('int FS_Close( file_t *file )'), io.indexOf('int FS_Flush( file_t *file )'));
+	assert.match(close, /if \( file->filepath \) \{[^\n]*\s*EM_ASM\(/);
+	assert.match(close, /Mem_Free\( \(void \*\)file->filepath \);[\s\S]*Mem_Free\( file \);/);
+});
+
 // a picture that starts left of the screen (a drifting glow of the title, a tile of the background) was drawn as wide as before from what was left of it: stretched sideways
 test('the software renderer narrows what starts left of the screen, a picture or a fill, and does not stretch it', () => {
 	const tree = tempFolder('hl-clip-'), root = path.join(wasm, '..');
