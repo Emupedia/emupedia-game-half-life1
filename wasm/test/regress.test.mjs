@@ -206,6 +206,51 @@ test('each line of the guards is a result of its own: a miss fails a candidate a
 	assert.deepEqual(guardVerdicts('Error: no browser\n', { baseline: true }), [{ name: 'the guards', status: 'fail', detail: 'they did not run' }]);
 });
 
+test('the baseline\'s guards are asked for only what a build missed, and for nothing when it missed nothing or its guards did not run', async () => {
+	const { missedGuards } = await import('../regress/analyze.mjs');
+	const miss = (name) => ({ name, status: 'fail' });
+	assert.equal(missedGuards([miss('files: hc misses no file'), { name: 'quit: goes back', status: 'pass' }, miss('swap-huge: 2560 by 1440'), miss('files: hl1 misses no file')]), '^(files|swap-huge)$');
+	assert.equal(missedGuards([{ name: 'quit: goes back', status: 'pass' }]), null);
+	assert.equal(missedGuards([miss('the guards')]), null);
+});
+
+test('the entries that a build\'s page offers are read from its games.js, without those it has switched off', async () => {
+	const { entriesOffered } = await import('../regress/data.mjs');
+	const site = tempFolder('regress-site-');
+	fs.writeFileSync(path.join(site, 'games.js'), 'export const GAMES = [{ id: \'hc\', files: [] }, { id: \'opfor\', disabled: true, files: [] }, { id: \'hl1\', files: [] }];\n');
+	assert.deepEqual([...await entriesOffered(site, tempFolder('regress-out-'))], ['hc', 'hl1']);
+});
+
+test('items are worked on a few at once, each worker with what was made for it, which is closed when all is done', async () => {
+	const { atOnce } = await import('../regress/scripts.mjs');
+	const seen = [], closed = [];
+	let running = 0, most = 0, made = 0, release;
+	const others = new Promise((resolve) => { release = resolve; }); // (the first item is done only when the other four are: the slow one)
+	await atOnce([1, 2, 3, 4, 5], 2, () => { const id = ++made; return { id, close: async () => closed.push(id) }; }, async (item, own) => {
+		most = Math.max(most, ++running);
+		await (item === 1 ? others : new Promise((resolve) => setImmediate(resolve)));
+		seen.push([item, own.id]);
+		if (seen.length === 4) release();
+		running--;
+	});
+	assert.equal(most, 2);
+	assert.deepEqual(seen.map(([item]) => item).sort(), [1, 2, 3, 4, 5]);
+	assert.deepEqual(seen.filter(([, id]) => id === seen.find(([item]) => item === 1)[1]).map(([item]) => item), [1]); // (the slow one kept its worker to itself, and the other did the rest)
+	assert.deepEqual(closed.sort(), [1, 2]);
+});
+
+test('an item that throws stops neither the others nor the closing, and is thrown when they are done', async () => {
+	const { atOnce } = await import('../regress/scripts.mjs');
+	const seen = [];
+	let closed = 0;
+	await assert.rejects(atOnce([1, 2, 3], 2, () => ({ close: async () => { closed++; } }), async (item) => {
+		if (item === 1) throw new Error('the browser went');
+		seen.push(item);
+	}), /the browser went/);
+	assert.deepEqual(seen, [2, 3]);
+	assert.equal(closed, 2);
+});
+
 // a mod's maps are in its own archives, every one of them after the base game's: the last one alone was read, and an archive added after the maps hid them from the check of every map
 test('the maps of an entry are looked for in all of its own archives, a mod\'s without the base game\'s', async () => {
 	const { ownArchives } = await import('../regress/suites.mjs');

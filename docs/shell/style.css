@@ -192,9 +192,10 @@ code, kbd {
 .frame.typing:is(:fullscreen, .browser-full) { align-items: start; align-content: start; }
 .frame.typing .bar, .frame.typing .mini { display: none; }
 
-/* the game has ended or stopped: its message and Restart, over the picture; it follows the UI Scale like the toast */
+/* the game has ended or stopped: its message and Restart, over the picture; it follows the UI Scale like the toast.  It is over whatever a page puts over the picture
+ * (a movie, the touch controls), under the bar and the toast */
 .overlay {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; z-index: 18;
   display: grid; align-content: center; justify-items: center; gap: calc(10 * var(--u));
   padding: calc(16 * var(--u));
   background: rgba(0, 0, 0, .78);

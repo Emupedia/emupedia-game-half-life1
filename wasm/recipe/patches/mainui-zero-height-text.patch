@@ -1,0 +1,30 @@
+The menu no longer stops the game in a window of a few pixels (a frame that is squeezed or not yet laid out). Its text is scaled with the window and came out 0 high: UI_DrawString took the box's height
+modulo that (a trap: remainder by zero), and the lists divide by it too. Nothing is drawn at no height, and a control's text is at least one pixel high.
+
+diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+index 1d2415d..368f8db 100644
+--- a/3rdparty/mainui/BaseMenu.cpp
++++ b/3rdparty/mainui/BaseMenu.cpp
+@@ -286,7 +286,8 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
+ 	int	xx = 0, yy, shadowOffset = 0, ch;
+ 	int maxX = x;
+ 
+-	if( !string || !string[0] )
++	// (in a window of a few pixels the text comes out 0 high: there is nothing to draw, and the lines below divide by it)
++	if( !string || !string[0] || charH <= 0 )
+ 		return x;
+ 
+ 	if( flags & ETF_SHADOW )
+diff --git a/3rdparty/mainui/controls/BaseItem.cpp b/3rdparty/mainui/controls/BaseItem.cpp
+index db3ec6c..49852fe 100644
+--- a/3rdparty/mainui/controls/BaseItem.cpp
++++ b/3rdparty/mainui/controls/BaseItem.cpp
+@@ -193,6 +193,8 @@ void CMenuBaseItem::CalcSizes()
+ 		m_scSize = size.Scale();
+ 		m_scChSize *= uiStatic.scaleY;
+ 	}
++	if( charSize > 0 )
++		m_scChSize = Q_max( 1, m_scChSize ); // (the lists divide by it: a window of a few pixels would make it 0)
+ 
+ 	if( m_scSize.w < 0 )
+ 	{

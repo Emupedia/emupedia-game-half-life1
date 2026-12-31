@@ -5,11 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { newComplaints, pictureVerdict } from './analyze.mjs';
+import { confirmed } from './cache.mjs';
+import { applyExpected } from './expected.mjs';
 import { keepPicture, sleep } from './browser.mjs';
 import { compareStates, resourceDiffs, summarise, withoutNoise } from './compare.mjs';
 import { modelsIn, texturesIn } from './consolelists.mjs';
 import { decodeSave } from './savefile.mjs';
-import { attempted, between, browsers, CHANCE, COMING, complaint, CONSOLE_AWAY, kindsOf, marked, ofTheGame, recorded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
+import { atOnce, attempted, between, browsers, CHANCE, COMING, complaint, CONSOLE_AWAY, kindsOf, marked, ofTheGame, recorded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
 
 const SIDES = ['ahead', 'right', 'behind', 'left'];
 // from a paused game to a paused game, a quarter turn further (unpausing takes a few frames to reach the game: a turn pressed before is lost)
@@ -61,7 +63,7 @@ async function loaded(session, save, map) {
 async function tourMap(ctx, pool, id, map) {
 	const name = `${id}/${map}`;
 	// the visit, and then in the same game what it makes of a saved game: the baseline's, the same file and the same steps for each build
-	const see = (build, save, seed = 0) => pool.use(build, async (session) => {
+	const live = (build, save, seed = 0) => pool.use(build, async (session) => {
 		const seen = await visit(session, ctx.url(build), id, map);
 		// (a saved game that the game itself cannot go on with is said for the load alone: what was seen of the map still stands)
 		try {
@@ -72,6 +74,14 @@ async function tourMap(ctx, pool, id, map) {
 		}
 		return seen;
 	}, { seed });
+	// (the baseline's visits are kept from run to run: the first with its own saved game, the replays with that one's)
+	let kept = false;
+	const see = async (build, save, seed = 0) => {
+		if (build !== ctx.baseline) return live(build, save, seed);
+		const made = await ctx.baselineVisit(`tour ${name} ${seed}${save ? '' : ' own'}`, () => live(build, save, seed));
+		if (!save) kept = made.kept;
+		return made.value;
+	};
 	const differ = (build, a, b) => pool.use(build, (session) => session.difference(a, b));
 	const state = (a, b) => [...compareStates(a.entities, b.entities), ...resourceDiffs('model', a.models, b.models), ...resourceDiffs('texture', a.textures, b.textures)];
 
@@ -128,6 +138,18 @@ async function tourMap(ctx, pool, id, map) {
 		const load = base.loadError || own.loadError ? stopped(base.loadError, own.loadError) : { status: loadDiffs.length ? 'fail' : 'pass', detail: summarise(loadDiffs) };
 		results.push({ suite: 'tour', name: `${name}: the baseline's save loaded`, build: build.name, ...load, diffs: loadDiffs });
 	}
+	// (a difference from what was kept of the baseline, and a few others besides, are believed only if the baseline still answers what was kept)
+	if (kept && (ctx.sampled() || applyExpected(results, ctx.expected).some((result) => result.status === 'fail'))) {
+		const differences = async (a, b) => {
+			const views = [];
+			for (let i = 0; i < SIDES.length; i++) if (pictureVerdict(await differ(ctx.baseline, a.views[i], b.views[i])) === 'fail') views.push(`view ${SIDES[i]}`);
+			return [...kindsOf(state(a, b)), ...(a.loaded && b.loaded ? kindsOf(compareStates(a.loaded, b.loaded)) : []), ...views];
+		};
+		if (!await confirmed(base, () => live(ctx.baseline), differences)) {
+			ctx.forget(`tour ${name}`);
+			return tourMap(ctx, pool, id, map);
+		}
+	}
 	return results;
 }
 
@@ -141,7 +163,8 @@ async function softMap(ctx, pool, id, map) {
 		return look(session);
 	}, { renderer: 'soft', seed });
 	const differ = (build, a, b) => pool.use(build, (session) => session.difference(a, b), { renderer: 'soft' });
-	const base = await viewsAt(ctx.baseline);
+	const keptViews = (seed) => ctx.baselineVisit(`soft ${name} ${seed}`, () => viewsAt(ctx.baseline, seed));
+	const { value: base, kept } = await keptViews(0);
 	const results = [];
 	for (const build of ctx.candidates) {
 		const own = await viewsAt(build);
@@ -149,7 +172,7 @@ async function softMap(ctx, pool, id, map) {
 		for (let i = 0; i < SIDES.length; i++) if (pictureVerdict(await differ(build, base[i], own[i])) === 'fail') sides.push(i);
 		for (const seed of CHANCE.slice(0, 2)) {
 			if (!sides.length) break;
-			const again = await viewsAt(ctx.baseline, seed), steady = [];
+			const { value: again } = await keptViews(seed), steady = [];
 			for (const i of sides) if (pictureVerdict(await differ(ctx.baseline, base[i], again[i])) !== 'fail') steady.push(i);
 			sides = steady;
 		}
@@ -161,22 +184,27 @@ async function softMap(ctx, pool, id, map) {
 		});
 		results.push({ suite: 'tour', name, build: build.name, status: sides.length ? 'fail' : 'pass', detail: sides.length ? `the picture differs: ${sides.map((i) => SIDES[i]).join(', ')}` : '', pictures });
 	}
+	if (kept && (ctx.sampled() || applyExpected(results, ctx.expected).some((result) => result.status === 'fail'))) {
+		const differences = async (a, b) => {
+			const views = [];
+			for (let i = 0; i < SIDES.length; i++) if (pictureVerdict(await differ(ctx.baseline, a[i], b[i])) === 'fail') views.push(`view ${SIDES[i]}`);
+			return views;
+		};
+		if (!await confirmed(base, () => viewsAt(ctx.baseline), differences)) {
+			ctx.forget(`soft ${name}`);
+			return softMap(ctx, pool, id, map);
+		}
+	}
 	return results;
 }
 
 export async function tourSuite(ctx) {
-	const pool = browsers();
 	const software = !ctx.quick && ctx.builds.every((build) => fs.existsSync(path.join(build.site, 'xash3d', 'libref_soft.wasm')));
-	try {
-		for (const id of ctx.entries) {
-			for (const map of ctx.maps[id]) {
-				if (ctx.picks && !ctx.picks(`${id}/${map}`)) continue;
-				await recorded(ctx, 'tour', `${id}/${map}`, () => tourMap(ctx, pool, id, map));
-				if (software) await recorded(ctx, 'tour', `${id}/${map} (software renderer)`, () => softMap(ctx, pool, id, map));
-				ctx.step(`tour ${id}/${map}`);
-			}
-		}
-	} finally {
-		await pool.close();
-	}
+	const jobs = ctx.entries.flatMap((id) => ctx.maps[id].filter((map) => !ctx.picks || ctx.picks(`${id}/${map}`)).map((map) => [id, map]));
+	await atOnce(jobs, ctx.workers, browsers, async ([id, map], pool) => {
+		const began = Date.now();
+		let reused = await recorded(ctx, 'tour', `${id}/${map}`, () => tourMap(ctx, pool, id, map));
+		if (software) reused = await recorded(ctx, 'tour', `${id}/${map} (software renderer)`, () => softMap(ctx, pool, id, map)) && reused;
+		ctx.step(`tour ${id}/${map}`, { seconds: (Date.now() - began) / 1000, reused });
+	});
 }

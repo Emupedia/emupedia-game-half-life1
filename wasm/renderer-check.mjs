@@ -101,7 +101,9 @@ try {
 		check(`${entry}: the engine has the kept Raw input choice`, Number(await cvar('m_rawinput')) === 0, `(m_rawinput ${await cvar('m_rawinput')})`);
 		const said = await answer(`(() => { const e = document.querySelector('.error'); return e.hidden ? '' : e.textContent; })()`);
 		check(`${entry}: the page says no error`, said === '', said);
-		check(`${entry}: only the WebGL renderer was fetched`, JSON.stringify(await fetched()) === '["libref_webgl2"]', JSON.stringify(await fetched()));
+		// (both renderers come with the game, so that one can take over from the other while it runs)
+		const both = JSON.stringify((await fetched()).sort());
+		check(`${entry}: both renderers were fetched at the start, each once`, both === '["libref_soft","libref_webgl2"]', both);
 		// a map on which one stands still: the full game's own first is a ride on a tram, which moves whatever the renderer
 		const map = { hc: 't0a0', hl1: 'c1a0' }[entry];
 		await command('sv_cheats 1'); await command('scr_conspeed 100000'); await command('god');
@@ -117,7 +119,7 @@ try {
 		check(`${entry}: the game comes back with the software renderer`, await playing('soft'));
 		const soft = await position();
 		check(`${entry}: where it was`, near(stood, soft), `${stood} -> ${soft}`);
-		check(`${entry}: only the software renderer was fetched`, JSON.stringify(await fetched()) === '["libref_soft"]', JSON.stringify(await fetched()));
+		check(`${entry}: the change downloaded no renderer`, JSON.stringify((await fetched()).sort()) === both, JSON.stringify(await fetched()));
 		check(`${entry}: the restart's save is not left among the player's`, await answer(`!window.__mod.FS.readdir('/rodir/valve/save').some((n) => n.startsWith('_restart'))`));
 		await picture(`${entry}-2-software`);
 

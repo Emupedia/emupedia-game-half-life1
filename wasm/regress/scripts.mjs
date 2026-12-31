@@ -142,10 +142,34 @@ function record(file, fingerprint) {
 	}
 }
 
-/** The results of one thing, from its record when the run goes on where it stopped, and otherwise made and recorded. One that could not be done is not recorded: a run that goes on tries it again. */
+/** `work(item, mine)` for every item, `workers` at once, each worker with what `own()` made for it (its browsers), which is closed when the worker has no more. An item that throws stops no other:
+ * the first error is thrown once all are done. */
+export async function atOnce(items, workers, own, work) {
+	const queue = items.map((item) => [item]); // (each in a list of its own: an item may be anything, undefined too)
+	let failed;
+	await Promise.all(Array.from({ length: Math.min(workers, queue.length) }, async () => {
+		const mine = own();
+		try {
+			for (let next; (next = queue.shift());) {
+				try {
+					await work(next[0], mine);
+				} catch (error) {
+					failed ??= error;
+				}
+			}
+		} finally {
+			await mine.close();
+		}
+	}));
+	if (failed) throw failed;
+}
+
+/** The results of one thing, from its record when the run goes on where it stopped, and otherwise made and recorded. One that could not be done is not recorded: a run that goes on tries it again.
+ * Answers whether they came from the record. */
 export async function recorded(ctx, suite, name, make) {
 	const file = path.join(ctx.out, 'records', suite, `${name.replace(/[^\w.-]+/g, '_')}.json`);
 	let results = ctx.resume ? record(file, ctx.fingerprint) : null;
+	const reused = Boolean(results);
 	if (!results) {
 		try {
 			results = await make();
@@ -157,4 +181,5 @@ export async function recorded(ctx, suite, name, make) {
 		}
 	}
 	results.forEach((result) => ctx.add(result));
+	return reused;
 }

@@ -87,6 +87,7 @@ export function createPage(core, video, { forget, fullscreenKeys = ['Escape'], l
     },
     /** The message over the picture when the game has ended or stopped, with Restart. */
     showEnd(title, text) {
+      if (document.pointerLockElement) document.exitPointerLock();      // (a captured mouse could not click Restart)
       el.overlayTitle.textContent = title;
       el.overlayText.textContent = text;
       el.overlayText.hidden = !String(text).trim();

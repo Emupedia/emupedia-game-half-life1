@@ -23,6 +23,9 @@
 //   swap      a change of renderer in a running game: the picture after it is the one that a start in that renderer draws, in every entry; decals, memory, the menu, the console, a map that
 //             loads, a saved game, a resize, a hidden page and Quit after it
 //   tiles     walls tiled at random were arranged the same way at every start (a fixed number, put in for the change of renderer) where they follow the clock
+//   lost      a lost WebGL context left a black screen while the game ran on, with nothing said
+//   saved     the page was given what lay in freed memory in place of the path of a file that was written, the save's own among them
+//   small     the menu stopped the game in a window of 40 pixels or less in height, or a few in width (remainder by zero)
 // Exit code 1 on a MISS.
 
 import fs from 'node:fs';
@@ -327,6 +330,41 @@ await guard('reload: software', { renderer: 'soft', virtual: true }, async (sess
 	check('reload: a map that was shot at loads again, and again, and the software renderer goes on', !problem && !session.thrown().length, problem || session.thrown()[0]);
 });
 
+// ---- the page is told which files the engine wrote (and keeps them). The engine held a pointer to a name that was gone by the time the file was closed: the page got what lay in that memory instead,
+// and the engine decided from its first byte whether to say anything at all
+await guard('saved: the paths', { virtual: true }, async (session) => {
+	await session.start(server.url, 'hl1');
+	await session.chrome.evaluate(`(() => { const given = window.__mod.callbacks.fsSyncRequired; window.__written = []; window.__mod.callbacks.fsSyncRequired = (about) => { if (about?.op === 'write') window.__written.push(String(about.path)); given(about); }; })()`);
+	await session.script(['unpause', 'host_framerate 0.05', 'scr_conspeed 10000000', 'map c1a0', ...waits(60), 'save guard', ...waits(20), 'host_writeconfig', ...waits(20)], { timeout: 90000 });
+	await sleep(1000);
+	const written = await session.chrome.evaluate('window.__written');
+	const missing = ['valve/save/guard.sav', 'valve/save/guard.bmp', 'valve/config.cfg.new'].filter((path) => !written.includes(path));
+	const wrong = written.filter((path) => !/^valve\/[\w./-]+\.\w+$/.test(path));
+	check('saved: the page is told the path of each file that was written', !missing.length && !wrong.length, `not told of ${missing.join(' ') || 'none'}; told of ${wrong.map((p) => JSON.stringify(p.slice(0, 60))).join(' ') || 'nothing that is no path'}`);
+});
+
+// ---- a window of a few pixels (a frame squeezed flat) with the menu open, and then a list: the menu's text came out 0 high, and the game stopped at a remainder by zero
+await guard('small: window', { virtual: true }, async (session) => {
+	await session.start(server.url, 'hc');
+	const resize = (width, height) => session.chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+	let problem = '';
+	for (const [width, height] of [[320, 40], [320, 8], [8, 320], [1, 1]]) {
+		const mark = session.chrome.logs.length;
+		await resize(width, height);
+		await sleep(1500);
+		await escape(session);
+		await sleep(1000);
+		await session.command('menu_loadgame').catch(() => {});
+		await sleep(1000);
+		if (session.thrown(mark).length) { problem = `${width}x${height}: ${session.thrown(mark)[0].replace(/\s+/g, ' ').slice(0, 120)}`; break; }
+		await escape(session);
+		await escape(session);
+		await resize(1280, 720);
+		await sleep(800);
+	}
+	check('small: the menu and a list are drawn in a window of a few pixels, and the game goes on', !problem && await frames(session) > 0, problem || 'no more pictures are drawn');
+});
+
 // ---- dim places of the world: the software renderer's red, green and blue beside WebGL 2's
 await guard('cast: software', { virtual: true }, async (session) => {
 	const look = async (s) => {
@@ -408,6 +446,33 @@ const held = (s) => s.chrome.evaluate(`(() => {
 	return { top: at * 4, textures: record.textureCount(), bytes };
 })()`);
 const fine = { 'half-life.animatedtitle': 'off' };
+
+// ---- a lost WebGL context (the browser's graphics restarting): the game is back by itself where it was, and nothing of the player's is changed
+// (the harness's hold on the engine, for the page that comes up in place of the one that lost its context)
+const HOLD = `(() => { let real; window.__mod = null; const kept = (o) => { const ready = o.onRuntimeInitialized; o.onRuntimeInitialized = function () { window.__mod = this; return ready.call(this); }; return real(o); }; Object.defineProperty(window, 'Xash3D', { configurable: true, get: () => real && kept, set: (v) => { real = v; } }); })()`;
+for (const renderer of RENDERERS) {
+	await guard(`lost: ${renderer}`, { renderer, freeze: false }, async (session) => {
+		await session.start(server.url, 'hc');
+		await session.script(['unpause', 'scr_conspeed 10000000', 'map t0a0', ...waits(90), 'pause'], { timeout: 120000 });
+		await sleep(800);
+		const before = await session.shot();
+		const kept = await session.chrome.evaluate(`localStorage.getItem('half-life.renderer')`);
+		await session.chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: HOLD });
+		await session.chrome.evaluate(`(() => { window.__before = 1; const lose = document.getElementById('canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); lose.loseContext(); setTimeout(() => lose.restoreContext(), 1000); })()`);
+		const up = await session.chrome.waitFor(`window.__before === undefined && window.__mod && /^[1-9]\\d* fps$/.test(document.getElementById('fps')?.textContent || '')`, 90000, 'the game again').then(() => true, () => false);
+		check(`lost: ${renderer}: the game comes back by itself`, up);
+		if (!up) return;
+		await sleep(4000);
+		const at = await session.chrome.evaluate(`({ renderer: window.__mod.ccall('Wasm_CvarString', 'string', ['string'], ['r_refdll_loaded']), playing: window.__mod.ccall('Wasm_CvarValue', 'number', ['string'], ['host_serverstate']),
+			left: window.__mod.FS.readdir('/rodir/valve/save').filter((n) => n.startsWith('_restart')), kept: localStorage.getItem('half-life.renderer') })`);
+		check(`lost: ${renderer}: in the map again, with the same renderer, the choice kept as it was and no save left behind`, at.renderer === renderer && at.playing === 2 && !at.left.length && at.kept === kept, JSON.stringify(at));
+		const after = await session.shot();
+		picture(`lost-${renderer}-before`, before);
+		picture(`lost-${renderer}-after`, after);
+		const d = await session.difference(before, after);
+		check(`lost: ${renderer}: where it was`, d.mean < 12, `differs by ${d.mean.toFixed(1)}`);
+	});
+}
 
 // ---- walls that are tiled at random (the desert's rock): arranged by the clock, as in the original game, and left as they are by a change of renderer
 if (entries.includes('hl1')) {

@@ -34,7 +34,7 @@ const toText = (bytes) => {
 	return btoa(text);
 };
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-const keepRestart = (store, entry, save) => store.setItem(KEY, JSON.stringify({ entry, save: save ? toText(save) : null }));
+export const keepRestart = (store, entry, save) => store.setItem(KEY, JSON.stringify({ entry, save: save ? toText(save) : null }));
 
 /**
  * What the engine says of a change of renderer that it made in a running game (the engine patch engine-window-kept.patch): where the renderer took over, it is what is kept, and the menus that

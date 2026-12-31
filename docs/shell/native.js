@@ -75,6 +75,7 @@ export function createNativeVideo(core, { frames: source = null } = {}) {
     stop() {
       running = false;
       if (handle) cancelAnimationFrame(handle);
+      el.stats.textContent = el.fps.textContent = '';                  // (no rate is left standing over a game that has stopped)
     },
   };
 }

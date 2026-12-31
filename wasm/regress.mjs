@@ -4,6 +4,16 @@
 //
 //   node wasm/regress.mjs --data=<the game data folder> --build=<name>=<source> --build=<name>=<source> ... [--out=<folder>] [--suites=static,boot,maps,determinism,saves,speed,sound,checks,guards]
 //                         [--entries=hc,uplink,dayone,hl1,opfor] [--maps=<n>] [--only=<regular expression>] [--rounds=7] [--quiet=30] [--quick] [--resume] [--expected=<rules.json>]
+//                         [--timings=<file>] [--workers=2] [--cache=<folder>] [--no-cache] [--verify=0.1]
+//
+// What the baseline did on each map of the playthrough and each level change is kept (--cache, by default regress/baseline in the engine's work folder, about 2 GB) and used again by a run against the
+// same baseline, data, harness, browser and graphics. Where the result is a failure, and for a share of the others (--verify), the baseline is played again: if it no longer does what was kept, all
+// that was kept is forgotten and the run says so. --no-cache keeps and uses nothing.
+//
+// The playthrough and the level changes are worked on by --workers browsers at once (more than two was no faster on the computer it was measured on). Speed is measured alone.
+//
+// The run says before it starts how long it is likely to take, and every minute how far it is and when it will end: from how long each step took in the runs before (--timings, by default
+// regress/timings.json in the engine's work folder), at the pace of the steps done. The same is in <out>/status.json.
 //
 // --quick takes two maps of each entry and leaves out the slow suites. --resume goes on with a stopped run in the same --out folder. --expected names the differences that are meant, each with its reason.
 // --only holds the tour and the transitions to the maps and level changes whose names match (`hl1/c2a2d`, `hl1/c2a2d to c2a2e (c2a2dc2a2e)`), to look at what a run found once more.
@@ -21,7 +31,9 @@ import { fileURLToPath } from 'node:url';
 import { pack } from './pack-web.mjs';
 import { changesPage, likelyChance, parseBuild, report, resultsOf, verdict } from './regress/analyze.mjs';
 import { dataFor } from './regress/data.mjs';
-import { serveSite } from './regress/browser.mjs';
+import { openBrowser, serveSite } from './regress/browser.mjs';
+import { baselineCache } from './regress/cache.mjs';
+import { forecast, progressLine } from './regress/eta.mjs';
 import { applyExpected } from './regress/expected.mjs';
 import { picker } from './regress/scripts.mjs';
 import { entryMaps, SUITES } from './regress/suites.mjs';
@@ -69,6 +81,18 @@ function fingerprint(builds, data) {
 	return hash.digest('hex');
 }
 
+// which browser this is, and on what graphics: a picture that was drawn by another is not this one's
+async function identity() {
+	const session = await openBrowser();
+	try {
+		const { product } = await session.chrome.send('Browser.getVersion');
+		const graphics = await session.chrome.evaluate(`(() => { const g = document.createElement('canvas').getContext('webgl2'), d = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)); })()`);
+		return { product, graphics };
+	} finally {
+		await session.close();
+	}
+}
+
 const flag = (name) => process.argv.includes(`--${name}`);
 const option = (name, fallback) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 
@@ -86,21 +110,57 @@ async function main() {
 	fs.mkdirSync(out, { recursive: true });
 
 	const began = Date.now(), results = [], took = [];
-	let last = began;
+	let last = began, waitedSince = 0, waited = 0;
+	// how long the steps took before, to plan this run by. A run of a few maps (--quick, --maps) takes other times for the same steps: it is planned, and keeps nothing
+	const timingsFile = path.resolve(option('timings', path.join(engineWork, 'regress', 'timings.json')));
+	const keeps = !quick && !option('maps');
+	let estimate = null, suite = null;
 	const stamp = () => new Date().toTimeString().slice(0, 8);
+	const progress = () => {
+		const at = estimate.estimate(Date.now());
+		console.log(`[${stamp()}] ${progressLine(at, suite)}`);
+		try {
+			fs.writeFileSync(path.join(out, 'status.json'), JSON.stringify({ at: new Date().toISOString(), suite, ...at, eta: new Date(at.eta).toISOString() }, null, '\t'));
+		} catch (error) {
+			console.log(`[${stamp()}] the status could not be written: ${error.message}`);
+		}
+	};
 	const judge = (all) => likelyChance(applyExpected(all, expected));
 	const ctx = {
 		data: path.resolve(data), out, results, quick, resume, expected, picks: picker(only), partial: Boolean(only),
 		rounds: Number(option('rounds', 7)), quiet: Number(option('quiet', 30)),
+		workers: Number(option('workers', 2)), // (browsers at work at once in the playthrough and the level changes; speed is always measured alone)
 		builds: builds.map((build) => ({ ...build, site: null })),
 		add(result) {
 			results.push(result);
 			if (result.status === 'fail' || result.status === 'warn') console.log(`[${stamp()}]   ${result.status === 'fail' ? 'FAIL' : 'warn'} ${result.build} ${result.suite} ${result.name}: ${result.detail ?? ''}`.slice(0, 400));
 		},
-		step(text) {
+		/** The run waits, for `what`; with null it goes on. The time is not the step's. */
+		waiting(what) {
 			const now = Date.now();
-			console.log(`[${stamp()}] ${text} (${Math.round((now - last) / 1000)} s)`);
-			took.push({ text, seconds: (now - last) / 1000 });
+			if (what) waitedSince = now;
+			else if (waitedSince) waited += now - waitedSince;
+			if (!what) waitedSince = 0;
+			estimate?.waiting(what, now);
+		},
+		/** A step is done. `seconds`: how long it took, where other steps ran beside it; `reused`: it came from an earlier record. */
+		step(text, { seconds, reused } = {}) {
+			const now = Date.now(), own = seconds ?? (now - last) / 1000;
+			console.log(`[${stamp()}] ${text} (${Math.round(own)} s)`);
+			took.push({ text, seconds: own });
+			if (estimate) {
+				estimate.done(text, reused ? null : seconds ?? (now - last - waited) / 1000, now);
+				if (keeps) {
+					try {
+						fs.mkdirSync(path.dirname(timingsFile), { recursive: true });
+						fs.writeFileSync(`${timingsFile}.part`, JSON.stringify(estimate.history(), null, '\t'));
+						fs.renameSync(`${timingsFile}.part`, timingsFile);
+					} catch (error) {
+						console.log(`[${stamp()}] the timings could not be written: ${error.message}`);
+					}
+				}
+			}
+			waited = 0;
 			last = now;
 			try {
 				write();
@@ -139,17 +199,51 @@ async function main() {
 	ctx.maps = Object.fromEntries(Object.entries(maps).map(([id, list]) => [id, limit ? list.slice(0, limit) : list]));
 	ctx.step(`maps: ${ctx.entries.map((id) => `${id} ${ctx.maps[id].length}`).join(', ')}`);
 
+	let history = { steps: {}, pace: {} };
+	try {
+		history = JSON.parse(fs.readFileSync(timingsFile, 'utf8'));
+	} catch {
+		console.log(`[${stamp()}] no timings of an earlier run: this one has no estimate, and takes them for the next`);
+	}
+	// the baseline's visits of the playthrough and the level changes, kept from run to run while its page, its data, this harness, the browser and the graphics are the same
+	let cache = null;
+	if (!flag('no-cache') && names.some((name) => name === 'tour' || name === 'transitions')) {
+		const folder = path.resolve(option('cache', path.join(engineWork, 'regress', 'baseline')));
+		cache = baselineCache(folder, { run: fingerprint([ctx.baseline], ctx.data), ...(await identity()) });
+		console.log(`[${stamp()}] the visits to the baseline are kept in ${folder}`);
+	}
+	const share = Number(option('verify', 0.1));
+	ctx.baselineVisit = async (name, make) => (cache ? cache.visit(name, make) : { value: await make(), kept: false });
+	ctx.sampled = () => Math.random() < share; // (a share of the kept visits is made again, difference or none)
+	ctx.forget = (name) => {
+		cache.wipe();
+		ctx.add({ suite: 'cache', name: 'the kept visits to the baseline', build: ctx.candidates.map((b) => b.name).join(','), status: 'fail',
+			detail: `the baseline no longer does what was kept of it (found at ${name}): they are forgotten, and what was judged against them before this needs another run` });
+	};
+
+	// (with --only, the playthrough and the level changes that it leaves out are not planned)
+	const include = (key) => !only || !/^(tour|transitions) /.test(key) || ctx.picks(key.replace(/^\S+ /, ''));
+	estimate = forecast({ history, suites: names, entries: ctx.entries, allEntries: Object.keys(maps), include });
+	const timed = Object.keys(history.steps).length > 0;
+	if (timed) progress();
+	const ticker = timed && setInterval(progress, 60000);
+
 	try {
 		for (const name of names) {
 			console.log(`[${stamp()}] ---- ${name}`);
+			suite = name;
+			last = Date.now();
+			estimate.enter(name, last);
 			try {
 				await RUN[name](ctx);
 			} catch (error) {
 				ctx.add({ suite: name, name: 'the suite itself', build: ctx.candidates.map((b) => b.name).join(','), status: 'fail', detail: error.stack?.split('\n').slice(0, 3).join(' ') ?? error.message });
 			}
 			ctx.step(`${name} done`);
+			estimate.leave(name, Date.now());
 		}
 	} finally {
+		clearInterval(ticker);
 		for (const server of servers.values()) server.close();
 		write();
 	}
