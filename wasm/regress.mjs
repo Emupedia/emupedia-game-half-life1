@@ -38,8 +38,8 @@ import { forecast, progressLine } from './regress/eta.mjs';
 import { applyExpected } from './regress/expected.mjs';
 import { picker } from './regress/scripts.mjs';
 import { entryMaps, SUITES } from './regress/suites.mjs';
-import { tourSuite } from './regress/tour.mjs';
-import { movesSuite, transitionsSuite } from './regress/journeys.mjs';
+import { tourSteps, tourSuite } from './regress/tour.mjs';
+import { crossingSteps, movesSuite, transitionsSuite } from './regress/journeys.mjs';
 import { carryoverSuite, consoleSuite, menusSuite } from './regress/screens.mjs';
 
 // the suites in the order they run; `quick` leaves out those that take long and what --suites does not name
@@ -225,7 +225,17 @@ async function main() {
 
 	// (with --only, the playthrough and the level changes that it leaves out are not planned)
 	const include = (key) => !only || !/^(tour|transitions) /.test(key) || ctx.picks(key.replace(/^\S+ /, ''));
-	estimate = forecast({ history, suites: names, entries: ctx.entries, allEntries: Object.keys(maps), include });
+	// (the playthrough and the level changes can say beforehand what they will do: their steps are planned, timed before or not)
+	const planned = {};
+	if (names.includes('tour')) planned.tour = tourSteps(ctx);
+	if (names.includes('transitions')) {
+		try {
+			planned.transitions = await crossingSteps(ctx);
+		} catch (error) { // (the suite itself says what is wrong when its turn comes)
+			console.log(`[${stamp()}] the level changes could not be listed, so the estimate does not plan them: ${error.message}`);
+		}
+	}
+	estimate = forecast({ history, suites: names, entries: ctx.entries, allEntries: Object.keys(maps), include, planned });
 	const timed = Object.keys(history.steps).length > 0;
 	if (timed) progress();
 	const ticker = timed && setInterval(progress, 60000);

@@ -199,13 +199,18 @@ async function softMap(ctx, pool, id, map) {
 	return results;
 }
 
+/** The maps the playthrough visits, and the steps it will report, by name: what the estimate of the run's time is made from. */
+const visits = (ctx) => ctx.entries.flatMap((id) => ctx.maps[id].filter((map) => !ctx.picks || ctx.picks(`${id}/${map}`)).map((map) => [id, map]));
+const visitStep = (id, map) => `tour ${id}/${map}`;
+export const tourSteps = (ctx) => visits(ctx).map(([id, map]) => visitStep(id, map));
+
 export async function tourSuite(ctx) {
 	const software = !ctx.quick && ctx.builds.every((build) => fs.existsSync(path.join(build.site, 'xash3d', 'libref_soft.wasm')));
-	const jobs = ctx.entries.flatMap((id) => ctx.maps[id].filter((map) => !ctx.picks || ctx.picks(`${id}/${map}`)).map((map) => [id, map]));
+	const jobs = visits(ctx);
 	await atOnce(jobs, ctx.workers, browsers, async ([id, map], pool) => {
 		const began = Date.now();
 		let reused = await recorded(ctx, 'tour', `${id}/${map}`, () => tourMap(ctx, pool, id, map));
 		if (software) reused = await recorded(ctx, 'tour', `${id}/${map} (software renderer)`, () => softMap(ctx, pool, id, map)) && reused;
-		ctx.step(`tour ${id}/${map}`, { seconds: (Date.now() - began) / 1000, reused });
+		ctx.step(visitStep(id, map), { seconds: (Date.now() - began) / 1000, reused });
 	});
 }

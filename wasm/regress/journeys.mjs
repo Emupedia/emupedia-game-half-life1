@@ -100,17 +100,27 @@ async function crossing(ctx, pool, id, { from, to, landmark }, name) {
 	return results;
 }
 
-export async function transitionsSuite(ctx) {
+/** The level changes a run takes, by entry, each with the name it is reported by. */
+async function crossings(ctx) {
 	const levels = await entryLevels(ctx.data, ctx.entries);
-	for (const id of ctx.entries) {
+	return ctx.entries.map((id) => {
 		const edges = transitionsOf(levels[id]).filter((edge) => !edge.absent && ctx.maps[id].length);
 		const chosen = ctx.quick ? edges.slice(0, 3) : edges;
-		const from = ctx.results.length;
 		const named = chosen.map((edge) => [edge, `${id}/${edge.from} to ${edge.to} (${edge.landmark})`]).filter(([, name]) => !ctx.picks || ctx.picks(name));
+		return { id, named };
+	});
+}
+const crossingStep = (name) => `transitions ${name}`;
+/** The steps the level changes will report, by name: what the estimate of the run's time is made from. */
+export const crossingSteps = async (ctx) => (await crossings(ctx)).flatMap(({ named }) => named.map(([, name]) => crossingStep(name)));
+
+export async function transitionsSuite(ctx) {
+	for (const { id, named } of await crossings(ctx)) {
+		const from = ctx.results.length;
 		await atOnce(named, ctx.workers, browsers, async ([edge, name], pool) => {
 			const began = Date.now();
 			const reused = await recorded(ctx, 'transitions', name, () => crossing(ctx, pool, id, edge, name));
-			ctx.step(`transitions ${name}`, { seconds: (Date.now() - began) / 1000, reused });
+			ctx.step(crossingStep(name), { seconds: (Date.now() - began) / 1000, reused });
 		});
 		// (one level change the baseline cannot take is its own affair; none at all taken is a fault of the run)
 		const got = ctx.results.slice(from);

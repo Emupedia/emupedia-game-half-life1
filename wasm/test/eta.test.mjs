@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { forecast, progressLine, stepKey } from '../regress/eta.mjs';
+import { tourSteps } from '../regress/tour.mjs';
 
 const ENTRIES = ['hc', 'hl1', 'op4'];
 // a run before: two maps of the playthrough, one of another game, a speed round; serial, so a second of a step was a second of the run
@@ -81,6 +82,40 @@ test('a suite that was never timed is named, not guessed', () => {
 	const at = run.estimate(0);
 	assert.equal(at.left, 100);
 	assert.deepEqual(at.untimed, ['guards']);
+});
+
+test('the steps a run will do are planned, those never timed as the others of their suite took', () => {
+	const history = { steps: { 'tour hc/t0a0': { suite: 'tour', seconds: 100 }, 'tour hl1/c1a0': { suite: 'tour', seconds: 300 }, 'tour done': { suite: 'tour', seconds: 1 } }, pace: {} };
+	const maps = ['of1a1', 'of1a2', 'of1a3', 'of1a4'].map((map) => `tour op4/${map}`);
+	const run = forecast({ history, suites: ['tour'], entries: ['op4'], allEntries: ENTRIES, planned: { tour: maps } });
+	assert.equal(run.estimate(0).left, 4 * 200 + 1);
+	assert.equal(run.estimate(0).percent, 0);
+	run.enter('tour', 0);
+	// (they turn out to take twice as long: the pace says so for the ones left)
+	run.done(maps[0], 400, 400_000);
+	assert.equal(run.estimate(400_000).left, 2 * (3 * 200 + 1));
+	assert.equal(run.estimate(400_000).percent, 25);
+});
+
+test('a planned suite none of whose steps was ever timed is named until the first is done, and then goes by that', () => {
+	const changes = ['a to b (x)', 'b to c (y)', 'c to d (z)'].map((name) => `transitions op4/${name}`);
+	const run = forecast({ history: before(), suites: ['transitions'], entries: ['op4'], allEntries: ENTRIES, planned: { transitions: changes } });
+	assert.deepEqual(run.estimate(0).untimed, ['transitions']);
+	assert.equal(run.estimate(0).left, 0);
+	run.enter('transitions', 0);
+	run.done(changes[0], 60, 60_000);
+	assert.deepEqual(run.estimate(60_000).untimed, []);
+	assert.equal(run.estimate(60_000).left, 120);
+});
+
+test('a planned run leaves out what was timed before and will not be done', () => {
+	const run = forecast({ history: before(), suites: ['tour'], entries: ['hc', 'hl1'], allEntries: ENTRIES, planned: { tour: ['tour hl1/c1a0'] } });
+	assert.equal(run.estimate(0).left, 200);
+});
+
+test('the playthrough plans a step for each map chosen, by the name it reports', () => {
+	const maps = { hc: ['t0a0', 't0a0a'], hl1: ['c1a0'], op4: ['of1a1'] };
+	assert.deepEqual(tourSteps({ entries: ['hc', 'op4'], maps, picks: (name) => name !== 'hc/t0a0a' }), ['tour hc/t0a0', 'tour op4/of1a1']);
 });
 
 test('time spent waiting is not the step\'s own, and does not slow the pace', () => {
