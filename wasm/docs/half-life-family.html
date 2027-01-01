@@ -63,7 +63,7 @@ review. The engine, its browser commits and the game libraries are other people'
 	<rect x="340" y="590" width="270" height="64" rx="6"/><text x="352" y="611">f85aa0c8, release 1.2.2 (January 2026)</text><text class="small" x="352" y="628">25 commits: Roman 14, yohimik 8, Luan 3</text><text class="small" x="352" y="644">rebased by Luan Freitas onto 7c588540</text>
 	<rect x="660" y="590" width="270" height="64" rx="6"/><text x="672" y="611">Other copies of mittorn's files</text><text class="small" x="672" y="628">Pixelsuft/hl 2021; hl-engine-js 2022;</text><text class="small" x="672" y="644">webXash 2023, on yohimik's from 2025</text>
 	<rect x="660" y="700" width="270" height="64" rx="6"/><text x="672" y="721">Built on the same f85aa0c8</text><text class="small" x="672" y="738">Luan's eagain and fastdl branches;</text><text class="small" x="672" y="754">theodorecharles/wasm-games, 2026</text>
-	<rect class="ours" x="130" y="700" width="360" height="52" rx="6"/><text x="142" y="721">This repository, branch wasm-port</text><text class="small" x="142" y="738">the engine at c2f2ffca, plus wasm/ and docs/</text>
+	<rect class="ours" x="130" y="700" width="360" height="52" rx="6"/><text x="142" y="721">This repository, branch wasm-port</text><text class="small" x="142" y="738">FWGS c4107169 + browser commits, wasm/, docs/</text>
 
 	<path d="M475,58 V88" marker-end="url(#arrow)"/>
 	<path d="M340,114 H145 V188" marker-end="url(#arrow)"/>
@@ -94,7 +94,7 @@ review. The engine, its browser commits and the game libraries are other people'
 <p class="muted">Solid line: carries on from the one above, code or files and all. Thick blue line: a reimplementation, written anew to do what the one above does. Dashed line: only some files or pieces taken.</p>
 
 <h3 id="browser-history">How it came to run in a browser</h3>
-<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine, by Roman Turchin, yohimik and Luan Freitas. Some Emscripten code was carried over from the older engine to the newer one in 2018, and the new renderer stands on <code>gl2_shim</code>, which mittorn co-wrote later. One front end, webXash, moved from the first line to the second in 2025.</p>
+<p>Two lines of work matter here. mittorn built the first on the older engine, as asm.js. The one this port runs on is WebAssembly on the newer engine: it came to it by way of yohimik and Luan Freitas, and since January 2027 the port takes Roman Turchin's own browser commits. Some Emscripten code was carried over from the older engine to the newer one in 2018, and the new renderer stands on <code>gl2_shim</code>, which mittorn co-wrote later. One front end, webXash, moved from the first line to the second in 2025.</p>
 <div class="wide">
 <table>
 	<tr><th>When</th><th>What happened</th><th>Source</th></tr>
@@ -129,16 +129,17 @@ review. The engine, its browser commits and the game libraries are other people'
 	<tr><td>August and September 2026</td><td>theodorecharles's games collection builds Half-Life, Blue Shift, Opposing Force and Counter-Strike from the same three commits as this port.</td><td><a href="https://github.com/theodorecharles/wasm-games">theodorecharles/wasm-games</a>, <code>goldsource-wasm/games/*/sources.json</code></td></tr>
 	<tr><td>October to December 2026</td><td>More Counter-Strike projects appear: xash-cs-demo and GameCloud on release 1.2.2, and Surf Gateway's spectator on yohimik's engine commit of 1 August 2025.</td><td>the table of other forks below</td></tr>
 	<tr><td>December 2026</td><td>This port: a new page around the 1.2.2 build, then around its own build of the June branch (<code>c2f2ffca</code>).</td><td>branch <code>wasm-port</code></td></tr>
+	<tr><td>January 2027</td><td>The port's engine moves to FWGS's master of 30 December 2026 (<code>c4107169</code>) with the browser commits of ololoken's fork (<code>207430fc</code>, 23 commits: Roman Turchin 21, Alibek Omarov 2), without their JSPI loop.</td><td>branch <code>wasm-port</code>; <a href="https://github.com/ololoken/xash3d-fwgs">ololoken/xash3d-fwgs</a></td></tr>
 </table>
 </div>
 
 <h3 id="luan">Luan Freitas's forks</h3>
-<p>yohimik's own repositories are gone from GitHub. Luan's forks still hold the engine history under branch names, including the exact commit this port runs. Read on 5 December 2026.</p>
+<p>yohimik's own repositories are gone from GitHub. Luan's forks still hold the engine history under branch names, including the commit this port ran before it moved (<code>c2f2ffca</code>). Read on 5 December 2026.</p>
 <div class="wide">
 <table>
 	<tr><th>Fork and branch</th><th>What is in it</th></tr>
 	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/merged">xash3d-fwgs, <code>merged</code></a></td><td>Exactly <code>f85aa0c8</code>, the engine of release 1.2.2 and the one this port first ran: FWGS <code>7c588540</code> (the fork's <code>master</code>) and 25 commits.</td></tr>
-<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/yohimik/merged">xash3d-fwgs, <code>yohimik/merged</code></a></td><td><code>c2f2ffca</code>, the engine this port runs now: FWGS <code>cc388914</code> and 26 commits.</td></tr>
+<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/yohimik/merged">xash3d-fwgs, <code>yohimik/merged</code></a></td><td><code>c2f2ffca</code>, the engine this port ran until January 2027: FWGS <code>cc388914</code> and 26 commits.</td></tr>
 	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/em">xash3d-fwgs, <code>em</code></a></td><td>The browser branch before the rebase, ending <code>6935f41a</code> (19 October 2025): Roman's 14 commits and 6 of yohimik's. The browser project used it until January 2026.</td></tr>
 	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/go">xash3d-fwgs, <code>go</code></a></td><td>yohimik's other engine changes, June to October 2025, for running servers from Go. Not part of this port.</td></tr>
 	<tr><td><a href="https://github.com/ludufre/xash3d-fwgs/tree/eagain">xash3d-fwgs, <code>eagain</code></a></td><td>One commit past <code>f85aa0c8</code> (<code>0428da58</code>, 21 January 2026): a first way to download game files on demand.</td></tr>
@@ -197,7 +198,7 @@ review. The engine, its browser commits and the game libraries are other people'
 	<tr><th>Source</th><th>Who</th><th>Based on</th><th>Version used</th><th>Where to get it</th></tr>
 	<tr><td>Xash3D, the original</td><td>Unkle Mike</td><td>a reimplementation of GoldSrc, with parts from Quake and DarkPlaces and headers from Valve's SDK (<a href="#xash3d">below</a> the chart)</td><td>not used directly</td><td><a href="https://github.com/a1batross/Xash3D_original">a1batross/Xash3D_original</a> (a read-only copy)</td></tr>
 	<tr><td>Xash3D FWGS (<code>master</code>)</td><td>FWGS team</td><td>Xash3D by Unkle Mike</td><td><code>364b08f1</code> (not built; kept as upstream)</td><td><a href="https://github.com/FWGS/xash3d-fwgs">FWGS/xash3d-fwgs</a></td></tr>
-	<tr><td>Engine that is published</td><td>FWGS team, plus Roman Turchin, yohimik, Luan Freitas</td><td>FWGS <code>cc388914</code> (20 June 2026) + 26 commits, with one fix and the patches of <code>wasm/recipe/</code></td><td><code>c2f2ffca</code></td><td>this branch; <a href="https://github.com/ludufre/xash3d-fwgs/tree/yohimik/merged">ludufre/xash3d-fwgs</a>, branch <code>yohimik/merged</code></td></tr>
+	<tr><td>Engine that is published</td><td>FWGS team, plus Roman Turchin (ololoken)</td><td>FWGS <code>c4107169</code> (30 December 2026) + the browser commits of <code>207430fc</code> without their JSPI loop, with the patches of <code>wasm/recipe/</code></td><td><code>c4107169</code></td><td>this branch; <a href="https://github.com/FWGS/xash3d-fwgs">FWGS/xash3d-fwgs</a> and <a href="https://github.com/ololoken/xash3d-fwgs">ololoken/xash3d-fwgs</a></td></tr>
 	<tr><td>Game libraries</td><td>FWGS team, plus Roman Turchin, yohimik</td><td>hlsdk-portable <code>5fae1fb3</code> (25 September 2025) + 4 commits</td><td><code>8f97b6c9</code></td><td><a href="https://github.com/FWGS/hlsdk-portable">FWGS/hlsdk-portable</a>, by commit id only; submodule <code>wasm/hlsdk-portable</code></td></tr>
 	<tr><td>webxash3d-fwgs 1.2.2 (the browser project that pins both)</td><td>yohimik</td><td>the two above</td><td>tag <code>xash3d-fwgs@1.2.2</code> = <code>a2db71da</code></td><td>the original and the <code>daShao999</code> copy are gone from GitHub; <a href="https://github.com/theodorecharles/webxash3d-fwgs">theodorecharles/webxash3d-fwgs</a> and <a href="https://github.com/ludufre/webxash3d-fwgs">ludufre/webxash3d-fwgs</a> are forks; a local clone exists</td></tr>
 	<tr><td>Build recipe (<code>wasm/recipe/</code>)</td><td>Emupedia's 1.2.2 rebuild work</td><td>the Dockerfiles of 1.2.2</td><td>copied byte for byte</td><td>this branch; the <code>webxash3d-fwgs</code> mirror's <code>build-1.2.2/</code></td></tr>
@@ -277,33 +278,29 @@ review. The engine, its browser commits and the game libraries are other people'
 	<li>Data loading with a length-checked cache, and a <code>sw.js</code> that retires an earlier service worker at the same address.</li>
 	<li>Hazard Course starts: its zip has no <code>gfx.wad</code>, which this engine needs.</li>
 	<li>No cheats or developer mode.</li>
-	<li>No engine file is changed. This port's commits touch only <code>wasm/</code>, <code>docs/</code> and the <code>wasm/hlsdk-portable</code> submodule entry.</li>
+	<li>Two commits of the port change engine files: one keeps the engine in the folder the page set, one keeps the browser's own frame loop in place of the JSPI loop. Its other changes to the engine are the patches of <code>wasm/recipe/</code>, applied to a copy as it is built.</li>
 </ul>
-<p><strong>Not done:</strong> multiplayer, Counter-Strike, and moving the engine onto the newest upstream (this branch's engine was about 550 commits behind <code>master</code> on 27 December 2026).</p>
+<p><strong>Not done:</strong> multiplayer and Counter-Strike.</p>
 
-<h2>Engine submodules at <code>c2f2ffca</code></h2>
+<h2>Engine submodules</h2>
+<p>Those that the web build compiles or packs, at their pins.</p>
 <div class="wide">
 <table>
 	<tr><th>Folder in <code>3rdparty/</code></th><th>Commit</th><th>From</th></tr>
 	<tr><td>MultiEmulator</td><td><code>e369abc2</code></td><td>FWGS/MultiEmulator</td></tr>
 	<tr><td>bzip2/bzip2</td><td><code>66c46b8c</code></td><td>gitlab.com/bzip2/bzip2</td></tr>
-	<tr><td>extras/xash-extras</td><td><code>9f5b0179</code></td><td>FWGS/xash-extras</td></tr>
-	<tr><td>gl-wes-v2</td><td><code>9c8ef67f</code></td><td>FWGS/gl-wes-v2</td></tr>
-	<tr><td>gl4es/gl4es</td><td><code>1543ec50</code></td><td>ptitSeb/gl4es</td></tr>
-	<tr><td>libbacktrace/libbacktrace</td><td><code>b9e40069</code></td><td>ianlancetaylor/libbacktrace</td></tr>
+	<tr><td>extras/xash-extras</td><td><code>f1d05ec1</code></td><td>FWGS/xash-extras</td></tr>
+	<tr><td>libbacktrace/libbacktrace</td><td><code>0b9b49cf</code></td><td>ianlancetaylor/libbacktrace</td></tr>
 	<tr><td>libogg/libogg</td><td><code>7cf42ea1</code></td><td>xiph/ogg</td></tr>
-	<tr><td>library_suffix</td><td><code>73569f7c</code></td><td><a href="https://github.com/ololoken/library-suffix">ololoken/library-suffix</a> (not FWGS's)</td></tr>
-	<tr><td>maintui</td><td><code>e5f143ee</code></td><td>FWGS/xash3d-maintui</td></tr>
-	<tr><td>mainui</td><td><code>a0c8b85c</code></td><td>FWGS/mainui_cpp</td></tr>
-	<tr><td>mbedtls/mbedtls</td><td><code>701bb7cf</code></td><td>FWGS/mbedtls-releases (not built)</td></tr>
-	<tr><td>nanogl</td><td><code>6c8aeca5</code></td><td>FWGS/nanogl</td></tr>
+	<tr><td>library_suffix</td><td><code>4e3fac7f</code></td><td><a href="https://github.com/ololoken/library-suffix">ololoken/library-suffix</a> (not FWGS's)</td></tr>
+	<tr><td>mainui</td><td><code>a247761a</code></td><td>FWGS/mainui_cpp</td></tr>
+	<tr><td>mpg123/mpg123</td><td><code>20c59b07</code></td><td>libsdl-org/mpg123</td></tr>
 	<tr><td>opus/opus</td><td><code>82ac57d9</code></td><td>xiph/opus</td></tr>
 	<tr><td>opusfile/opusfile</td><td><code>3ecc22aa</code></td><td>xiph/opusfile</td></tr>
-	<tr><td>vgui_support</td><td><code>e021fb5e</code></td><td>FWGS/vgui_support</td></tr>
 	<tr><td>vorbis/vorbis-src</td><td><code>bb4047de</code></td><td>xiph/vorbis</td></tr>
 </table>
 </div>
-<p class="muted">The build takes the ones it compiles from this checkout; <a href="../README.md">wasm/README.md</a> names them.</p>
+<p class="muted">The build takes the ones it compiles from this checkout; <a href="../README.md">wasm/README.md</a> names them. The repository's other libraries are for other platforms and renderers, and are not built for the web.</p>
 
 <h2>The published files</h2>
 <p>Every file in <code>docs/</code>, with where it was built or taken from, the tools and its SHA-256, is listed in <a href="published-files.md">published-files.md</a>, which the packing script writes.</p>
