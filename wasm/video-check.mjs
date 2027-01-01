@@ -24,6 +24,7 @@
 //     game bar's slider (and, for Suit voice, the row of its open Sound list) while the button is still down, and they agree with the engine's cvars (volume, MP3Volume, suitvolume).
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +53,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('video');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
 const save = (entry, name, png) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `video-${entry}-${name}.png`), Buffer.from(png, 'base64')); } };
 

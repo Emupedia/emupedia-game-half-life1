@@ -8,6 +8,7 @@
 // back. Then what the boxes switch on has to draw: with VBO on the picture has to be the one without it, with overbrights and without (the VBO path doubles the lightmaps with a texture combiner, which the shader layer
 // used to drop: half as bright), and nothing may stop the game, not the lighting mode that only the console can set (gl_vbo_overbrightmode 1) and not a map loaded with VBO already on. Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +47,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}${detail ? `  (${detail})` : ''}`); };
+const progress = testProgress('video-options');
+const check = (name, ok, detail = '') => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}${detail ? `  (${detail})` : ''}`); };
 const command = async (text, wait = 400) => { await chrome.evaluate(`__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`); await sleep(wait); };
 const cvar = (name) => chrome.evaluate(`__mod.ccall('Wasm_CvarValue', 'number', ['string'], [${JSON.stringify(name)}])`);
 const last = new Map();

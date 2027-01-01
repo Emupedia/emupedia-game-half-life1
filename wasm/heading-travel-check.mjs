@@ -13,6 +13,7 @@
 // A frame is placed before or after the Escape by the time it was drawn, not by the time it arrived, which is later on a busy computer.
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +41,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('heading-travel');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 
 // the screencast: every frame the page paints, with when it came
 const frames = [];

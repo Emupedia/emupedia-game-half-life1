@@ -10,7 +10,8 @@ import path from 'node:path';
 import { compareStates, withoutNoise } from '../regress/compare.mjs';
 import { steps } from '../regress/journeys.mjs';
 import { endOfGame } from '../regress/browser.mjs';
-import { ahead, attempted, changed, picker, recorded, reloaded, requireLoad, requireSaves, saveName, settle, stopped, unhurt } from '../regress/scripts.mjs';
+import { NEW_MAP } from '../regress/random.mjs';
+import { ahead, attempted, beyondChance, changed, doubtful, picker, prove, recorded, reloaded, requireLoad, requireSaves, saveName, settle, stillOpen, stopped, unhurt } from '../regress/scripts.mjs';
 import { entitiesOf } from '../regress/suites.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -109,4 +110,51 @@ test('each step of a walk is judged by itself: chance at one step does not hide 
 	const chance = compareStates(walk(0, 10, 20), walk(0, 13, 20));
 	const { changes } = withoutNoise(compareStates(walk(0, 10, 20), walk(400, 10, 720)), chance);
 	assert.deepEqual(changes.map((d) => `${d.classname} ${d.field}`), ['player at step 0 origin', 'player at step 2 origin']);
+});
+
+const banner = { kind: 'unloaded', classname: 'texture', field: 'gfx/shell/head_load' };
+const flags = { kind: 'field', classname: 'player', field: 'flags', base: 4680, own: 4168 };
+
+test('a difference that every seed of the baseline has failed to explain is not replayed for again, and any other still is', async () => {
+	const ctx = {};
+	let replays = 0;
+	const never = async () => { replays++; return []; };
+	await beyondChance(ctx, 'transitions', 'a', [banner, flags], never);
+	assert.equal(replays, 5);
+	// (the same two on another map: proven, so nothing to learn from more replays)
+	replays = 0;
+	const again = await beyondChance(ctx, 'transitions', 'b', [banner, flags], never);
+	assert.equal(replays, 0);
+	assert.deepEqual(again.changes, [banner, flags]); // (they stay differences)
+	// (another value of the same field is another difference)
+	assert.equal(stillOpen(ctx, 'transitions', 'c', [{ ...flags, own: 4170 }], 0), true);
+	assert.equal(stillOpen(ctx, 'transitions', 'c', [banner, { ...banner, field: 'gfx/shell/head_save' }], 0), true);
+});
+
+test('only what stayed through every replay is proven: not what chance explained, and not a creature\'s', async () => {
+	const ctx = {};
+	const monster = { kind: 'field', classname: 'monster_gman', field: 'sequence', base: 0, own: 5 };
+	await beyondChance(ctx, 'transitions', 'a', [monster, banner], async () => []);
+	assert.equal(stillOpen(ctx, 'transitions', 'b', [monster], 0), true);
+	const cut = {};
+	await beyondChance(cut, 'transitions', 'a', [flags], async () => [flags]); // (the baseline differs so itself: explained, nothing proven)
+	assert.equal(stillOpen(cut, 'transitions', 'b', [flags], 0), true);
+});
+
+test('a kept visit is checked against the baseline again only for a failure that is not proven already', () => {
+	const ctx = { expected: [] };
+	const failed = (more) => [{ suite: 'tour', name: 'a', build: 'now', status: 'fail', diffs: [banner], also: [], ...more }];
+	assert.equal(doubtful(ctx, failed()), true);
+	prove(ctx, [banner]);
+	assert.equal(doubtful(ctx, failed()), false);
+	assert.equal(doubtful(ctx, failed({ diffs: [banner, flags] })), true);
+	assert.equal(doubtful(ctx, failed({ also: ['the picture ahead differs'] })), true);
+	assert.equal(doubtful(ctx, failed({ diffs: undefined, detail: 'does not arrive' })), true);
+	assert.equal(doubtful(ctx, [{ suite: 'tour', name: 'a', build: 'now', status: 'pass', diffs: [] }]), false);
+});
+
+test('a script says so right before it begins a map, which is when the run\'s random numbers start over', () => {
+	for (const [lines, begins] of [[settle('c1a0'), 'map c1a0'], [unhurt('c1a0', 1), 'map c1a0'], [reloaded('a', 'b'), 'load a'], [changed('c1a1', 'lm'), 'changelevel2 c1a1 lm']]) {
+		assert.equal(lines[lines.indexOf(begins) - 1], NEW_MAP, begins);
+	}
 });

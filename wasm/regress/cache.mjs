@@ -44,6 +44,8 @@ export function baselineCache(root, parts, { keep = 2 } = {}) {
 			store.put(name, value);
 			return { value, kept: false };
 		},
+		/** Whether anything was kept under `name`: for the estimate of a run's time, which need not read it. */
+		has: (name) => fs.existsSync(file(name)),
 		/** What was kept under `name`, or undefined. */
 		get(name) {
 			try {

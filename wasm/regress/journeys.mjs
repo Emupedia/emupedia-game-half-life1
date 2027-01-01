@@ -11,8 +11,7 @@ import { compareStates, summarise } from './compare.mjs';
 import { decodeSave } from './savefile.mjs';
 import { ownArchives } from './suites.mjs';
 import { confirmed } from './cache.mjs';
-import { applyExpected } from './expected.mjs';
-import { ahead, atOnce, attempted, beyondChance, browsers, changed, kindsOf, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
+import { ahead, atOnce, attempted, beyondChance, browsers, changed, doubtful, kindsOf, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
 
 /** The entities of the maps that each entry's own archives hold, by entry and map. */
 async function entryLevels(data, ids) {
@@ -87,7 +86,7 @@ async function crossing(ctx, pool, id, { from, to, landmark }, name) {
 		results.push(state(diffs, 'transitions', name, build, seen));
 	}
 	// (a difference from what was kept of the baseline, and a few others besides, are believed only if the baseline still answers what was kept)
-	if (kept && (ctx.sampled() || applyExpected(results, ctx.expected).some((each) => each.status === 'fail'))) {
+	if (kept && (ctx.sampled(name) || doubtful(ctx, results))) {
 		const differences = async (a, b) => {
 			if (a.error !== b.error || !a.got !== !b.got) return [`arrival ${a.error ?? b.error ?? 'at all'}`];
 			return a.got ? kindsOf(compareStates(a.got, b.got)) : [];
@@ -111,8 +110,8 @@ async function crossings(ctx) {
 	});
 }
 const crossingStep = (name) => `transitions ${name}`;
-/** The steps the level changes will report, by name: what the estimate of the run's time is made from. */
-export const crossingSteps = async (ctx) => (await crossings(ctx)).flatMap(({ named }) => named.map(([, name]) => crossingStep(name)));
+/** For each level change the step it will report and the visit to the baseline that it makes first: what the estimate of the run's time is made from. */
+export const crossingSteps = async (ctx) => (await crossings(ctx)).flatMap(({ named }) => named.map(([, name]) => ({ key: crossingStep(name), visit: `transitions ${name} own` })));
 
 export async function transitionsSuite(ctx) {
 	for (const { id, named } of await crossings(ctx)) {

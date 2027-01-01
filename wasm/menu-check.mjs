@@ -28,6 +28,7 @@
 //     to be compared, and the pictures are kept with --keep, to be looked at.
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -169,7 +170,8 @@ const STRAY = `(image, data) => {
 
 const results = [];
 let failed = false;
-const check = (name, ok, detail) => { results.push(ok); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('menu');
+const check = (name, ok, detail) => { progress.step(name); results.push(ok); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
 const save = (name, png) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `menu-${entry}-${name}.png`), Buffer.from(png, 'base64')); } };
 // the Menu style select of the Menu appearance list of the game bar (Fonts: text, Bitmaps: pictures), as the settings panel acts on it

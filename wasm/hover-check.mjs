@@ -14,6 +14,7 @@
 //     row): the button lights as one glow, with no line apart from it.
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +43,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('hover');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const shot = async (name) => {
 	const png = (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
 	if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `${name}.png`), Buffer.from(png, 'base64')); }

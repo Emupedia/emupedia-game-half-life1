@@ -12,6 +12,7 @@
 //   - the Capture mouse button locks the pointer with raw movement though the setting is off, and the button shows it (aria-pressed) until the lock is let go.
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
@@ -37,7 +38,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('capture');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 
 // the panel, as a player uses it: rows by their labels
 const PANEL = `

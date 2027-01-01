@@ -11,6 +11,7 @@
 //   - a title that the engine gives with "Half-Life" in front of it is left as the engine gave it (the same text, not "Half-Life: Half-Life: ...").
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
@@ -36,7 +37,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('title');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 
 // every title that is set, in order (the setter of the page's title is wrapped before anything runs)
 const RECORD = `(() => {

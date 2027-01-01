@@ -12,6 +12,7 @@
 // it: the page says so and changes nothing. With --keep, a picture of the engine's own Load game screen is left beside the ZIP, to be looked at: it should list the two imported
 // saved games with their pictures (the engine's console is not forwarded to the page, so that is not checked by the script). Prints ok/FAIL lines; exit code 1 on a failure.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,8 @@ const keep = option('keep');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const results = [];
-const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}${ok || !detail ? '' : `\n      ${detail}`}`); };
+const progress = testProgress('roundtrip');
+const check = (name, ok, detail = '') => { progress.step(name); results.push(ok); console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}${ok || !detail ? '' : `\n      ${detail}`}`); };
 
 const site = createServer({ docs: path.join(root, 'docs'), data: path.resolve(data) });
 await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));

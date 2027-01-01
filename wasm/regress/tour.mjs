@@ -6,12 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { newComplaints, pictureVerdict } from './analyze.mjs';
 import { confirmed } from './cache.mjs';
-import { applyExpected } from './expected.mjs';
 import { keepPicture, sleep } from './browser.mjs';
 import { compareStates, resourceDiffs, summarise, withoutNoise } from './compare.mjs';
 import { modelsIn, texturesIn } from './consolelists.mjs';
 import { decodeSave } from './savefile.mjs';
-import { ahead, atOnce, attempted, between, browsers, CHANCE, complaint, kindsOf, marked, ofTheGame, recorded, reloaded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
+import { ahead, atOnce, attempted, between, browsers, CHANCE, complaint, doubtful, kindsOf, marked, ofTheGame, prove, recorded, reloaded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
 
 const SIDES = ['ahead', 'right', 'behind', 'left'];
 // from a paused game to a paused game, a quarter turn further (unpausing takes a few frames to reach the game: a turn pressed before is lost)
@@ -41,7 +40,7 @@ async function visit(session, url, id, map, early) {
 	const lines = await session.log();
 	requireSaves(lines);
 	const { save, entities } = await savedMap(session, name, map);
-	const seen = { save, entities, models: modelsIn(between(lines, 'models')), textures: texturesIn(between(lines, 'textures')), complaints: lines.filter(complaint), memory: await session.memory() };
+	const seen = { save, entities, models: modelsIn(between(lines, 'models')), textures: texturesIn(between(lines, 'textures')), complaints: lines.filter(complaint), memory: await session.memory(), random: await session.ownRandom() };
 	seen.views = await look(session);
 	seen.still = pictureVerdict(await session.difference(seen.views[0], seen.views[1])) === 'pass';
 	return seen;
@@ -105,11 +104,13 @@ async function tourMap(ctx, pool, id, map) {
 		// the baseline again, with one seed after another, as long as something of the map is left unexplained
 		let left = { diffs, loadDiffs, sides }, chance = [], chanceLoad = [];
 		const unsteady = new Set();
+		let made = 0;
 		for (const [replays, seed] of CHANCE.entries()) {
 			// (a picture is tried twice: what is left of it after that is kept to be looked at)
 			if (!stillOpen(ctx, 'tour', name, left.diffs, replays) && !stillOpen(ctx, 'tour', `${name}: the baseline's save loaded`, left.loadDiffs, replays) && !(left.sides.length && replays < 2)) break;
 			const again = (await attempted(() => see(ctx.baseline, base.save, seed))).got;
 			if (!again) continue;
+			made++;
 			chance = chance.concat(state(base, again));
 			if (base.loaded && again.loaded) chanceLoad = chanceLoad.concat(compareStates(base.loaded, again.loaded));
 			for (const i of left.sides) if (pictureVerdict(await differ(ctx.baseline, base.views[i], again.views[i])) === 'fail') unsteady.add(i);
@@ -118,10 +119,13 @@ async function tourMap(ctx, pool, id, map) {
 		noisy = diffs.length - left.diffs.length + loadDiffs.length - left.loadDiffs.length + sides.length - left.sides.length;
 		const seen = kindsOf(chance.concat(chanceLoad));
 		({ diffs, loadDiffs, sides } = left);
+		if (made === CHANCE.length) prove(ctx, [...diffs, ...loadDiffs]);
 
 		const also = [];
 		// (where neither build's view turns, the game holds the player still: a ride, a scene)
 		if (base.still !== own.still) also.push(`the view did not turn in ${base.still ? ctx.baseline.name : build.name}, and does in the other`);
+		// (the run's own numbers stand in for the engine's in both builds, which would hide a change of the engine's generator: its first numbers are compared as they are)
+		if (JSON.stringify(base.random) !== JSON.stringify(own.random)) also.push('the engine\'s own random numbers differ');
 		const fresh = newComplaints(base.complaints, own.complaints).filter(serious);
 		if (fresh.length) also.push(`new errors: ${fresh.slice(0, 3).join(' | ')}`);
 		if (own.memory > base.memory * 1.1) also.push(`memory ${(own.memory / 1048576).toFixed(0)} MB against ${(base.memory / 1048576).toFixed(0)} MB`);
@@ -140,7 +144,7 @@ async function tourMap(ctx, pool, id, map) {
 		results.push({ suite: 'tour', name: `${name}: the baseline's save loaded`, build: build.name, ...load, diffs: loadDiffs });
 	}
 	// (a difference from what was kept of the baseline, and a few others besides, are believed only if the baseline still answers what was kept)
-	if (kept && (ctx.sampled() || applyExpected(results, ctx.expected).some((result) => result.status === 'fail'))) {
+	if (kept && (ctx.sampled(name) || doubtful(ctx, results))) {
 		const differences = async (a, b) => {
 			const views = [];
 			for (let i = 0; i < SIDES.length; i++) if (pictureVerdict(await differ(ctx.baseline, a.views[i], b.views[i])) === 'fail') views.push(`view ${SIDES[i]}`);
@@ -185,7 +189,7 @@ async function softMap(ctx, pool, id, map) {
 		});
 		results.push({ suite: 'tour', name, build: build.name, status: sides.length ? 'fail' : 'pass', detail: sides.length ? `the picture differs: ${sides.map((i) => SIDES[i]).join(', ')}` : '', pictures });
 	}
-	if (kept && (ctx.sampled() || applyExpected(results, ctx.expected).some((result) => result.status === 'fail'))) {
+	if (kept && (ctx.sampled(name) || doubtful(ctx, results))) {
 		const differences = async (a, b) => {
 			const views = [];
 			for (let i = 0; i < SIDES.length; i++) if (pictureVerdict(await differ(ctx.baseline, a[i], b[i])) === 'fail') views.push(`view ${SIDES[i]}`);
@@ -199,10 +203,10 @@ async function softMap(ctx, pool, id, map) {
 	return results;
 }
 
-/** The maps the playthrough visits, and the steps it will report, by name: what the estimate of the run's time is made from. */
+/** The maps the playthrough visits, and for each the step it will report and the visit to the baseline that it makes first: what the estimate of the run's time is made from. */
 const visits = (ctx) => ctx.entries.flatMap((id) => ctx.maps[id].filter((map) => !ctx.picks || ctx.picks(`${id}/${map}`)).map((map) => [id, map]));
 const visitStep = (id, map) => `tour ${id}/${map}`;
-export const tourSteps = (ctx) => visits(ctx).map(([id, map]) => visitStep(id, map));
+export const tourSteps = (ctx) => visits(ctx).map(([id, map]) => ({ key: visitStep(id, map), visit: `tour ${id}/${map} 0 own` }));
 
 export async function tourSuite(ctx) {
 	const software = !ctx.quick && ctx.builds.every((build) => fs.existsSync(path.join(build.site, 'xash3d', 'libref_soft.wasm')));

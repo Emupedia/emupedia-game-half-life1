@@ -8,6 +8,7 @@ import { createServer } from '../serve.mjs';
 import { launchChrome, sleep } from '../shell/tools/lib/chrome.mjs';
 import { folderOf, GAMES } from '../web/games.js';
 import { loudness, pixelDifference } from './analyze.mjs';
+import { installRandom, NEW_MAP, pinnedRandom } from './random.mjs';
 
 export { sleep };
 
@@ -21,8 +22,9 @@ export async function serveSite(site, data, port = 0) {
 
 // Runs before the page's own scripts. The engine seeds its random numbers from the clock (time(), which is Date.now): held still, the same scripted play gives the same game. The frame clock is
 // performance.now: with `virtual`, it moves one step for each frame the browser draws, so that what the engine waits for in real time (connecting after a map loads) takes the same number of frames on
-// every run; without it (for measuring speed) it goes on as it does. The sound that the engine makes is summed, to compare two builds' sound.
-const init = (virtual, freeze, renderer, seed, storage) => `(() => {
+// every run; without it (for measuring speed) it goes on as it does. The sound that the engine makes is summed, to compare two builds' sound. With `slots` (where the engine's function table holds its
+// random number functions), the game is given the run's own numbers for `seed` in their place (random.mjs).
+const init = (virtual, freeze, renderer, seed, storage, slots) => `(() => {
 	try { for (const [key, value] of Object.entries(${JSON.stringify({ 'half-life.leave': '0', 'hl1-intro-seen': '1', 'half-life.renderer': renderer, ...storage })})) localStorage.setItem(key, value); } catch {}
 	const at = 1700000000000 + ${seed} * 1000;
 	if (${freeze}) Date.now = () => at;
@@ -39,10 +41,17 @@ const init = (virtual, freeze, renderer, seed, storage) => `(() => {
 		const original = window.WebAssembly?.[name];
 		if (original) WebAssembly[name] = function (...args) {
 			return original.apply(this, args).then((made) => {
+				const table = (made.instance ?? made).exports?.__indirect_function_table;
+				if (${Boolean(slots)} && table) window.__random = (${installRandom})(table, ${JSON.stringify(slots)}, (${pinnedRandom})(${seed}));
 				for (const thing of [...Object.values((made.instance ?? made).exports ?? {}), ...Object.values(args[1]?.env ?? {})]) if (thing instanceof WebAssembly.Memory) window.__memories.push(thing);
 				return made;
 			});
 		};
+	}
+	// (the run's random numbers start over with each map: a script says so right before it begins one, and what the engine echoes is printed to the console, which is listened to from before the engine takes hold of it)
+	if (${Boolean(slots)}) {
+		const log = console.log.bind(console);
+		console.log = (...said) => { if (String(said[0]).includes('${NEW_MAP.split(' ')[1]}')) window.__random?.restart(); return log(...said); };
 	}
 	window.__sound = [];
 	// (what reaches the speakers, however the engine and the page's shell route it: every node connected to a context's output is also connected to a meter of the harness's own, one a context:
@@ -95,7 +104,7 @@ const freePort = () => new Promise((resolve, reject) => {
 	});
 });
 
-export async function openBrowser({ uncapped = false, width = 1280, height = 720, virtual = false, freeze = true, renderer = 'webgl2', args = [], seed = 0, storage = {} } = {}) {
+export async function openBrowser({ uncapped = false, width = 1280, height = 720, virtual = false, freeze = true, renderer = 'webgl2', args = [], seed = 0, storage = {}, slots = null } = {}) {
 	const launch = async () => launchChrome({
 		port: await freePort(), headless: false,
 		args: ['--window-position=-32000,0', `--window-size=${width},${height + 120}`, '--force-device-scale-factor=1', '--ignore-gpu-blocklist', '--disable-features=CalculateNativeWinOcclusion',
@@ -116,7 +125,7 @@ export async function openBrowser({ uncapped = false, width = 1280, height = 720
 			chrome.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
 		});
 		await chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: init(virtual, freeze, renderer, seed, storage) });
+		await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: init(virtual, freeze, renderer, seed, storage, slots) });
 	} catch (error) {
 		clearInterval(awake);
 		await Promise.race([chrome.close(), sleep(30000)]);
@@ -250,6 +259,8 @@ export async function openBrowser({ uncapped = false, width = 1280, height = 720
 			return (${pixelDifference})(await read(${JSON.stringify(a)}), await read(${JSON.stringify(b)}));
 		})()`, undefined, 120000),
 
+		/** The engine's own first random numbers, read before the run's took their place, or null where none did. */
+		ownRandom: () => evaluate(`window.__random?.own ?? null`),
 		/** The engine's memory in bytes. */
 		memory: () => evaluate(`window.__memories.reduce((most, m) => Math.max(most, m.buffer.byteLength), 0)`),
 		/** Leaves the game: nothing runs until the next start. */

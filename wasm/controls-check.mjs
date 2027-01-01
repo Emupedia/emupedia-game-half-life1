@@ -16,6 +16,7 @@
 //   - the Game section starts with Crosshair and Auto-aim, both on, which switch off and on.
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +44,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('controls');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // the panel as a player uses it. __rows(): each row of the open view as { label, on, value } (on: a switch that is on, or a choice that is chosen; value: what a slider or a list says)

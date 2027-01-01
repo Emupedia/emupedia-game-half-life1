@@ -2,6 +2,7 @@
 // baseline; the others are candidates, judged against it.
 
 import { execFile } from 'node:child_process';
+import { readProgress } from '../progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -199,7 +200,8 @@ export async function mapsSuite(ctx) {
 		for (const id of ctx.entries) {
 			const list = ctx.maps[id];
 			for (const build of ctx.builds) {
-				for (const map of list) {
+				for (const [nth, map] of list.entries()) {
+					ctx.part(mapsStep(build, id, list), nth / list.length);
 					const got = await attempt(build, id, map);
 					const key = `${id}/${map}`;
 					if (build === ctx.baseline) {
@@ -231,7 +233,7 @@ export async function mapsSuite(ctx) {
 						}
 					}
 				}
-				ctx.step(`maps ${build.name} ${id}: ${list.length}`);
+				ctx.step(mapsStep(build, id, list));
 				await restart(build);
 			}
 		}
@@ -268,11 +270,13 @@ export async function determinismSuite(ctx) {
 		const maps = (PLAYS[id] ?? []).filter((map) => ctx.maps[id].includes(map)); // (an entry with no scripted play of its own is left to the other suites)
 		// the engine runs each play itself as it starts, so it begins on the same frame on every run (a command typed from outside comes whenever it happens to, and each frame before it draws random
 		// numbers), and with no sound: a sound ends when the audio device says so, not after a number of frames, and its end draws random numbers that the game's own logic then does not get
+		let played = 0;
 		const plays = async (build) => {
 			const session = await openBrowser({ virtual: true, args: ['-nosound'] });
 			try {
 				const results = new Map();
 				for (const map of maps) {
+					ctx.part(`determinism ${id}`, played++ / (maps.length * (2 + ctx.candidates.length)));
 					// (the engine runs the script before the entry's own map is up, where a `map` is lost: the play's own map is asked for once a game is there)
 					await session.start(ctx.url(build), id, { lines: [...waits(100), ...playScript(map, 'det')] });
 					await sleep(400);
@@ -318,11 +322,13 @@ export async function savesSuite(ctx) {
 		const map = PLAYS[id]?.find((m) => ctx.allMaps[id].includes(m)); // (also where --maps takes only the first few maps)
 		if (!map) continue;
 		const sessions = new Map();
+		let loads = 0;
 		const of = async (build) => { if (!sessions.has(build.name)) { const s = await openBrowser({ virtual: true }); sessions.set(build.name, s); await s.start(ctx.url(build), id); } return sessions.get(build.name); };
 		try {
 			for (const build of ctx.candidates) {
 				for (const [from, to] of [[ctx.baseline, build], [build, ctx.baseline]]) {
 					const name = `${id}: saved by ${from.name}, loaded by ${to.name}`;
+					ctx.part(`saves ${id}`, loads++ / (ctx.candidates.length * 2));
 					const file = saveName('cross');
 					const made = await play(await of(from), map, file);
 					if (!made.save) { ctx.add({ suite: 'saves', name, build: build.name, status: 'fail', detail: 'no saved game' }); continue; }
@@ -482,14 +488,33 @@ export async function soundSuite(ctx) {
 // the checks of the repository that look at the patched parts of the engine, run on each candidate's site
 const CHECKS = [['video-options'], ['main-menu'], ['pause'], ['keys', '--profiles=new'], ['controls'], ['cursor'], ['heading-travel'], ['mouse'], ['touch'], ['menu-art'], ['hover'], ['howto-touch'], ['capture'], ['title'], ['video'], ['menu'], ['renderer']];
 
-function runCheck(ctx, build, [name, ...args]) {
+// what the run reports for each of these, and so what its estimate is made from: the steps known before they start
+const mapsStep = (build, id, list) => `maps ${build.name} ${id}: ${list.length}`;
+const checkStep = (name, build) => `check ${name} on ${build.name}`;
+const guardsStep = (build) => `guards ${build.name}`;
+export const suiteSteps = {
+	maps: (ctx) => ctx.entries.flatMap((id) => ctx.builds.map((build) => mapsStep(build, id, ctx.maps[id]))),
+	determinism: (ctx) => ctx.entries.map((id) => `determinism ${id}`),
+	checks: (ctx) => ctx.candidates.flatMap((build) => CHECKS.map(([name]) => checkStep(name, build))),
+	guards: (ctx) => ctx.candidates.map(guardsStep)
+};
+
+// (`step`: the step of the run that this program is, whose estimate takes what the program says of itself)
+function runCheck(ctx, build, [name, ...args], step) {
 	return new Promise((resolve) => {
-		execFile(process.execPath, [path.join(wasm, `${name}-check.mjs`), `--data=${build.data}`, `--docs=${build.site}`, ...args], { timeout: 45 * 60000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+		const child = execFile(process.execPath, [path.join(wasm, `${name}-check.mjs`), `--data=${build.data}`, `--docs=${build.site}`, ...args], { timeout: 45 * 60000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
 			const log = `${stdout}${stderr}`;
 			fs.mkdirSync(path.join(ctx.out, 'checks'), { recursive: true });
 			fs.writeFileSync(path.join(ctx.out, 'checks', `${name}-${build.name}.log`), log);
 			const misses = log.split('\n').filter((line) => /^(MISS|FAIL|not ok)|Error:/.test(line));
 			resolve({ ok: !error, detail: error ? misses.slice(0, 2).join(' | ') || error.message.slice(0, 200) : '', log });
+		});
+		let rest = '';
+		if (step) child.stdout.on('data', (text) => {
+			const said = `${rest}${text}`.split('\n');
+			rest = said.pop();
+			const last = said.map((line) => readProgress(line.trim())).filter(Boolean).at(-1);
+			if (last?.total) ctx.part(step, last.done / last.total, last.left);
 		});
 	});
 }
@@ -498,14 +523,14 @@ export async function checksSuite(ctx) {
 	const onBaseline = new Map();
 	for (const build of ctx.candidates) {
 		for (const check of CHECKS) {
-			const result = await runCheck(ctx, build, check);
+			const result = await runCheck(ctx, build, check, checkStep(check[0], build));
 			let status = result.ok ? 'pass' : 'fail', detail = result.detail;
 			if (!result.ok) {
 				if (!onBaseline.has(check[0])) onBaseline.set(check[0], await runCheck(ctx, ctx.baseline, check));
 				if (!onBaseline.get(check[0]).ok) { status = 'warn'; detail = `fails on the baseline too: ${detail}`; }
 			}
 			ctx.add({ suite: 'checks', name: check[0], build: build.name, status, detail });
-			ctx.step(`check ${check[0]} on ${build.name}: ${status}`);
+			ctx.step(`${checkStep(check[0], build)}: ${status}`);
 		}
 	}
 }
@@ -515,10 +540,10 @@ export async function checksSuite(ctx) {
 export async function guardsSuite(ctx) {
 	const entries = `--entries=${ctx.entries.join(',')}`, judged = [];
 	const run = async (build, ...more) => {
-		const { log } = await runCheck(ctx, build, ['guards', entries, ...more]);
+		const { log } = await runCheck(ctx, build, ['guards', entries, ...more], guardsStep(build));
 		const found = guardVerdicts(log, { baseline: build === ctx.baseline });
 		for (const result of found) ctx.add({ suite: 'guards', build: build.name, ...result });
-		ctx.step(`guards ${build.name}`);
+		ctx.step(guardsStep(build));
 		return found;
 	};
 	for (const build of ctx.candidates) judged.push(...await run(build));

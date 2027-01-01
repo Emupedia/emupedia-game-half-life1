@@ -5,6 +5,7 @@ import path from 'node:path';
 import { openBrowser } from './browser.mjs';
 import { kindOf, withoutNoise } from './compare.mjs';
 import { applyExpected } from './expected.mjs';
+import { NEW_MAP, randomSlots } from './random.mjs';
 
 export const waits = (n) => Array(n).fill('wait');
 // a `map` or a `load` typed while a game runs has the console down for the load, and under the harness's held clock its backdrop takes many seconds to slide away
@@ -17,7 +18,7 @@ export const COMING = 60;
 
 /** The start of a script that begins a game: the entry's own map is let come up first, and from then every frame is the same length. (`pause` turns the pause on and off: there is no unpause.)
  *  `early`: the frames that this build is ahead of the baseline after `map` (ahead, below). */
-export const settle = (map, early = 0) => [...waits(100), 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(COMING - early)];
+export const settle = (map, early = 0) => [...waits(100), 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, NEW_MAP, `map ${map}`, ...waits(COMING - early)];
 
 // frames after `map` at which there is a player to give god mode to
 const SPAWNED = 15;
@@ -30,10 +31,10 @@ export function unhurt(map, early = 0) {
 }
 
 /** The script that loads a saved game (`given`) and saves what came of it (`again`). A load brings a map up as `map` does: `early` is as for `settle`. */
-export const reloaded = (given, again, early = 0) => ['pause', CONSOLE_AWAY, `load ${given}`, ...waits(COMING - early), `save ${again}`, ...waits(5), 'pause'];
+export const reloaded = (given, again, early = 0) => ['pause', CONSOLE_AWAY, NEW_MAP, `load ${given}`, ...waits(COMING - early), `save ${again}`, ...waits(5), 'pause'];
 
 /** The end of a script that goes over a level change and lets the next map, which comes up as `map`'s does, run a while. */
-export const changed = (to, landmark, early = 0) => [`changelevel2 ${to} ${landmark}`, ...waits(COMING + 30 - early)];
+export const changed = (to, landmark, early = 0) => [NEW_MAP, `changelevel2 ${to} ${landmark}`, ...waits(COMING + 30 - early)];
 
 /** The frames by which a build's maps are ahead of the baseline's (--lead=<build>:<frames>): an engine that has run more game time by the time a map is up stands that much further at every step of a
  *  script, and is made to wait that much less each time one comes up. A deathmatch map is given its time to settle before anyone joins, which is not a matter of frames. */
@@ -59,20 +60,37 @@ export const unexplained = (ctx, suite, name, diffs) => diffs.length > 0 && appl
 // comes out differently by chance alone (a monster's choice of idle animation, where a cockroach runs), and that is set aside. A build that draws one random number more than another differs in just these
 export const CHANCE = [1, 2, 3, 4, 0];
 
-/** Whether another replay is worth its time: nothing shown yet, or something left that is not a creature's (the whole run judges those, analyze.mjs likelyChance). */
-export const stillOpen = (ctx, suite, name, left, replays) => unexplained(ctx, suite, name, left) && (!replays || left.some((diff) => !/^monster_/.test(diff.classname)));
+// A difference that every seed of the baseline failed to explain is the builds', not chance: met again to the letter (an intended change shows on every map), it needs no more replays. It stays a
+// difference. A creature's is not taken so, since what a creature does is what chance decides most.
+const likeness = (diff) => JSON.stringify([diff.kind, diff.classname, diff.field, diff.base, diff.own]);
+const proven = (ctx, diff) => Boolean(ctx.proven?.has(likeness(diff)));
+export function prove(ctx, diffs) {
+	ctx.proven ??= new Set();
+	for (const diff of diffs) if (!/^monster_/.test(diff.classname)) ctx.proven.add(likeness(diff));
+}
+
+/** Whether another replay is worth its time: something left that is not proven already, with nothing shown yet or some of it not a creature's (the whole run judges those, analyze.mjs likelyChance). */
+export function stillOpen(ctx, suite, name, left, replays) {
+	const open = left.filter((diff) => !proven(ctx, diff));
+	return unexplained(ctx, suite, name, open) && (!replays || open.some((diff) => !/^monster_/.test(diff.classname)));
+}
+
+/** Whether these results hold a failure that a kept visit of the baseline should be checked for: any that is not expected and not made of proven differences alone. */
+export const doubtful = (ctx, results) => applyExpected(results, ctx.expected ?? []).some((result) => result.status === 'fail' && (!result.diffs?.length || Boolean(result.also?.length) || result.diffs.some((diff) => !proven(ctx, diff))));
 
 /** Each kind of difference once. */
 export const kindsOf = (diffs) => [...new Set(diffs.map(kindOf))];
 
 /** The differences that chance does not explain: `again(seed)` answers the baseline's own differences with that seed, asked for only as long as something is left to explain. */
 export async function beyondChance(ctx, suite, name, diffs, again) {
-	let left = diffs, chance = [];
+	let left = diffs, chance = [], made = 0;
 	for (const [replays, seed] of CHANCE.entries()) {
 		if (!stillOpen(ctx, suite, name, left, replays)) break;
 		chance = chance.concat(await again(seed));
 		left = withoutNoise(diffs, chance).changes;
+		made++;
 	}
+	if (made === CHANCE.length) prove(ctx, left);
 	return { changes: left, noise: diffs.length - left.length, seen: kindsOf(chance) };
 }
 
@@ -126,7 +144,9 @@ export function browsers(options = {}) {
 			const key = `${build.name} ${extra.renderer ?? ''} ${extra.seed ?? 0}`;
 			for (let go = 0; ; go++) {
 				try {
-					if (!open.has(key)) open.set(key, await openBrowser({ virtual: true, args: ['-nosound'], ...options, ...extra }));
+					// (the run's own random numbers, random.mjs)
+					build.slots ??= randomSlots(fs.readFileSync(path.join(build.site, 'xash3d', 'xash.wasm')));
+					if (!open.has(key)) open.set(key, await openBrowser({ virtual: true, args: ['-nosound'], slots: build.slots, ...options, ...extra }));
 					const session = open.get(key);
 					const result = await work(session);
 					// (a game left running takes the processor from the next one; a browser made for one replay holds a copy of the game data, so it goes)

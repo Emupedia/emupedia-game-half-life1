@@ -15,6 +15,7 @@
 //   - let go: the page lets go and the arrow is gone.
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +43,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail) => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('cursor');
+const check = (name, ok, detail) => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const shot = async () => (await chrome.send('Page.captureScreenshot', { format: 'png' })).data;
 
 // the arrow in a picture of the screen: the white pixels (pure white, which nothing of the menu is) and the box round them, and the yellow ones (a button lit) in the column of buttons

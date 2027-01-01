@@ -29,6 +29,7 @@
 //   small     the menu stopped the game in a window of 40 pixels or less in height, or a few in width (remainder by zero)
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,7 +60,8 @@ const missingIn = (lines) => [...new Set(lines.map((line) => (/could ?n.?t load 
 
 const stamp = () => new Date().toTimeString().slice(0, 8);
 let failed = false;
-const check = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${stamp()} ${ok ? 'ok   ' : 'MISS '} ${name}  ${ok && !verbose ? '' : detail}`); };
+const progress = testProgress('guards');
+const check = (name, ok, detail = '') => { progress.step(name); if (!ok) failed = true; console.log(`${stamp()} ${ok ? 'ok   ' : 'MISS '} ${name}  ${ok && !verbose ? '' : detail}`); };
 
 const server = await serveSite(docs, path.resolve(data));
 const waits = (n) => Array(n).fill('wait');

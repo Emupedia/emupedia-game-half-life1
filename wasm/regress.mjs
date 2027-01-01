@@ -37,7 +37,7 @@ import { baselineCache } from './regress/cache.mjs';
 import { forecast, progressLine } from './regress/eta.mjs';
 import { applyExpected } from './regress/expected.mjs';
 import { picker } from './regress/scripts.mjs';
-import { entryMaps, SUITES } from './regress/suites.mjs';
+import { entryMaps, SUITES, suiteSteps } from './regress/suites.mjs';
 import { tourSteps, tourSuite } from './regress/tour.mjs';
 import { crossingSteps, movesSuite, transitionsSuite } from './regress/journeys.mjs';
 import { carryoverSuite, consoleSuite, menusSuite } from './regress/screens.mjs';
@@ -145,6 +145,10 @@ async function main() {
 			if (!what) waitedSince = 0;
 			estimate?.waiting(what, now);
 		},
+		/** A step that is at work says how far it is (0 to 1), and where it knows that too, how many seconds it has left. */
+		part(text, fraction, left) {
+			estimate?.part(text, fraction, Date.now(), left ?? undefined);
+		},
 		/** A step is done. `seconds`: how long it took, where other steps ran beside it; `reused`: it came from an earlier record. */
 		step(text, { seconds, reused } = {}) {
 			const now = Date.now(), own = seconds ?? (now - last) / 1000;
@@ -216,7 +220,8 @@ async function main() {
 	}
 	const share = Number(option('verify', 0.1));
 	ctx.baselineVisit = async (name, make) => (cache ? cache.visit(name, make) : { value: await make(), kept: false });
-	ctx.sampled = () => Math.random() < share; // (a share of the kept visits is made again, difference or none)
+	// (a share of the kept visits is made again, difference or none: the same ones in every run, so that a run takes the time the one before it did)
+	ctx.sampled = (name) => Number.parseInt(crypto.createHash('sha256').update(name).digest('hex').slice(0, 8), 16) / 2 ** 32 < share;
 	ctx.forget = (name) => {
 		cache.wipe();
 		ctx.add({ suite: 'cache', name: 'the kept visits to the baseline', build: ctx.candidates.map((b) => b.name).join(','), status: 'fail',
@@ -226,16 +231,17 @@ async function main() {
 	// (with --only, the playthrough and the level changes that it leaves out are not planned)
 	const include = (key) => !only || !/^(tour|transitions) /.test(key) || ctx.picks(key.replace(/^\S+ /, ''));
 	// (the playthrough and the level changes can say beforehand what they will do: their steps are planned, timed before or not)
-	const planned = {};
-	if (names.includes('tour')) planned.tour = tourSteps(ctx);
+	const planned = {}, toKept = ({ key, visit }) => ({ key, kept: Boolean(cache?.has(visit)) });
+	for (const [name, steps] of Object.entries(suiteSteps)) if (names.includes(name)) planned[name] = steps(ctx);
+	if (names.includes('tour')) planned.tour = tourSteps(ctx).map(toKept);
 	if (names.includes('transitions')) {
 		try {
-			planned.transitions = await crossingSteps(ctx);
+			planned.transitions = (await crossingSteps(ctx)).map(toKept);
 		} catch (error) { // (the suite itself says what is wrong when its turn comes)
 			console.log(`[${stamp()}] the level changes could not be listed, so the estimate does not plan them: ${error.message}`);
 		}
 	}
-	estimate = forecast({ history, suites: names, entries: ctx.entries, allEntries: Object.keys(maps), include, planned });
+	estimate = forecast({ history, suites: names, entries: ctx.entries, allEntries: Object.keys(maps), include, planned, parallel: { tour: ctx.workers, transitions: ctx.workers } });
 	const timed = Object.keys(history.steps).length > 0;
 	if (timed) progress();
 	const ticker = timed && setInterval(progress, 60000);

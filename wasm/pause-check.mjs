@@ -13,6 +13,7 @@
 //   - the in-game menu open (togglemenu, as Escape does; it stops the game while it is open): hiding the page does not pause the game for after the menu (the engine has nothing to pause, and closing the menu goes on with the game).
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './serve.mjs';
@@ -39,7 +40,8 @@ const chrome = await launchChrome({
 });
 
 let failed = false;
-const check = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('pause');
+const check = (name, ok, detail = '') => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const stamp = () => new Date().toTimeString().slice(0, 8);
 const say = (text) => console.log(`${stamp()}      ${text}`);
 

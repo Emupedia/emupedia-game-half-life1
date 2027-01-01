@@ -6,6 +6,7 @@
 //
 // Exit code 1 on a MISS.
 
+import { testProgress } from './progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +35,8 @@ const chrome = await launchChrome({
 
 let failed = false;
 const step = (text) => console.log(`${new Date().toTimeString().slice(0, 8)}      ${text}`);
-const check = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
+const progress = testProgress('renderer');
+const check = (name, ok, detail = '') => { progress.step(name); if (!ok) failed = true; console.log(`${ok ? 'ok   ' : 'MISS '} ${name}  ${detail}`); };
 const picture = async (name) => { if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, `renderer-${name}.png`), Buffer.from((await chrome.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); } };
 const answer = (expression, ms = 20000) => Promise.race([chrome.evaluate(expression, { userGesture: true }), sleep(ms).then(() => { throw new Error(`the page did not answer: ${expression.slice(0, 60)}`); })]);
 const command = (text) => answer(`window.__mod.ccall('Cmd_ExecuteString', null, ['string'], [${JSON.stringify(text)}])`);
