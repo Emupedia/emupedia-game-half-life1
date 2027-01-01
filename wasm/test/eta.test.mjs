@@ -196,3 +196,17 @@ test('a long step that says how far it is leaves only the rest of itself, and on
 	run.done('maps now hl1: 111', 320, 320_000);
 	assert.equal(run.estimate(320_000).left, Math.round(100 * (320 / 600)));
 });
+
+test('at once, each game goes at its own pace once a few of its steps are done, and a suite not begun at the pace the others at work have shown', () => {
+	const steps = { 'transitions hc/a to b (x)': { suite: 'transitions', seconds: 100 } };
+	for (const map of ['a', 'b', 'c', 'd']) for (const game of ['hc', 'op4']) steps[`tour ${game}/${map}`] = { suite: 'tour', seconds: 100 };
+	const run = forecast({ history: { steps, pace: {} }, suites: ['tour', 'transitions'], entries: ['hc', 'op4'], allEntries: ENTRIES, parallel: { tour: 2, transitions: 2 } });
+	run.enter('tour', 0);
+	for (const map of ['a', 'b', 'c']) run.done(`tour op4/${map}`, 50, 100_000);
+	// (one map of op4 and four of hc left, two at once, at half the time; and the level change, one alone, at half the time too)
+	assert.equal(run.estimate(100_000).left, 125 + 50);
+	for (const map of ['a', 'b', 'c']) run.done(`tour hc/${map}`, 100, 100_000);
+	// (hc keeps to its old times and op4 to its half; the level changes go by both)
+	assert.equal(run.estimate(100_000).left, 75 + 75);
+	assert.deepEqual(Object.keys(run.history().pace), ['tour']);
+});

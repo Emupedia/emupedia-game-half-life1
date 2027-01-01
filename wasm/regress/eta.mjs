@@ -44,12 +44,16 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 		}
 		return null;
 	};
-	const stats = {}, partly = new Map();
+	const stats = {}, together = { expected: 0, actual: 0 }, partly = new Map();
 	let current = null, mark = 0, waited = 0, waiting = null, since = 0, done = 0;
-	// (seconds of the run for each second of a step as it was timed: for steps one at a time the run's own time, and for steps at once each one's own, shared among those at work)
-	const pace = (suite, remaining) => {
+	// (seconds of the run for each second of a step as it was timed. For steps one at a time it is the run's own time. For steps at once it is each one's own, shared among those at work: as the steps of
+	// its game and suite have gone once a few are done, as its suite has before that, and for a suite not begun, as all that is done at once has)
+	const pace = (suite, remaining, game) => {
 		const at = parallel[suite] ?? 1;
-		if (at > 1) return (stats[suite]?.expected ? stats[suite].actual / stats[suite].expected : 1) / Math.max(1, Math.min(at, remaining));
+		if (at > 1) {
+			const own = stats[`${suite}/${game}`]?.steps >= 3 ? stats[`${suite}/${game}`] : stats[suite] ?? together;
+			return (own?.expected ? own.actual / own.expected : 1) / Math.max(1, Math.min(at, remaining));
+		}
 		return stats[suite]?.expected ? stats[suite].wall / stats[suite].expected : history.pace[suite] ?? 1;
 	};
 	const inStep = (now) => Math.max(0, now - mark - waited - (waiting ? now - since : 0)) / 1000;
@@ -68,10 +72,18 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 			const key = stepKey(text), suite = current ?? 'setup', step = left.get(key);
 			const expected = step?.seconds ?? (step ? guess(step) : null) ?? seconds ?? 0;
 			if (seconds !== null) {
-				const s = (stats[suite] ??= { wall: 0, expected: 0, actual: 0 });
-				s.wall += inStep(now);
-				s.expected += expected;
-				s.actual += seconds;
+				const game = gameOf(key);
+				for (const name of game ? [suite, `${suite}/${game}`] : [suite]) {
+					const s = (stats[name] ??= { wall: 0, expected: 0, actual: 0, steps: 0 });
+					s.wall += name === suite ? inStep(now) : 0;
+					s.expected += expected;
+					s.actual += seconds;
+					s.steps++;
+				}
+				if (parallel[suite] > 1) {
+					together.expected += expected;
+					together.actual += seconds;
+				}
 				steps[step?.name ?? key] = { suite, seconds };
 			}
 			done += expected;
@@ -110,7 +122,7 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 					untimed.add(step.suite);
 					continue;
 				}
-				const takes = taken * pace(step.suite, remaining[step.suite]) * (1 - (part?.fraction ?? 0));
+				const takes = taken * pace(step.suite, remaining[step.suite], gameOf(step.name)) * (1 - (part?.fraction ?? 0));
 				seconds += takes;
 				expected += taken * (1 - (part?.fraction ?? 0));
 				if (part) said++;
@@ -124,7 +136,7 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 		/** What to keep for the next run: every step's latest time, and each suite's pace against those. */
 		history: () => ({
 			steps,
-			pace: { ...history.pace, ...Object.fromEntries(Object.entries(stats).filter(([, s]) => s.actual).map(([suite, s]) => [suite, +(s.wall / s.actual).toFixed(3)])) }
+			pace: { ...history.pace, ...Object.fromEntries(Object.entries(stats).filter(([name, s]) => s.actual && !name.includes('/')).map(([suite, s]) => [suite, +(s.wall / s.actual).toFixed(3)])) }
 		})
 	};
 }
