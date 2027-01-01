@@ -210,3 +210,12 @@ test('at once, each game goes at its own pace once a few of its steps are done, 
 	assert.equal(run.estimate(100_000).left, 75 + 75);
 	assert.deepEqual(Object.keys(run.history().pace), ['tour']);
 });
+
+test('a map played in a game with others has a time of its own, apart from a map played alone', () => {
+	const history = { steps: { 'tour hc/a': { suite: 'tour', seconds: 100 }, 'tour hc/a [shared]': { suite: 'tour', seconds: 10 } }, pace: {} };
+	const run = forecast({ history, suites: ['tour'], entries: ['hc'], allEntries: ENTRIES, planned: { tour: [{ key: 'tour hc/a', variant: 'shared' }, { key: 'tour hc/b', variant: 'shared' }] } });
+	assert.equal(run.estimate(0).left, 20);
+	run.enter('tour', 0);
+	run.done('tour hc/b', 12, 12_000);
+	assert.equal(run.history().steps['tour hc/b [shared]'].seconds, 12);
+});

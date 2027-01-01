@@ -40,6 +40,56 @@ export const changed = (to, landmark, early = 0) => [NEW_MAP, `changelevel2 ${to
  *  script, and is made to wait that much less each time one comes up. A deathmatch map is given its time to settle before anyone joins, which is not a matter of frames. */
 export const ahead = (lead, build, entry) => (entry === 'hldm' ? 0 : lead?.[build.name] ?? 0);
 
+// A game may be played through several maps, one after another (--per-game): most of a run's time is the start of the game. The first play starts it; each next one goes on in the game that is up, which
+// is paused as the last left it. Both builds play the same maps in the same order. A thing that shows so is looked at again in games of its own, as one map a game does.
+
+/** A script that a fresh start runs, as a game that is up runs it: unpaused, and with no wait for the game to come up. */
+export const carriedOn = (lines) => ['pause', ...lines.slice(lines.findIndex((line) => line !== 'wait'))];
+
+/** A game in `session` that plays one script after another; what it said since a play began is session.news(). spoil() has the next play start a game again. */
+export function sharedGame(session, url, id) {
+	let up = false;
+	return {
+		async play(lines) {
+			if (!up) await session.start(url, id, { lines });
+			else {
+				await session.news();
+				await session.script(carriedOn(lines), { timeout: 180000 });
+			}
+			up = true;
+		},
+		spoil() { up = false; }
+	};
+}
+
+/** [entry, map] pairs (or [entry, thing]), in the order given, as chunks of one game each: {id, maps}, `size` of them at the most and of one entry. */
+export function chunksOf(jobs, size) {
+	const chunks = [];
+	for (const [id, map] of jobs) {
+		const last = chunks.at(-1);
+		if (last?.id === id && last.maps.length < size) last.maps.push(map);
+		else chunks.push({ id, maps: [map] });
+	}
+	return chunks;
+}
+
+// what a result says differs, each thing once (a figure, such as the memory, need not be the same twice to be the same thing)
+const saidBy = (result) => {
+	const said = [...kindsOf(result.diffs ?? []), ...(result.also ?? []), ...(result.pictures ?? []).map(([side]) => `the picture ${side} differs`)];
+	return said.length || result.status === 'pass' ? said : ['it stopped'];
+};
+
+/** The results of games of their own (`fresh`), each with what showed only in a game that had played other maps (`shared`): a thing that did is said, and the result is not let pass. */
+export const withShared = (fresh, shared) => fresh.map((result) => {
+	const other = shared.find((each) => each.name === result.name && each.build === result.build);
+	if (!other) return result;
+	const alike = (what) => what.replace(/\d+/g, '#'), here = new Set(saidBy(result).map(alike));
+	const only = [...new Map(saidBy(other).map((what) => [alike(what), what])).values()].filter((what) => !here.has(alike(what)));
+	if (!only.length) return result;
+	const note = `only in a game that had played other maps: ${only.join(', ')}`;
+	return { ...result, status: result.status === 'pass' ? 'warn' : result.status, detail: [result.detail, note].filter(Boolean).join('; ') };
+});
+
 /** Whether a thing is one of those asked for: all of them without `only`, a regular expression. */
 export function picker(only) {
 	const wanted = only && new RegExp(only);
@@ -213,4 +263,23 @@ export async function recorded(ctx, suite, name, make) {
 	}
 	results.forEach((result) => ctx.add(result));
 	return reused;
+}
+
+/** What `play(session, game, item, i)` made of each item, all in one game of the build's (sharedGame): {got}, or {error} where something stopped it. A fault that is not the game's ends the game's turn:
+ * the items left are looked at in games of their own. */
+export function playedThrough(pool, build, url, id, items, play, extra = {}) {
+	return pool.use(build, async (session) => {
+		const game = sharedGame(session, url, id), all = [];
+		for (const [i, item] of items.entries()) {
+			try {
+				all.push({ got: await play(session, game, item, i) });
+			} catch (error) {
+				game.spoil();
+				all.push({ error: error.message });
+				if (!ofTheGame(error)) break;
+			}
+		}
+		while (all.length < items.length) all.push({ error: 'the shared game did not come to it' });
+		return all;
+	}, extra);
 }

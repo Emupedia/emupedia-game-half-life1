@@ -11,7 +11,7 @@ import { compareStates, summarise } from './compare.mjs';
 import { decodeSave } from './savefile.mjs';
 import { ownArchives } from './suites.mjs';
 import { confirmed } from './cache.mjs';
-import { ahead, atOnce, attempted, beyondChance, browsers, changed, doubtful, kindsOf, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
+import { ahead, atOnce, attempted, beyondChance, browsers, changed, chunksOf, doubtful, kindsOf, playedThrough, recorded, requireSaves, saveName, settle, stillOpen, stopped, unhurt, waits, withShared } from './scripts.mjs';
 
 /** The entities of the maps that each entry's own archives hold, by entry and map. */
 async function entryLevels(data, ids) {
@@ -50,15 +50,18 @@ export const places = (lines) => lines.flatMap((line, i) => {
 
 const state = (diffs, suite, name, build, chance) => ({ suite, name, build: build.name, status: diffs.length ? 'fail' : 'pass', detail: summarise(diffs), diffs, chance });
 
-async function crossing(ctx, pool, id, { from, to, landmark }, name) {
-	const script = (build) => {
-		const early = ahead(ctx.lead, build, id);
-		return [...unhurt(from, early), 'impulse 101', ...waits(10), ...changed(to, landmark, early)];
-	};
+// the level change itself: the first map come up, weapons in hand, and over to the next
+const crossingScript = (ctx, build, id, { from, to, landmark }) => {
+	const early = ahead(ctx.lead, build, id);
+	return [...unhurt(from, early), 'impulse 101', ...waits(10), ...changed(to, landmark, early)];
+};
+const arrivedIn = (lines, maps, to) => (lines.some((line) => new RegExp(`Spawn Server: ${to}\\b`, 'i').test(line)) ? maps.get(to) : undefined);
+
+async function crossing(ctx, pool, id, edge, name) {
+	const { from, to, landmark } = edge;
 	const arrive = (build, seed) => attempted(async () => {
-		const made = await run(pool, ctx, build, id, script(build), 'journey', seed);
-		const there = made.lines.some((line) => new RegExp(`Spawn Server: ${to}\\b`, 'i').test(line));
-		return there ? made.maps.get(to) : undefined;
+		const made = await run(pool, ctx, build, id, crossingScript(ctx, build, id, edge), 'journey', seed);
+		return arrivedIn(made.lines, made.maps, to);
 	});
 	const result = (build, rest) => ({ suite: 'transitions', name, build: build.name, ...rest });
 	// (the baseline's arrivals are kept from run to run)
@@ -111,12 +114,75 @@ async function crossings(ctx) {
 }
 const crossingStep = (name) => `transitions ${name}`;
 /** For each level change the step it will report and the visit to the baseline that it makes first: what the estimate of the run's time is made from. */
-export const crossingSteps = async (ctx) => (await crossings(ctx)).flatMap(({ named }) => named.map(([, name]) => ({ key: crossingStep(name), visit: `transitions ${name} own` })));
+export const crossingSteps = async (ctx) => (await crossings(ctx)).flatMap(({ named }) => named.map(([, name]) => ({ key: crossingStep(name), ...(ctx.perGame > 1 ? { variant: 'shared' } : { visit: `transitions ${name} own` }) })));
+
+// several level changes in one game a build (--per-game): the baseline takes them all, then each candidate, and where anything differs the change is looked at again in games of its own
+async function crossingChunk(ctx, pool, id, named) {
+	const passes = ctx.builds.length + 1, done = named.map(() => 0);
+	const passed = (i) => ctx.part(crossingStep(named[i][1]), ++done[i] / passes);
+	const taken = (build) => playedThrough(pool, build, ctx.url(build), id, named, async (session, game, [edge], i) => {
+		const save = saveName('journey');
+		await game.play([...crossingScript(ctx, build, id, edge), `save ${save}`, ...waits(5), 'viewpos', 'pause']);
+		await sleep(500);
+		const lines = await session.news();
+		requireSaves(lines);
+		const bytes = await session.read(`/rodir/${session.folder}/save/${save}.sav`);
+		if (!bytes) throw new Error('no saved game');
+		passed(i);
+		return arrivedIn(lines, decodeSave(bytes), edge.to) ?? null;
+	});
+	const base = await taken(ctx.baseline), owns = [];
+	for (const build of ctx.candidates) owns.push(await taken(build));
+
+	const results = [], again = named.map(() => 0);
+	for (const [i, [edge, name]] of named.entries()) {
+		const shared = [];
+		let open = false;
+		for (const [c, build] of ctx.candidates.entries()) {
+			const a = base[i], b = owns[c][i];
+			if (!a.got || !b.got) { // (stopped, or not arrived: a game of its own says which)
+				open = true;
+				shared.push({ suite: 'transitions', name, build: build.name, status: 'fail', detail: a.error ?? b.error ?? 'does not arrive' });
+				continue;
+			}
+			const diffs = compareStates(a.got, b.got);
+			open ||= stillOpen(ctx, 'transitions', name, diffs, 0);
+			shared.push(state(diffs, 'transitions', name, build, []));
+		}
+		const began = Date.now();
+		if (open) {
+			let fresh;
+			try {
+				fresh = await crossing(ctx, pool, id, edge, name);
+			} catch (error) {
+				fresh = ctx.candidates.map((build) => ({ suite: 'transitions', name, build: build.name, status: 'fail', detail: error.message.slice(0, 300) }));
+			}
+			// (where a game of its own has the change stopped in both, or not taken by the baseline, that the shared game stopped too says nothing more)
+			results.push(...withShared(fresh, shared.filter((each) => fresh.some((own) => own.build === each.build && own.status !== 'skip'))));
+		} else results.push(...shared);
+		again[i] = (Date.now() - began) / 1000;
+		passed(i);
+	}
+	return { results, again };
+}
 
 export async function transitionsSuite(ctx) {
 	for (const { id, named } of await crossings(ctx)) {
 		const from = ctx.results.length;
-		await atOnce(named, ctx.workers, browsers, async ([edge, name], pool) => {
+		if (ctx.perGame > 1) {
+			const chunks = chunksOf(named.map((each) => [id, each]), ctx.perGame).map((chunk) => chunk.maps);
+			await atOnce(chunks, ctx.workers, browsers, async (chunk, pool) => {
+				const began = Date.now();
+				let again = chunk.map(() => 0);
+				const reused = await recorded(ctx, 'transitions', `${chunk[0][1]} and ${chunk.length - 1} after it, in one game`, async () => {
+					const made = await crossingChunk(ctx, pool, id, chunk);
+					again = made.again;
+					return made.results;
+				});
+				const shared = (Date.now() - began) / 1000 - again.reduce((sum, seconds) => sum + seconds, 0);
+				for (const [i, [, name]] of chunk.entries()) ctx.step(crossingStep(name), { seconds: shared / chunk.length + again[i], reused });
+			});
+		} else await atOnce(named, ctx.workers, browsers, async ([edge, name], pool) => {
 			const began = Date.now();
 			const reused = await recorded(ctx, 'transitions', name, () => crossing(ctx, pool, id, edge, name));
 			ctx.step(crossingStep(name), { seconds: (Date.now() - began) / 1000, reused });

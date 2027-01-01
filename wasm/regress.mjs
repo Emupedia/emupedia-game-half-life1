@@ -4,7 +4,7 @@
 //
 //   node wasm/regress.mjs --data=<the game data folder> --build=<name>=<source> --build=<name>=<source> ... [--out=<folder>] [--suites=static,boot,maps,determinism,saves,speed,sound,checks,guards]
 //                         [--entries=hc,uplink,dayone,hl1,opfor] [--lead=<build>:<frames>] [--maps=<n>] [--only=<regular expression>] [--rounds=7] [--quiet=30] [--quick] [--resume] [--expected=<rules.json>]
-//                         [--timings=<file>] [--workers=2] [--cache=<folder>] [--no-cache] [--verify=0.1]
+//                         [--timings=<file>] [--workers=2] [--per-game=1] [--cache=<folder>] [--no-cache] [--verify=0.1]
 //
 // What the baseline did on each map of the playthrough and each level change is kept (--cache, by default regress/baseline in the engine's work folder, about 2 GB) and used again by a run against the
 // same baseline, data, harness, browser and graphics. Where the result is a failure, and for a share of the others (--verify), the baseline is played again: if it no longer does what was kept, all
@@ -17,6 +17,8 @@
 //
 // --quick takes two maps of each entry and leaves out the slow suites. --resume goes on with a stopped run in the same --out folder. --expected names the differences that are meant, each with its reason.
 // --only holds the tour and the transitions to the maps and level changes whose names match (`hl1/c2a2d`, `hl1/c2a2d to c2a2e (c2a2dc2a2e)`), to look at what a run found once more.
+// --per-game plays that many maps, or level changes, in one game a build, one after another, rather than starting one for each: several times faster. Both builds play them in the same order, and where
+// anything differs the map is looked at again in games of its own, as without; what showed only after other maps is said too.
 // --lead says by how many frames a build's maps are ahead of the baseline's after `map` (new:1): the playthrough and the level changes make that build wait that much less there.
 //
 // A source is rev:<commit> (the docs/ of that commit), work:<folder> (a folder that build.mjs wrote into with --work, packed; what it did not build is taken from ../hl1-engine-build) or site:<folder> (a site as
@@ -130,6 +132,7 @@ async function main() {
 	const ctx = {
 		data: path.resolve(data), out, results, quick, resume, expected, picks: picker(only), partial: Boolean(only),
 		rounds: Number(option('rounds', 7)), quiet: Number(option('quiet', 30)),
+		perGame: Number(option('per-game', 1)), // (maps, or level changes, played in one game: 1 is a fresh start for each)
 		lead: Object.fromEntries((option('lead') ?? '').split(',').filter(Boolean).map((one) => [one.split(':')[0], Number(one.split(':')[1])])), // (ahead, regress/scripts.mjs)
 		workers: Number(option('workers', 2)), // (browsers at work at once in the playthrough and the level changes; speed is always measured alone)
 		builds: builds.map((build) => ({ ...build, site: null })),
@@ -231,7 +234,7 @@ async function main() {
 	// (with --only, the playthrough and the level changes that it leaves out are not planned)
 	const include = (key) => !only || !/^(tour|transitions) /.test(key) || ctx.picks(key.replace(/^\S+ /, ''));
 	// (the playthrough and the level changes can say beforehand what they will do: their steps are planned, timed before or not)
-	const planned = {}, toKept = ({ key, visit }) => ({ key, kept: Boolean(cache?.has(visit)) });
+	const planned = {}, toKept = ({ key, visit, variant }) => ({ key, variant, kept: Boolean(visit && cache?.has(visit)) });
 	for (const [name, steps] of Object.entries(suiteSteps)) if (names.includes(name)) planned[name] = steps(ctx);
 	if (names.includes('tour')) planned.tour = tourSteps(ctx).map(toKept);
 	if (names.includes('transitions')) {

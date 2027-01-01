@@ -6,7 +6,10 @@ export const stepKey = (text) => text
 	.replace(/\s*\(computer \d+% busy\).*$/, '')
 	.replace(/: (?:pass|fail|warn|skip|rms [\d.]+|\d+(?: plays)?)$/, '');
 
-const KEPT = ' [kept]'; // (the times of a step whose visit to the baseline is kept from an earlier run are kept apart: it takes about half as long)
+// (a step made another way has times of its own, by a mark after its name: ' [kept]' where its visit to the baseline is kept from an earlier run, which takes about half as long, ' [shared]' for a map
+// played in a game with others)
+const KEPT = ' [kept]';
+const suffixOf = (name) => / \[\w+\]$/.exec(name)?.[0] ?? '';
 const gameOf = (key) => /^\S+ ([^/\s]+)\//.exec(key)?.[1];
 
 /**
@@ -21,13 +24,13 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 		const named = allEntries.filter((id) => new RegExp(`(^|[\\s/])${id}($|[\\s/:])`).test(key));
 		return !named.length || named.some((id) => entries.includes(id));
 	};
-	const left = new Map(Object.entries(steps).filter(([key, step]) => !key.endsWith(KEPT) && suites.includes(step.suite) && (step.suite === 'boot' || chosen(key)) && include(key)
+	const left = new Map(Object.entries(steps).filter(([key, step]) => !suffixOf(key) && suites.includes(step.suite) && (step.suite === 'boot' || chosen(key)) && include(key)
 		&& (!planned[step.suite] || key === `${step.suite} done`)).map(([key, step]) => [key, { suite: step.suite, seconds: step.seconds, name: key }]));
 	for (const [suite, listed] of Object.entries(planned)) {
 		if (!suites.includes(suite)) continue;
 		for (const step of listed) {
-			const { key, kept } = typeof step === 'string' ? { key: step } : step;
-			const name = kept ? `${key}${KEPT}` : key;
+			const { key, kept, variant } = typeof step === 'string' ? { key: step } : step;
+			const name = `${key}${variant ? ` [${variant}]` : kept ? KEPT : ''}`;
 			left.set(key, { suite, seconds: history.steps[name]?.seconds ?? null, name });
 		}
 	}
@@ -38,7 +41,7 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 	const guess = ({ suite, name }) => {
 		for (const from of [history.steps, steps]) {
 			const timed = Object.entries(from).filter(([key, step]) => step.suite === suite && key !== `${suite} done`);
-			const alike = timed.filter(([key]) => key.endsWith(KEPT) === name.endsWith(KEPT));
+			const alike = timed.filter(([key]) => suffixOf(key) === suffixOf(name));
 			const taken = mean(alike.filter(([key]) => gameOf(key) === gameOf(name))) ?? mean(alike) ?? mean(timed);
 			if (taken !== null) return taken;
 		}

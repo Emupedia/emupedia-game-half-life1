@@ -11,7 +11,7 @@ import { compareStates, withoutNoise } from '../regress/compare.mjs';
 import { steps } from '../regress/journeys.mjs';
 import { endOfGame } from '../regress/browser.mjs';
 import { NEW_MAP } from '../regress/random.mjs';
-import { ahead, attempted, beyondChance, changed, doubtful, picker, prove, recorded, reloaded, requireLoad, requireSaves, saveName, settle, stillOpen, stopped, unhurt } from '../regress/scripts.mjs';
+import { ahead, attempted, beyondChance, changed, doubtful, picker, prove, recorded, reloaded, requireLoad, requireSaves, saveName, settle, sharedGame, stillOpen, stopped, unhurt, waits, withShared, chunksOf } from '../regress/scripts.mjs';
 import { entitiesOf } from '../regress/suites.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -157,4 +157,35 @@ test('a script says so right before it begins a map, which is when the run\'s ra
 	for (const [lines, begins] of [[settle('c1a0'), 'map c1a0'], [unhurt('c1a0', 1), 'map c1a0'], [reloaded('a', 'b'), 'load a'], [changed('c1a1', 'lm'), 'changelevel2 c1a1 lm']]) {
 		assert.equal(lines[lines.indexOf(begins) - 1], NEW_MAP, begins);
 	}
+});
+
+test('maps are taken some to a game, in their order, and never across two games', () => {
+	assert.deepEqual(chunksOf([['hc', 'a'], ['hc', 'b'], ['hc', 'c'], ['op4', 'd']], 2), [{ id: 'hc', maps: ['a', 'b'] }, { id: 'hc', maps: ['c'] }, { id: 'op4', maps: ['d'] }]);
+});
+
+test('the first play of a shared game starts it, the next go on in it without the wait for the game to come up, and one spoiled starts it again', async () => {
+	const done = [];
+	const session = { start: async (url, id, { lines }) => done.push(['start', lines]), script: async (lines) => done.push(['script', lines]), news: async () => { done.push(['news']); return []; } };
+	const game = sharedGame(session, 'u', 'hc'), lines = [...waits(3), 'host_framerate 0.05', 'map a'];
+	await game.play(lines);
+	await game.play(lines);
+	game.spoil();
+	await game.play(lines);
+	assert.deepEqual(done, [['start', lines], ['news'], ['script', ['pause', 'host_framerate 0.05', 'map a']], ['start', lines]]);
+});
+
+test('what showed only in a game that had played other maps is said beside what a fresh one shows, and is not let pass', () => {
+	const result = (status, more) => ({ suite: 'tour', name: 'op4/a', build: 'new', status, detail: '', diffs: [], also: [], ...more });
+	const shared = result('fail', { diffs: [banner], also: ['memory 300 MB against 200 MB'] });
+	const [passed] = withShared([result('pass')], [shared]);
+	assert.equal(passed.status, 'warn');
+	assert.equal(passed.detail, 'only in a game that had played other maps: textures no longer loaded, memory 300 MB against 200 MB');
+	// (what both show is said once, as the fresh game says it: figures such as the memory need not be the same)
+	const both = [result('fail', { detail: 'x', diffs: [banner], also: ['memory 295 MB against 198 MB'] })];
+	assert.deepEqual(withShared(both, [shared]), both);
+	// (a stop that a fresh game has too is said by the fresh one; one it does not have is said)
+	const stop = { suite: 'transitions', name: 'op4/a to b (x)', build: 'new', status: 'fail', detail: 'does not arrive' };
+	assert.deepEqual(withShared([stop], [stop]), [stop]);
+	assert.equal(withShared([{ ...stop, status: 'pass', detail: '', diffs: [] }], [stop])[0].detail, 'only in a game that had played other maps: it stopped');
+	assert.deepEqual(withShared([result('pass')], [result('pass')]), [result('pass')]);
 });
