@@ -10,7 +10,7 @@ import path from 'node:path';
 import { compareStates, withoutNoise } from '../regress/compare.mjs';
 import { steps } from '../regress/journeys.mjs';
 import { endOfGame } from '../regress/browser.mjs';
-import { ahead, attempted, picker, recorded, requireLoad, requireSaves, saveName, settle, stopped, unhurt } from '../regress/scripts.mjs';
+import { ahead, attempted, changed, picker, recorded, reloaded, requireLoad, requireSaves, saveName, settle, stopped, unhurt } from '../regress/scripts.mjs';
 import { entitiesOf } from '../regress/suites.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -84,6 +84,13 @@ test('a build that is a frame ahead after `map` waits a frame less there, so tha
 	assert.equal(ahead({ new: 1 }, { name: 'new' }, 'hl1'), 1);
 	assert.equal(ahead({ new: 1 }, { name: 'live' }, 'hl1'), 0);
 	assert.equal(ahead({ new: 1 }, { name: 'new' }, 'hldm'), 0); // (a deathmatch map is given its time to settle before anyone joins: a frame there is nothing to make up)
+});
+
+// a load and a level change bring a map up just as `map` does, and leave the same build ahead
+test('after a saved game is loaded, and after a level change, a build that is ahead waits that much less too', () => {
+	const frames = (lines) => lines.filter((line) => line === 'wait').length;
+	assert.equal(frames(reloaded('cross', 'again', 1)), frames(reloaded('cross', 'again')) - 1);
+	assert.equal(frames(changed('c1a1', 'lm', 1)), frames(changed('c1a1', 'lm')) - 1);
 });
 
 test('what is in flight as a map is frozen is not counted among its entities: it is there or not by a frame', () => {

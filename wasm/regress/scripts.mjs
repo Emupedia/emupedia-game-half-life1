@@ -29,8 +29,14 @@ export function unhurt(map, early = 0) {
 	return lines;
 }
 
+/** The script that loads a saved game (`given`) and saves what came of it (`again`). A load brings a map up as `map` does: `early` is as for `settle`. */
+export const reloaded = (given, again, early = 0) => ['pause', CONSOLE_AWAY, `load ${given}`, ...waits(COMING - early), `save ${again}`, ...waits(5), 'pause'];
+
+/** The end of a script that goes over a level change and lets the next map, which comes up as `map`'s does, run a while. */
+export const changed = (to, landmark, early = 0) => [`changelevel2 ${to} ${landmark}`, ...waits(COMING + 30 - early)];
+
 /** The frames by which a build's maps are ahead of the baseline's (--lead=<build>:<frames>): an engine that has run more game time by the time a map is up stands that much further at every step of a
- *  script, and is made to wait that much less. A deathmatch map is given its time to settle before anyone joins, which is not a matter of frames. */
+ *  script, and is made to wait that much less each time one comes up. A deathmatch map is given its time to settle before anyone joins, which is not a matter of frames. */
 export const ahead = (lead, build, entry) => (entry === 'hldm' ? 0 : lead?.[build.name] ?? 0);
 
 /** Whether a thing is one of those asked for: all of them without `only`, a regular expression. */

@@ -12,7 +12,7 @@ import { decodeSave } from './savefile.mjs';
 import { ownArchives } from './suites.mjs';
 import { confirmed } from './cache.mjs';
 import { applyExpected } from './expected.mjs';
-import { ahead, atOnce, attempted, beyondChance, browsers, COMING, kindsOf, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
+import { ahead, atOnce, attempted, beyondChance, browsers, changed, kindsOf, recorded, requireSaves, saveName, settle, stopped, unhurt, waits } from './scripts.mjs';
 
 /** The entities of the maps that each entry's own archives hold, by entry and map. */
 async function entryLevels(data, ids) {
@@ -52,7 +52,10 @@ export const places = (lines) => lines.flatMap((line, i) => {
 const state = (diffs, suite, name, build, chance) => ({ suite, name, build: build.name, status: diffs.length ? 'fail' : 'pass', detail: summarise(diffs), diffs, chance });
 
 async function crossing(ctx, pool, id, { from, to, landmark }, name) {
-	const script = (build) => [...unhurt(from, ahead(ctx.lead, build, id)), 'impulse 101', ...waits(10), `changelevel2 ${to} ${landmark}`, ...waits(COMING + 30)];
+	const script = (build) => {
+		const early = ahead(ctx.lead, build, id);
+		return [...unhurt(from, early), 'impulse 101', ...waits(10), ...changed(to, landmark, early)];
+	};
 	const arrive = (build, seed) => attempted(async () => {
 		const made = await run(pool, ctx, build, id, script(build), 'journey', seed);
 		const there = made.lines.some((line) => new RegExp(`Spawn Server: ${to}\\b`, 'i').test(line));

@@ -11,7 +11,7 @@ import { keepPicture, sleep } from './browser.mjs';
 import { compareStates, resourceDiffs, summarise, withoutNoise } from './compare.mjs';
 import { modelsIn, texturesIn } from './consolelists.mjs';
 import { decodeSave } from './savefile.mjs';
-import { ahead, atOnce, attempted, between, browsers, CHANCE, COMING, complaint, CONSOLE_AWAY, kindsOf, marked, ofTheGame, recorded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
+import { ahead, atOnce, attempted, between, browsers, CHANCE, complaint, kindsOf, marked, ofTheGame, recorded, reloaded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
 
 const SIDES = ['ahead', 'right', 'behind', 'left'];
 // from a paused game to a paused game, a quarter turn further (unpausing takes a few frames to reach the game: a turn pressed before is lost)
@@ -48,11 +48,11 @@ async function visit(session, url, id, map, early) {
 }
 
 // the state after loading a saved game: the same file and the same steps in each build
-async function loaded(session, save, map) {
+async function loaded(session, save, map, early) {
 	const given = saveName('cross'), again = saveName('again');
 	await session.write(`/rodir/${session.folder}/save/${given}.sav`, save);
 	await session.news();
-	await session.script(['pause', CONSOLE_AWAY, `load ${given}`, ...waits(COMING), `save ${again}`, ...waits(5), 'pause'], { timeout: 90000 });
+	await session.script(reloaded(given, again, early), { timeout: 90000 });
 	await sleep(300);
 	const lines = await session.news();
 	requireLoad(lines, map);
@@ -64,10 +64,11 @@ async function tourMap(ctx, pool, id, map) {
 	const name = `${id}/${map}`;
 	// the visit, and then in the same game what it makes of a saved game: the baseline's, the same file and the same steps for each build
 	const live = (build, save, seed = 0) => pool.use(build, async (session) => {
-		const seen = await visit(session, ctx.url(build), id, map, ahead(ctx.lead, build, id));
+		const early = ahead(ctx.lead, build, id);
+		const seen = await visit(session, ctx.url(build), id, map, early);
 		// (a saved game that the game itself cannot go on with is said for the load alone: what was seen of the map still stands)
 		try {
-			seen.loaded = await loaded(session, save ?? seen.save, map);
+			seen.loaded = await loaded(session, save ?? seen.save, map, early);
 		} catch (error) {
 			if (build === ctx.baseline && !ofTheGame(error)) throw error;
 			seen.loadError = error.message;
