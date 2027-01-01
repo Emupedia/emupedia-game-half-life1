@@ -173,6 +173,9 @@ desktop).
 - `engine-web-vsync.patch` puts no limit of the engine's own on the frames under vsync (`engine/common/host.c`). Upstream limits them all the same, to 1000 a second alone and 200 in a match, for a driver
   that ignores vsync. In a page the browser calls the frames at the display's own rate: the match's limit skipped every other frame on a display faster than 200 Hz, and a skipped frame is waited for in a
   loop that holds the page, for ever under a clock that stands still. `node wasm/guards-check.mjs` (`pace`) counts one drawn frame for each call of the browser.
+- `engine-local-no-download-check.patch` looks for no half-downloaded files of the engine's own server (`engine/client/cl_custom.c`). Upstream (`d33f27c8`) looks for each file a map lists in the downloads
+  folder as it totals what the map needs, and does not leave out the local server, from which nothing is downloaded. Each look walks every search path, which in a page is a call into JavaScript: a map took
+  a fifth longer to load.
 - `ref-soft-studio-skin-count.patch` declares the count of a model's skins in the software renderer, which upstream's bounds checks use without declaring (FWGS/xash3d-fwgs `452a60bd`): the renderer does not compile
   otherwise. Upstream builds it only when asked (`--enable-soft`, which `build.mjs` passes), so it is not noticed there.
 - `ref-webgl-vbo-default.patch` makes VBO the default in WebGL (`gl_vbo` 1; a player who unticks Use VBO keeps that, in `opengl.cfg`). The engine's own description of the setting, "known to be glitchy", dates from 2022,

@@ -1,0 +1,18 @@
+Before a map is played the engine totals what the server's files weigh, and upstream (d33f27c8) looks for a half-downloaded copy of each in the downloads folder: a walk of every search path a file.
+For the local server too, from which nothing is ever downloaded. In a page each look is a call into JavaScript: a map took a fifth longer to load. The local server is answered first, as the check of a
+single file (CL_CheckFile) already does.
+
+diff --git a/engine/client/cl_custom.c b/engine/client/cl_custom.c
+index a5e8dc87..b7e90bfb 100644
+--- a/engine/client/cl_custom.c
++++ b/engine/client/cl_custom.c
+@@ -40,7 +40,8 @@ qboolean CL_HasResourceFile( const resource_t *pResource, const char *filepath )
+ {
+ 	char cachepath[MAX_SYSPATH];
+ 
+-	if( !COM_IsSafeFileToDownload( filepath ))
++	// nothing is ever downloaded from the server of this process, so there is nothing half-downloaded to look for, and each look walks every search path
++	if( Host_IsLocalClient() || !COM_IsSafeFileToDownload( filepath ))
+ 		return FS_FileExists( filepath, false );
+ 
+ 	// only the download cache is ours to verify and refetch, whatever the game itself provides is none of the server's business

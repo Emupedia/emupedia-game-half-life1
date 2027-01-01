@@ -233,6 +233,21 @@ test('in the browser the engine puts no limit of its own on the frames under vsy
 	assert.match(calc, /if\( gl_vsync\.value \)\s*fps = FPS_UNDER_VSYNC\( max_fps \);/);
 });
 
+// upstream looks for a half-downloaded copy of each file a map lists, in the downloads folder, which walks every search path; for the local server's own files too, from which nothing is ever
+// downloaded. In a page each look is a call into JavaScript, and it made a map load a fifth slower
+test('the engine looks for no half-downloaded files of its own server', () => {
+	const tree = tempFolder('hl-local-'), root = path.join(wasm, '..'), file = 'engine/client/cl_custom.c';
+	fs.mkdirSync(path.join(tree, 'engine/client'), { recursive: true });
+	fs.copyFileSync(path.join(root, file), path.join(tree, file));
+	const patches = path.join(wasm, 'recipe/patches');
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => fs.readFileSync(path.join(patches, name), 'utf8').includes(`+++ b/${file}`))) execFileSync('git', ['apply', '-p1', `--include=${file}`, path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const source = fs.readFileSync(path.join(tree, file), 'utf8').replace(/\r\n/g, '\n');
+	const has = source.slice(source.indexOf('qboolean CL_HasResourceFile('), source.indexOf('qboolean CL_CheckFile('));
+	// the local server is answered before the downloads folder is asked about
+	assert.match(has, /if\( Host_IsLocalClient\(\s*\) \|\| !COM_IsSafeFileToDownload\( filepath \)\)\s*return FS_FileExists\( filepath, false \);/);
+	assert.ok(has.indexOf('Host_IsLocalClient') < has.indexOf('COM_DownloadCachePath'));
+});
+
 // a picture that starts left of the screen (a drifting glow of the title, a tile of the background) was drawn as wide as before from what was left of it: stretched sideways
 test('the software renderer narrows what starts left of the screen, a picture or a fill, and does not stretch it', () => {
 	const tree = tempFolder('hl-clip-'), root = path.join(wasm, '..');
