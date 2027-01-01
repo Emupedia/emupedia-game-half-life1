@@ -4,11 +4,13 @@ The VBO path (gl_vbo 1) is what every player of the page draws with. What the en
 - Marks made before the buffers were built (VBO switched on in a running game) disappeared: they are put in when the buffers are built.
 - The buffers are drawn with the map's own fog density. Their draw set the colour only, and took what the last pass left, which is half of it after a detail pass.
 - The buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way.
+- In fog the ordinary path lays a plain grey detail pass over a surface that has none, to fog it in three passes. The engine's buffers asked for it too, over surfaces that they fog once, in full: under water
+  the walls came out far paler with VBO than without. A surface of the buffers takes no such pass.
 
 It goes on top of ref-webgl-vbo-overbright.patch.  Apply it to the engine source of this repository.
 
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 9eea709..f93c7d6 100644
+index 9eea709..9dbda90 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -2246,7 +2246,7 @@ void R_GenerateVBO( void )
@@ -72,4 +74,16 @@ index 9eea709..f93c7d6 100644
 +
  	if( !surf->polys )
  		return true;
+ 
+@@ -3475,8 +3498,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+ 			(( r_vbo_detail.value == 1 && buildlightmap ) ||
+ 			( r_vbo_detail.value == 2 && glConfig.max_texture_units > 2 && glConfig.max_texture_coords > 2 ));
+ 
+-		// keep the regular pass when VBO cannot draw the detail texture
+-		if( !vbo_detail_pass )
++		// keep the regular pass when VBO cannot draw the detail texture. Not the plain one that the ordinary path lays over a surface that has none in fog, to fog it in three passes: the
++		// buffers fog it once, in full
++		if( !vbo_detail_pass && t->dt_texturenum )
+ 			R_RenderDetailsForSurface( surf, t );
+ 	}
  

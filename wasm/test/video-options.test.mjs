@@ -153,3 +153,12 @@ test('in WebGL a surface with a detail texture is drawn the ordinary way, and th
 	assert.match(surfaces, /#if XASH_WEBGL\n\t\/\/[^\n]*\n\tif\( r_detailtextures\.value && surf->texinfo != NULL && R_TextureAnimation\( surf \)->dt_texturenum \)\n\t\treturn false;\n#endif/);
 	assert.match(surfaces, /equal != !!FBitSet\( fa->flags, SURF_TRANSPARENT \)/);
 });
+
+// in fog the ordinary path lays a plain grey detail pass over a surface that has none, to fog it in three passes. The buffers fog a surface once, in full: a surface of theirs takes no such pass
+test('in fog the buffers\' surfaces take no plain detail pass over them', () => {
+	const { surfaces } = fixedRenderer();
+	const from = surfaces.indexOf('qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )\n{');
+	const add = surfaces.slice(from, surfaces.indexOf('\n}\n', from));
+	assert.match(add, /if\( !vbo_detail_pass && t->dt_texturenum \)\n\t\t\tR_RenderDetailsForSurface\( surf, t \);/);
+	assert.equal(count(add, /R_RenderDetailsForSurface\(/g), 1, add.slice(0, 200));
+});

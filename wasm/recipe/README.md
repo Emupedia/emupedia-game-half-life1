@@ -167,7 +167,8 @@ desktop).
   texture unit, are in the engine). This engine keeps every cut-out surface out of the buffers (`e7fa45d5`), which doubled the draws of a view through grates, so they are taken back in, and one with a bullet mark is drawn
   the ordinary way while it has it (the buffers' decals are not cut, and a mark was painted across the holes of a grate); marks made before VBO was switched on disappeared; the buffers' draw set the fog's colour but not its density, which could be half of the map's;
   and the buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way (the game data has no detail
-  textures; a mod may). One difference is left, and meant: under water the buffers lay the fog once, where the path without them draws three passes that each have some of it and only comes near its colour. With
+  textures; a mod may). In fog the engine's buffers asked for the plain grey detail pass that the ordinary path lays over a surface without a detail texture, to fog it in three passes, over surfaces that
+  they fog once, in full: the walls under water came out far paler with VBO, and they take no such pass. One difference is left, and meant: under water the buffers lay the fog once, where the path without them draws three passes that each have some of it and only comes near its colour. With
   fog off the two draw the same picture; in the fog they differ by about 3 of 255.
 - `engine-web-vsync.patch` puts no limit of the engine's own on the frames under vsync (`engine/common/host.c`). Upstream limits them all the same, to 1000 a second alone and 200 in a match, for a driver
   that ignores vsync. In a page the browser calls the frames at the display's own rate: the match's limit skipped every other frame on a display faster than 200 Hz, and a skipped frame is waited for in a
