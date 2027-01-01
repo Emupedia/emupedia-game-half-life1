@@ -1,0 +1,41 @@
+Upstream holds the frames to a limit under vsync too (1000 a second alone, 200 in a match), for a driver that ignores vsync. In a page the browser calls the frames at the display's own rate:
+the limit of a match skipped every other frame on a display faster than 200 Hz, and a skipped frame is waited for in a loop that holds the page. With a clock that stands still, as the regression checks
+hold it, every frame looked too early and the loop never ended. In a page vsync is limit enough, as it was.
+
+diff --git a/engine/common/host.c b/engine/common/host.c
+index 235b34b3..687cc56d 100644
+--- a/engine/common/host.c
++++ b/engine/common/host.c
+@@ -490,6 +490,14 @@ static void Host_GetCommands( void )
+ 	}
+ }
+ 
++#if XASH_EMSCRIPTEN
++// in a page the browser calls the frames at the display's own rate, which is the limit that vsync asks for. One of the engine's on top of it skips frames on a display faster than that limit,
++// and waits for the next in a loop that holds the page (for ever, where the clock stands still)
++#define FPS_UNDER_VSYNC( limit ) 0.0
++#else
++#define FPS_UNDER_VSYNC( limit ) ( limit )
++#endif
++
+ /*
+ ===================
+ Host_CalcFPS
+@@ -514,7 +522,7 @@ static double Host_CalcFPS( void )
+ 	{
+ 		// vsync is expected to limit the framerate, but some drivers
+ 		// ignore it, so never let the game run completely unlimited
+-		fps = gl_vsync.value ? MAX_FPS_HARD : host_maxfps.value;
++		fps = gl_vsync.value ? FPS_UNDER_VSYNC( MAX_FPS_HARD ) : host_maxfps.value;
+ 	}
+ 	else if( !SV_Active() && COM_IsGoldSrcProtocol( CL_Protocol( )) && cls.state != ca_disconnected && cls.state < ca_validate )
+ 	{
+@@ -525,7 +533,7 @@ static double Host_CalcFPS( void )
+ 		const double max_fps = fps_override.value ? MAX_FPS_HARD : MAX_FPS_SOFT;
+ 
+ 		if( gl_vsync.value )
+-			fps = max_fps;
++			fps = FPS_UNDER_VSYNC( max_fps );
+ 		else
+ 		{
+ 			fps = host_maxfps.value;

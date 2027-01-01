@@ -218,6 +218,21 @@ test('in the browser the engine runs by the frame loop of the page, and needs ne
 	assert.doesNotMatch(read('filesystem', 'io.c'), /EM_ASYNC_JS/);
 });
 
+// upstream holds the frames to a limit under vsync too, for a driver that ignores vsync. In a page the browser calls the frames at the display's own rate: the limit skipped frames on a display faster
+// than it, and waited for the next in a loop that holds the page, for ever under a clock that stands still
+test('in the browser the engine puts no limit of its own on the frames under vsync', () => {
+	const tree = tempFolder('hl-vsync-'), root = path.join(wasm, '..');
+	fs.mkdirSync(path.join(tree, 'engine/common'), { recursive: true });
+	fs.copyFileSync(path.join(root, 'engine/common/host.c'), path.join(tree, 'engine/common/host.c'));
+	const patches = path.join(wasm, 'recipe/patches');
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => fs.readFileSync(path.join(patches, name), 'utf8').includes('+++ b/engine/common/host.c'))) execFileSync('git', ['apply', '-p1', '--include=engine/common/host.c', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const host = fs.readFileSync(path.join(tree, 'engine/common/host.c'), 'utf8').replace(/\r\n/g, '\n');
+	assert.match(host, /#if XASH_EMSCRIPTEN\n(\/\/[^\n]*\n)*#define FPS_UNDER_VSYNC\( limit \) 0\.0\n#else\n#define FPS_UNDER_VSYNC\( limit \) \( limit \)\n#endif/);
+	const calc = host.slice(host.indexOf('static double Host_CalcFPS( void )'), host.indexOf('static qboolean Host_Autosleep'));
+	assert.match(calc, /fps = gl_vsync\.value \? FPS_UNDER_VSYNC\( MAX_FPS_HARD \) : host_maxfps\.value;/);
+	assert.match(calc, /if\( gl_vsync\.value \)\s*fps = FPS_UNDER_VSYNC\( max_fps \);/);
+});
+
 // a picture that starts left of the screen (a drifting glow of the title, a tile of the background) was drawn as wide as before from what was left of it: stretched sideways
 test('the software renderer narrows what starts left of the screen, a picture or a fill, and does not stretch it', () => {
 	const tree = tempFolder('hl-clip-'), root = path.join(wasm, '..');

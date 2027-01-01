@@ -13,6 +13,7 @@
 //             only the one it starts on), and no file is missing but those that known-missing.json says its data has not got
 //   layout    an entry lay over another; the bar of a download lay over the entries, was off the middle of the page; the entries, and the sizes said beside them, changed after the page was first drawn
 //   limit     a frame rate chosen in the game bar was not held to
+//   pace      under vsync the engine held the browser's frames to a limit of its own: every other frame skipped on a fast display, and for ever under a clock that stands still
 //   reload    the software renderer froze the page when a map that had been shot at was loaded again
 //   cast      the software renderer tinted dim places of the world green
 //   bots      the bots of Deathmatch, added as the map came up, were refused ("Server use invalid protocol")
@@ -313,6 +314,21 @@ await guard('limit: frame rate', { freeze: false }, async (session) => {
 	await sleep(5000);
 	const got = await frames(session);
 	check('limit: with 30 pictures a second chosen, no more are drawn', got > 10 && got <= 33, `${got} pictures a second`);
+});
+
+// ---- under vsync the browser's pace is the only limit: the engine draws in every frame that the browser calls it for. Deathmatch, whose limit under vsync was 200 a second, on a browser that calls
+// faster than that (its own limit and the display's are switched off). Each wait of the console passes one drawn frame
+await guard('pace: under vsync', { uncapped: true, freeze: false }, async (session) => {
+	await session.chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__passes = 0; window.__marks = {};
+		const call = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (callback) => call((t) => { if (callback.name === 'MainLoop_runner') window.__passes++; callback(t); });
+		const say = console.log.bind(console); console.log = (...words) => { const mark = /pace-(from|to)/.exec(words.join(' '))?.[1]; if (mark) window.__marks[mark] = [window.__passes, performance.now()]; say(...words); };` });
+	await session.start(server.url, 'hldm', { timeout: 420000 });
+	await sleep(3000);
+	await session.script(['echo pace-from', ...waits(600), 'echo pace-to'], { timeout: 90000 });
+	const { from, to } = await session.chrome.evaluate('window.__marks');
+	const passes = to[0] - from[0], rate = passes * 1000 / (to[1] - from[1]);
+	check('pace: under vsync the engine draws in every frame that the browser calls it for', passes > 0 && passes < 600 * 1.1, `${passes} calls for 600 frames drawn, at ${rate.toFixed(0)} calls a second`);
+	if (verbose || rate < 220) console.log(`${stamp()}      (the browser called ${rate.toFixed(0)} times a second: a limit of 200 shows only above that)`);
 });
 
 // ---- the software renderer, a map shot at and loaded again, twice
