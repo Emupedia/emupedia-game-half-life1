@@ -15,18 +15,23 @@ export const serious = (line) => /Host_Error|Sys_Error|Aborted|out of memory|bad
 // a map, and a saved game, take frames to come up before anything can be done with them
 export const COMING = 60;
 
-/** The start of a script that begins a game: the entry's own map is let come up first, and from then every frame is the same length. (`pause` turns the pause on and off: there is no unpause.) */
-export const settle = (map) => [...waits(100), 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(COMING)];
+/** The start of a script that begins a game: the entry's own map is let come up first, and from then every frame is the same length. (`pause` turns the pause on and off: there is no unpause.)
+ *  `early`: the frames that this build is ahead of the baseline after `map` (ahead, below). */
+export const settle = (map, early = 0) => [...waits(100), 'host_framerate 0.05', 'sv_cheats 1', CONSOLE_AWAY, `map ${map}`, ...waits(COMING - early)];
 
 // frames after `map` at which there is a player to give god mode to
 const SPAWNED = 15;
 
 /** `settle`, with god mode on as soon as the map's player is there: who is shot while a map comes up is chance, and a dead player cannot be saved. */
-export function unhurt(map) {
-	const lines = settle(map);
-	lines.splice(lines.length - COMING + SPAWNED, 0, 'god');
+export function unhurt(map, early = 0) {
+	const lines = settle(map, early);
+	lines.splice(lines.length - (COMING - early) + SPAWNED - early, 0, 'god');
 	return lines;
 }
+
+/** The frames by which a build's maps are ahead of the baseline's (--lead=<build>:<frames>): an engine that has run more game time by the time a map is up stands that much further at every step of a
+ *  script, and is made to wait that much less. A deathmatch map is given its time to settle before anyone joins, which is not a matter of frames. */
+export const ahead = (lead, build, entry) => (entry === 'hldm' ? 0 : lead?.[build.name] ?? 0);
 
 /** Whether a thing is one of those asked for: all of them without `only`, a regular expression. */
 export function picker(only) {

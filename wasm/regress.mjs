@@ -3,7 +3,7 @@
 // players. It needs the game data, a graphics card and a computer doing little else, and takes hours; it is not part of `node --test`.
 //
 //   node wasm/regress.mjs --data=<the game data folder> --build=<name>=<source> --build=<name>=<source> ... [--out=<folder>] [--suites=static,boot,maps,determinism,saves,speed,sound,checks,guards]
-//                         [--entries=hc,uplink,dayone,hl1,opfor] [--maps=<n>] [--only=<regular expression>] [--rounds=7] [--quiet=30] [--quick] [--resume] [--expected=<rules.json>]
+//                         [--entries=hc,uplink,dayone,hl1,opfor] [--lead=<build>:<frames>] [--maps=<n>] [--only=<regular expression>] [--rounds=7] [--quiet=30] [--quick] [--resume] [--expected=<rules.json>]
 //                         [--timings=<file>] [--workers=2] [--cache=<folder>] [--no-cache] [--verify=0.1]
 //
 // What the baseline did on each map of the playthrough and each level change is kept (--cache, by default regress/baseline in the engine's work folder, about 2 GB) and used again by a run against the
@@ -17,6 +17,7 @@
 //
 // --quick takes two maps of each entry and leaves out the slow suites. --resume goes on with a stopped run in the same --out folder. --expected names the differences that are meant, each with its reason.
 // --only holds the tour and the transitions to the maps and level changes whose names match (`hl1/c2a2d`, `hl1/c2a2d to c2a2e (c2a2dc2a2e)`), to look at what a run found once more.
+// --lead says by how many frames a build's maps are ahead of the baseline's after `map` (new:1): the playthrough and the level changes make that build wait that much less there.
 //
 // A source is rev:<commit> (the docs/ of that commit), work:<folder> (a folder that build.mjs wrote into with --work, packed; what it did not build is taken from ../hl1-engine-build) or site:<folder> (a site as
 // it is, such as docs). The first build is the baseline. --maps takes only the first n maps of each entry (for a quick look). The report is <out>/report.md, with results.json, the pictures that differ and
@@ -129,6 +130,7 @@ async function main() {
 	const ctx = {
 		data: path.resolve(data), out, results, quick, resume, expected, picks: picker(only), partial: Boolean(only),
 		rounds: Number(option('rounds', 7)), quiet: Number(option('quiet', 30)),
+		lead: Object.fromEntries((option('lead') ?? '').split(',').filter(Boolean).map((one) => [one.split(':')[0], Number(one.split(':')[1])])), // (ahead, regress/scripts.mjs)
 		workers: Number(option('workers', 2)), // (browsers at work at once in the playthrough and the level changes; speed is always measured alone)
 		builds: builds.map((build) => ({ ...build, site: null })),
 		add(result) {

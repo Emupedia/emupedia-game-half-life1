@@ -11,7 +11,7 @@ import { keepPicture, sleep } from './browser.mjs';
 import { compareStates, resourceDiffs, summarise, withoutNoise } from './compare.mjs';
 import { modelsIn, texturesIn } from './consolelists.mjs';
 import { decodeSave } from './savefile.mjs';
-import { atOnce, attempted, between, browsers, CHANCE, COMING, complaint, CONSOLE_AWAY, kindsOf, marked, ofTheGame, recorded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
+import { ahead, atOnce, attempted, between, browsers, CHANCE, COMING, complaint, CONSOLE_AWAY, kindsOf, marked, ofTheGame, recorded, requireLoad, requireSaves, saveName, serious, stillOpen, stopped, unhurt, waits } from './scripts.mjs';
 
 const SIDES = ['ahead', 'right', 'behind', 'left'];
 // from a paused game to a paused game, a quarter turn further (unpausing takes a few frames to reach the game: a turn pressed before is lost)
@@ -34,9 +34,9 @@ async function look(session) {
 	return views;
 }
 
-async function visit(session, url, id, map) {
+async function visit(session, url, id, map, early) {
 	const name = saveName('tour');
-	await session.start(url, id, { lines: [...unhurt(map), `save ${name}`, ...waits(5), ...marked('models', 'modellist'), ...marked('textures', 'texturelist'), 'pause'] });
+	await session.start(url, id, { lines: [...unhurt(map, early), `save ${name}`, ...waits(5), ...marked('models', 'modellist'), ...marked('textures', 'texturelist'), 'pause'] });
 	await sleep(500);
 	const lines = await session.log();
 	requireSaves(lines);
@@ -64,7 +64,7 @@ async function tourMap(ctx, pool, id, map) {
 	const name = `${id}/${map}`;
 	// the visit, and then in the same game what it makes of a saved game: the baseline's, the same file and the same steps for each build
 	const live = (build, save, seed = 0) => pool.use(build, async (session) => {
-		const seen = await visit(session, ctx.url(build), id, map);
+		const seen = await visit(session, ctx.url(build), id, map, ahead(ctx.lead, build, id));
 		// (a saved game that the game itself cannot go on with is said for the load alone: what was seen of the map still stands)
 		try {
 			seen.loaded = await loaded(session, save ?? seen.save, map);
@@ -157,7 +157,7 @@ async function tourMap(ctx, pool, id, map) {
 async function softMap(ctx, pool, id, map) {
 	const name = `${id}/${map} (software renderer)`;
 	const viewsAt = (build, seed = 0) => pool.use(build, async (session) => {
-		await session.start(ctx.url(build), id, { lines: [...unhurt(map), 'pause'] });
+		await session.start(ctx.url(build), id, { lines: [...unhurt(map, ahead(ctx.lead, build, id)), 'pause'] });
 		await sleep(500);
 		if (await session.cvarText('r_refdll_loaded') !== 'soft') throw new Error('the software renderer did not start');
 		return look(session);

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { compareStates, withoutNoise } from '../regress/compare.mjs';
 import { steps } from '../regress/journeys.mjs';
 import { endOfGame } from '../regress/browser.mjs';
-import { attempted, picker, recorded, requireLoad, requireSaves, saveName, settle, stopped, unhurt } from '../regress/scripts.mjs';
+import { ahead, attempted, picker, recorded, requireLoad, requireSaves, saveName, settle, stopped, unhurt } from '../regress/scripts.mjs';
 import { entitiesOf } from '../regress/suites.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -73,6 +73,17 @@ test('a map comes up with god mode on as soon as its player is there, and takes 
 	const lines = unhurt('c1a0'), plain = settle('c1a0');
 	assert.equal(lines.indexOf('god') - lines.indexOf('map c1a0'), 16);
 	assert.deepEqual(lines.filter((line) => line !== 'god'), plain);
+});
+
+// an engine that starts its maps with more game time gone than the baseline's is that many frames ahead of it at every step that follows
+test('a build that is a frame ahead after `map` waits a frame less there, so that both stand at the same game time', () => {
+	const after = (lines) => lines.length - 1 - lines.indexOf('map c1a0'), god = (lines) => lines.indexOf('god') - lines.indexOf('map c1a0');
+	assert.equal(after(settle('c1a0', 1)), after(settle('c1a0')) - 1);
+	assert.equal(after(unhurt('c1a0', 1)), after(unhurt('c1a0')) - 1);
+	assert.equal(god(unhurt('c1a0', 1)), god(unhurt('c1a0')) - 1);
+	assert.equal(ahead({ new: 1 }, { name: 'new' }, 'hl1'), 1);
+	assert.equal(ahead({ new: 1 }, { name: 'live' }, 'hl1'), 0);
+	assert.equal(ahead({ new: 1 }, { name: 'new' }, 'hldm'), 0); // (a deathmatch map is given its time to settle before anyone joins: a frame there is nothing to make up)
 });
 
 test('what is in flight as a map is frozen is not counted among its entities: it is there or not by a frame', () => {
