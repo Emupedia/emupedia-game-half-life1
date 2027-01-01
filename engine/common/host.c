@@ -1194,6 +1194,16 @@ static void Sys_Quit_f( void )
 	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
 }
 
+#if XASH_EMSCRIPTEN
+static void Host_MainLoop( void *userdata )
+{
+	double *poldtime = (double *)userdata;
+	double newtime = Platform_DoubleTime();
+	COM_Frame( newtime - *poldtime );
+	*poldtime = newtime;
+}
+#endif
+
 /*
 =================
 Host_Main
@@ -1374,19 +1384,20 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
 	// initialization is done, startup splash can be hidden with the next frames
 	PS4_AllowHideSplash( );
 #endif
+#if !XASH_EMSCRIPTEN
 	// main window message loop
-#if XASH_EMSCRIPTEN
-	EM_ASM( { Module.callbacks?.gameReady?.() } );
-#endif
 	while( host.status != HOST_CRASHED )
 	{
-#if XASH_EMSCRIPTEN
-		emscripten_sleep(0);
-#endif
 		double newtime = Platform_DoubleTime();
 		COM_Frame( newtime - oldtime );
 		oldtime = newtime;
 	}
+#else // XASH_EMSCRIPTEN
+	// the browser calls each frame: the engine needs no JSPI or Asyncify
+	EM_ASM( { Module.callbacks?.gameReady?.() } );
+	emscripten_set_main_loop_arg( Host_MainLoop, &oldtime, 0, false );
+#endif // XASH_EMSCRIPTEN
+
 	return 0;
 }
 

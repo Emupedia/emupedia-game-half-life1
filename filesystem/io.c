@@ -61,11 +61,11 @@ static void FS_CustomFree( void *data )
 
 #if XASH_EMSCRIPTEN
 // The page (Module.callbacks.fsSyncRequired) persists the reported path in
-// IDBFS and may return a promise. The engine stays suspended until it
-// settles. op is "write", "delete" or "rename" (oldPath set). Paths are the
-// ones passed to the OS (relative to the basedir); the page resolves them.
-EM_ASYNC_JS(void, do_sync, (const char *path, const char *op, const char *oldPath), {
-  await Module.callbacks?.fsSyncRequired?.({
+// IDBFS. The engine does not wait for it. op is "write", "delete" or "rename"
+// (oldPath set). Paths are the ones passed to the OS (relative to the
+// basedir); the page resolves them.
+EM_JS(void, do_sync, (const char *path, const char *op, const char *oldPath), {
+  Module.callbacks?.fsSyncRequired?.({
     path: UTF8ToString(path),
     op: UTF8ToString(op),
     oldPath: oldPath ? UTF8ToString(oldPath) : undefined
