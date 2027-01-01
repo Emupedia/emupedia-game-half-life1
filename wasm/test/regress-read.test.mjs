@@ -27,6 +27,17 @@ test('a map\'s entities are read from its file', () => {
 	assert.throws(() => entitiesOfBsp(Buffer.from('not a map at all, much too short')), /not a map/);
 });
 
+// Blue Shift's map files have their first two parts the other way round: the planes are where the entities' text is in the others
+test('the entities of a map file whose first two parts are the other way round are read', () => {
+	const head = Buffer.alloc(4 + 15 * 8), planes = Buffer.alloc(40, 1), body = Buffer.from(`${change('b', 'm')}\0`, 'latin1');
+	head.writeInt32LE(30, 0);
+	head.writeInt32LE(head.length, 4);
+	head.writeInt32LE(planes.length, 8);
+	head.writeInt32LE(head.length + planes.length, 12);
+	head.writeInt32LE(body.length, 16);
+	assert.deepEqual(entitiesOfBsp(Buffer.concat([head, planes, body])).map((e) => e.classname), ['trigger_changelevel']);
+});
+
 test('the level changes of a set of maps, each once, in the small letters of the maps, with those that lead nowhere told apart', () => {
 	const maps = new Map([
 		['a', entitiesOfBsp(bsp(change('B', 'm1') + change('b', 'm1') + change('nowhere', 'x')))],

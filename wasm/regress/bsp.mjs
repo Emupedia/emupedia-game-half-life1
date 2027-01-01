@@ -1,11 +1,13 @@
-// The level changes that maps define. A map file (version 30) begins with its version and where each of its fifteen parts lies; the first part is the text of its entities.
+// The level changes that maps define. A map file (version 30) begins with its version and where each of its fifteen parts lies; the first part is the text of its entities, except in
+// Blue Shift's files, where the first two parts are the other way round.
 
 /** A map's entities as objects of their keys. */
 export function entitiesOfBsp(bytes) {
 	const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	if (file.length < 124 || file.readInt32LE(0) !== 30) throw new Error('this is not a map file');
-	const at = file.readInt32LE(4), length = file.readInt32LE(8);
-	const text = file.toString('latin1', at, at + length);
+	const part = (n) => file.toString('latin1', file.readInt32LE(4 + n * 8), file.readInt32LE(4 + n * 8) + file.readInt32LE(8 + n * 8));
+	let text = part(0);
+	if (!/^\s*\{\s*"/.test(text)) text = part(1);
 	const entities = [];
 	for (const [, body] of text.matchAll(/\{((?:\s*"[^"]*"\s*"[^"]*")*)\s*\}/g)) {
 		entities.push(Object.fromEntries([...body.matchAll(/"([^"]*)"\s*"([^"]*)"/g)].map(([, key, value]) => [key, value])));
