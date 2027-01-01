@@ -72,11 +72,13 @@ Outputs: `out/run1` (xash3d-fwgs), `out/hlsdk-cs16-run1` (hlsdk-portable and cs1
 
 ## The site's engine (`wasm/build.mjs engine`)
 
-What is above is the record of how the published 1.2.2 package was built. The site's engine is a newer one, and it is this repository's own tree: the branch `yohimik/merged` of github `ludufre/xash3d-fwgs` at
-`c2f2ffca` (2026-06-21), which is the browser commits of its author on Xash3D FWGS `cc388914`, merged into this repository, with one fix that the branch had lost on the way (`filesystem/sys.c`: the engine
-stays in the folder that the page put it in; without it every game shuts down as it starts). Its main menu has no Custom game button: the menu hides it where the engine cannot start itself again, which a
-page's cannot (on the engine before, choosing it shut the game down and left the page as it was). Its submodules that changed from 1.2.2: `3rdparty/mainui` `0659b939` → `a0c8b85c` (with `miniutl` `048a416f`),
-`extras/xash-extras` `0c83a63d` → `9f5b0179`, `MultiEmulator` → `e369abc2`, `libbacktrace` → `b9e40069`; mbedTLS, new in it, is left out of the build (`--disable-mbedtls`: the engine's HTTPS is for a desktop).
+What is above is the record of how the published 1.2.2 package was built. The site's engine is a newer one, and it is this repository's own tree: Xash3D FWGS `c4107169` (2026-12-30), with the browser commits
+of github `ololoken/xash3d-fwgs` (its master at `207430fc`, the same line of browser work as the branches the page ran before) merged in. Two things of ours go on top. That layer runs the engine in a blocking
+loop with JSPI, which not every browser has: the port keeps the browser's frame loop (`emscripten_set_main_loop`) and tells the page of a written file without waiting for it. And one fix that the layer lacks
+(`filesystem/sys.c`: the engine stays in the folder that the page put it in; without it every game shuts down as it starts). Its main menu has no Custom game button: the menu hides it where the engine cannot
+start itself again, which a page's cannot. Its submodules that changed from 1.2.2: `3rdparty/mainui` `0659b939` → `a247761a` (with `miniutl` `261460a7`), `extras/xash-extras` `0c83a63d` → `f1d05ec1`,
+`MultiEmulator` → `e369abc2`, `libbacktrace` → `0b9b49cf`, and `mpg123` `20c59b07`, new in it, which plays the MP3 files; mbedTLS is left out of the build (`--disable-mbedtls`: the engine's HTTPS is for a
+desktop).
 `xash.wasm`, `raw.js`, the renderers, the menu, the file system and `extras.pk3` are all of one build, of that tree with the patches of `patches/`, applied in the order of their names:
 
 - `engine-cvar-export.patch` adds `Wasm_CvarValue(name)` to `engine/common/cvar.c`, exported like `Cmd_ExecuteString`: the value of a cvar (`Cvar_VariableValue`, which answers 0 for one that does not exist). The page reads
@@ -161,13 +163,14 @@ page's cannot (on the engine before, choosing it shut the game down and left the
   first mode's lightmaps have their gamma applied after the scale: brighter), so WebGL draws it, with the constant as the current colour. `node wasm/video-options-check.mjs`
   compares the picture with VBO and without, pixel for pixel. What VBO is for: a view down a corridor of Hazard Course is about 1,200 draws of a few triangles each without it and about 130 with it, and the frame rate
   there follows the number of draws.
-- `ref-webgl-vbo-upstream-fixes.patch` (on top of the overbright patch) is what was wrong with VBO besides. The engine project's fixes made after this copy of the engine (FWGS/xash3d-fwgs `c7768c48`,
-  `bc7e87d6`, `f7a73666`, `ed2239e6`, `ec47aad9`): surfaces could vanish in the light of the flashlight, vertex ranges ended one short or one past, and the renderer's record of a texture unit was left as it was.
-  And this page's own: this engine keeps every cut-out surface out of the buffers (`e7fa45d5`), which doubled the draws of a view through grates, so they are taken back in, and one with a bullet mark is drawn
+- `ref-webgl-vbo-page-fixes.patch` (on top of the overbright patch) is what the page needs of VBO besides (the engine project's own fixes of 2026, to vertex ranges, the flashlight's pass and the record of a
+  texture unit, are in the engine). This engine keeps every cut-out surface out of the buffers (`e7fa45d5`), which doubled the draws of a view through grates, so they are taken back in, and one with a bullet mark is drawn
   the ordinary way while it has it (the buffers' decals are not cut, and a mark was painted across the holes of a grate); marks made before VBO was switched on disappeared; the buffers' draw set the fog's colour but not its density, which could be half of the map's;
   and the buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way (the game data has no detail
   textures; a mod may). One difference is left, and meant: under water the buffers lay the fog once, where the path without them draws three passes that each have some of it and only comes near its colour. With
   fog off the two draw the same picture; in the fog they differ by about 3 of 255.
+- `ref-soft-studio-skin-count.patch` declares the count of a model's skins in the software renderer, which upstream's bounds checks use without declaring (FWGS/xash3d-fwgs `452a60bd`): the renderer does not compile
+  otherwise. Upstream builds it only when asked (`--enable-soft`, which `build.mjs` passes), so it is not noticed there.
 - `ref-webgl-vbo-default.patch` makes VBO the default in WebGL (`gl_vbo` 1; a player who unticks Use VBO keeps that, in `opengl.cfg`). The engine's own description of the setting, "known to be glitchy", dates from 2022,
   when it switched VBO off for memory corruption and wrong surfaces; it was repaired in 2023 and fixed further since. The page had saved the old default, 0, into every player's `opengl.cfg`, so it drops that line once
   (`wasm/web/settings.js`, version 4).

@@ -4,7 +4,7 @@ overbright mode, gl_vbo_overbrightmode 1, builds the lightmaps whole and multipl
 without VBO draws, which the first mode does not (its lightmaps' gamma is applied after the scale: brighter), so WebGL draws the second, with the constant as the current colour. Apply it to the engine source of this repository.
 
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
-index 803bc2bf..5b82f1f3 100644
+index 803bc2b..5b82f1f 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
 +++ b/ref/gl/gl2_shim/fragment.glsl.inc
 @@ -57,6 +57,9 @@
@@ -18,7 +18,7 @@ index 803bc2bf..5b82f1f3 100644
  "if(c.a <= uAlphaTest)\n"
  "discard;\n"
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index b66b0eeb..674944da 100644
+index 9ed8526..659d2c7 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
 @@ -23,7 +23,7 @@ It just allows to draw similar way as in native legacy context, but in es/core c
@@ -30,7 +30,7 @@ index b66b0eeb..674944da 100644
  3. DrawElements with client pointers will not work on CORE/WEBGL contexts, DrawRangeElements will
  4. No quads in arrays drawing (simple DrawArrays(GL_QUADS) may be implemented, but DrawElements not)
  5. Textures are enabled with texcoord attribs, not glEnable (can be changed, but who cares?)
-@@ -56,6 +56,7 @@ enum gl2wrap_flag_e
+@@ -58,6 +58,7 @@ enum gl2wrap_flag_e
  	GL2_FLAG_ALPHA_TEST = GL2_ATTR_MAX, // 16
  	GL2_FLAG_FOG,                       // 32
  	GL2_FLAG_NORMAL,                    // 64
@@ -38,7 +38,7 @@ index b66b0eeb..674944da 100644
  	GL2_FLAG_MAX
  };
  
-@@ -130,8 +131,18 @@ static struct
+@@ -132,8 +133,18 @@ static struct
  	qboolean fog;
  	GLuint vbo;
  	GLuint tmu;
@@ -57,7 +57,7 @@ index b66b0eeb..674944da 100644
  //#define QUAD_BATCH
  
  #ifdef QUAD_BATCH
-@@ -154,6 +165,7 @@ static const char *gl2wrap_flag_name[GL2_FLAG_MAX] =
+@@ -156,6 +167,7 @@ static const char *gl2wrap_flag_name[GL2_FLAG_MAX] =
  	"FEAT_ALPHA_TEST",
  	"FEAT_FOG",
  	"ATTR_NORMAL",
@@ -65,7 +65,7 @@ index b66b0eeb..674944da 100644
  };
  
  static const char *gl2wrap_attr_name[GL2_ATTR_MAX] =
-@@ -887,6 +899,7 @@ static void GL2_FlushPrims( void )
+@@ -893,6 +905,7 @@ static void GL2_FlushPrims( void )
  		SetBits( flags, BIT( GL2_FLAG_ALPHA_TEST ));
  	if( gl2wrap_state.fog )
  		SetBits( flags, BIT( GL2_FLAG_FOG ));
@@ -73,7 +73,7 @@ index b66b0eeb..674944da 100644
  
  	// disable all vertex attrib pointers
  	if( !gl2wrap_config.vao_mandatory )
-@@ -1600,6 +1613,7 @@ static void GL2_SetupArrays( GLuint start, GLuint end )
+@@ -1625,6 +1638,7 @@ static void GL2_SetupArrays( GLuint start, GLuint end )
  		SetBits( flags, BIT( GL2_FLAG_ALPHA_TEST ));
  	if( gl2wrap_state.fog )
  		SetBits( flags, BIT( GL2_FLAG_FOG ));
@@ -81,7 +81,7 @@ index b66b0eeb..674944da 100644
  	gl2wrap_prog_t *prog = GL2_SetProg( flags );// | GL2_ATTR_TEXCOORD0 );
  	if( !prog )
  		return;
-@@ -1753,12 +1767,25 @@ static void APIENTRY GL2_Translatef(GLfloat x, GLfloat y, GLfloat z)
+@@ -1790,12 +1804,25 @@ static void APIENTRY GL2_Translatef(GLfloat x, GLfloat y, GLfloat z)
  {
  }
  
@@ -108,10 +108,10 @@ index b66b0eeb..674944da 100644
  
  static void APIENTRY GL2_Fogi(GLenum pname, GLint param)
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 85d14c73..7ab12273 100644
+index 64927d8..9eea709 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
-@@ -300,6 +300,24 @@ static void GL_BuildLightmapWater( model_t *mod, msurface_t *fa )
+@@ -303,6 +303,24 @@ static void GL_BuildLightmapWater( model_t *mod, msurface_t *fa )
  	}
  }
  
@@ -136,16 +136,16 @@ index 85d14c73..7ab12273 100644
  /*
  ===============================
  GL_SetupFogColorForSurfaces
-@@ -730,7 +748,7 @@ static void R_BuildLightMap( const msurface_t *surf, byte *dest, int stride, qbo
+@@ -744,7 +762,7 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
  	const int size = smax * tmax;
  
  	if( gl_overbright.value )
 -		lightscale = ( R_HasEnabledVBO() && !r_vbo_overbrightmode.value) ? 171 : 256;
 +		lightscale = ( R_HasEnabledVBO() && !R_VBOOverbrightMode()) ? 171 : 256;
- 	else lightscale = ( pow( 2.0f, 1.0f / v_lightgamma->value ) * 256 ) + 0.5;
+ 	else
+ 		lightscale = ( pow( 2.0f, 1.0f / v_lightgamma->value ) * 256 ) + 0.5;
  
- 	memset( r_blocklights, 0, sizeof( uint ) * size * 3 );
-@@ -1136,7 +1154,7 @@ static void R_BlendLightmaps( void )
+@@ -1176,7 +1194,7 @@ static void R_BlendLightmaps( void )
  		if( gl_overbright.value )
  		{
  			pglBlendFunc( GL_DST_COLOR, GL_SRC_COLOR );
@@ -154,7 +154,7 @@ index 85d14c73..7ab12273 100644
  				pglColor4f( 128.0f / 192.0f, 128.0f / 192.0f, 128.0f / 192.0f, 1.0f );
  		}
  		else
-@@ -2456,6 +2474,10 @@ static void R_SetLightmap( void )
+@@ -2514,6 +2532,10 @@ static void R_SetLightmap( void )
  
  	if( gl_overbright.value )
  	{
@@ -165,7 +165,7 @@ index 85d14c73..7ab12273 100644
  		if( r_vbo_overbrightmode.value == 1 )
  		{
  			GLfloat color[4] = { 128.0f / 192.0f, 128.0f / 192.0f, 128.0f / 192.0f, 1.0f };
-@@ -2472,6 +2494,7 @@ static void R_SetLightmap( void )
+@@ -2530,6 +2552,7 @@ static void R_SetLightmap( void )
  			pglTexEnvfv( GL_TEXTURE_ENV, GL_TEXTURE_ENV_COLOR, color );
  			GL_SelectTexture( tmu );
  		}
@@ -173,7 +173,7 @@ index 85d14c73..7ab12273 100644
  
  		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_ARB );
  		pglTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_ARB, GL_MODULATE );
-@@ -3222,6 +3245,11 @@ static void R_ClearVBOState( qboolean drawlightmap, qboolean drawtextures )
+@@ -3265,6 +3288,11 @@ static void R_ClearVBOState( qboolean drawlightmap, qboolean drawtextures )
  	{
  		// reset states
  		GL_Bind( XASH_TEXTURE1, tr.defaultTexture ); // force reset tmu in case we have only one lightmap
@@ -183,5 +183,5 @@ index 85d14c73..7ab12273 100644
 +		pglColor4ub( 255, 255, 255, 255 );
 +#endif
  		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
- 		pglDisable( GL_TEXTURE_2D );
- 		if( drawtextures )
+ 		GL_CleanUpTextureUnits( 1 );
+ 

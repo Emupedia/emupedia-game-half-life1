@@ -89,8 +89,8 @@ test('the renderer draws the world with VBO by default in WebGL, and only there'
 	assert.match(source, /#if XASH_WEBGL\nCVAR_DEFINE\( r_vbo, "gl_vbo", "1", FCVAR_GLCONFIG, [^\n]*\n#else\nCVAR_DEFINE\( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, [^\n]*\n#endif/);
 });
 
-// The fixes of the VBO path (recipe/patches/ref-webgl-vbo-upstream-fixes.patch): the engine project's own, made after our copy of the engine, and one for the shaders' lack of a texture matrix.  The patch is applied on top of the
-// overbright patch, as the build does (in the order of the names).
+// The VBO path as the build has it: the engine project's fixes, which the engine has, and the page's own (recipe/patches/ref-webgl-vbo-page-fixes.patch), applied on top of the overbright patch as the build does (in the order
+// of the names).
 const FIX_FILES = ['ref/gl/gl2_shim/fragment.glsl.inc', 'ref/gl/gl2_shim/gl2_shim.c', 'ref/gl/gl_backend.c', 'ref/gl/gl_local.h', 'ref/gl/gl_rsurf.c'];
 function fixedRenderer() {
 	const work = tempFolder('hl-video-options-');
@@ -98,7 +98,7 @@ function fixedRenderer() {
 		fs.mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
 		fs.copyFileSync(path.join(root, file), path.join(work, file));
 	}
-	for (const patch of [rendererPatch, patchFile('ref-webgl-vbo-upstream-fixes.patch')]) execFileSync('git', ['apply', '-p1', patch], { cwd: work });
+	for (const patch of [rendererPatch, patchFile('ref-webgl-vbo-page-fixes.patch')]) execFileSync('git', ['apply', '-p1', patch], { cwd: work });
 	const [, shim, backend, , surfaces] = FIX_FILES.map((file) => fs.readFileSync(path.join(work, file), 'utf8').replace(/\r\n/g, '\n'));
 	return { shim, backend, surfaces };
 }

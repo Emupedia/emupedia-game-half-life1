@@ -15,10 +15,10 @@ Apply it to the engine source of this repository with `git apply -p1`. wasm/buil
 order of their names; this one touches a file that no other patch does.
 
 diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
-index fd300884..ca392fc2 100644
+index 3a3d72d..f8bbcb6 100644
 --- a/engine/server/sv_client.c
 +++ b/engine/server/sv_client.c
-@@ -1508,6 +1508,11 @@ static void SV_UpdateClientView( sv_client_t *cl )
+@@ -1538,6 +1538,11 @@ static void SV_UpdateClientView( sv_client_t *cl )
  	MSG_WriteWord( &cl->netchan.message, viewEnt );
  }
  
@@ -30,8 +30,8 @@ index fd300884..ca392fc2 100644
  /*
  ==================
  SV_TogglePause
-@@ -1518,6 +1523,9 @@ void SV_TogglePause( const char *msg )
- 	if( sv.background ) return;
+@@ -1549,6 +1554,9 @@ void SV_TogglePause( const char *msg )
+ //	if( sv.background ) return;
  
  	sv.paused ^= 1;
 +#if XASH_EMSCRIPTEN
@@ -40,7 +40,7 @@ index fd300884..ca392fc2 100644
  
  	if( !COM_StringEmptyOrNULL( msg ))
  		SV_BroadcastPrintf( NULL, "%s", msg );
-@@ -1527,6 +1535,59 @@ void SV_TogglePause( const char *msg )
+@@ -1558,6 +1566,59 @@ void SV_TogglePause( const char *msg )
  	MSG_WriteOneBit( &sv.reliable_datagram, sv.paused );
  }
  

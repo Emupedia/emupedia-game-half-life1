@@ -1,49 +1,12 @@
 The software renderer froze the page, or broke the memory behind it, when a map that had been shot at was loaded again (map, restart, a saved game) and shot at again: a map that is not
 read again keeps its surfaces' lists of decals, which R_NewMap had just emptied, so a new decal closed a list on itself or painted another surface's decals past the surface cache.
-R_NewMap now forgets those lists, as ref/gl does. The guards in r_decals.c are upstream's FWGS/xash3d-fwgs f2166a2c (2026-07-21, "ref: soft: Try to stop decal->pnext loops from
-recursing infinitely"), which stops some of the walks at a decal that points at itself and does not cure why it appears.
+R_NewMap now forgets those lists, as ref/gl does. (Upstream's own f2166a2c, which the engine has, stops some of the walks at a decal that points at itself and does not cure why it appears.)
 
-diff --git a/ref/soft/r_decals.c b/ref/soft/r_decals.c
-index 797170b4..2c04e4dc 100644
---- a/ref/soft/r_decals.c
-+++ b/ref/soft/r_decals.c
-@@ -470,6 +470,8 @@ static decal_t *R_DecalIntersect( decalinfo_t *decalinfo, msurface_t *surf, int
- 				}
- 			}
- 		}
-+
-+		if( pDecal == pDecal->pnext ) break;
- 		pDecal = pDecal->pnext;
- 	}
- 	return plast;
-@@ -523,7 +525,10 @@ static void R_AddDecalToSurface( decal_t *pdecal, msurface_t *surf, decalinfo_t
- 	if( pold )
- 	{
- 		while( pold->pnext )
-+		{
-+			if( pold == pold->pnext ) break;
- 			pold = pold->pnext;
-+		}
- 		pold->pnext = pdecal;
- 	}
- 	else
-@@ -599,8 +604,10 @@ static void R_DecalSurface( msurface_t *surf, decalinfo_t *decalinfo )
- 	{
- 		// NOTE: we may have the decal on this surface that come from another level.
- 		// check duplicate with same position and texture
--		while( decal != NULL && decal != decal->pnext )
-+		while( decal != NULL )
- 		{
-+			if( decal == decal->pnext ) break;
-+
- 			if( VectorCompare( decal->position, decalinfo->m_Position ) && decal->texture == decalinfo->m_iTexture )
- 				return; // decal already exists, don't place it again
- 			decal = decal->pnext;
 diff --git a/ref/soft/r_main.c b/ref/soft/r_main.c
-index bca07765..563d9a39 100644
+index ec4712a..22ac625 100644
 --- a/ref/soft/r_main.c
 +++ b/ref/soft/r_main.c
-@@ -1232,6 +1232,20 @@ void GAME_EXPORT R_NewMap( void )
+@@ -1226,6 +1226,20 @@ void GAME_EXPORT R_NewMap( void )
  	tr.draw_list->num_edge_entities = 0;
  
  	R_ClearDecals(); // clear all level decals

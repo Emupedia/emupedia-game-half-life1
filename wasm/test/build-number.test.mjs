@@ -11,8 +11,8 @@ const read = (...parts) => fs.readFileSync(path.join(wasm, ...parts), 'utf8').re
 const date = /^ENGINE_COMMIT_DATE=(\d{4}-\d{2}-\d{2})$/m.exec(read('recipe', 'versions.env'))?.[1];
 
 test('the recipe names the date of the commit that the engine source is', () => {
-	assert.equal(date, '2026-06-21');
-	assert.match(read('recipe', 'README.md'), /`c2f2ffca`[^\n]*\(2026-06-21\)/);
+	assert.equal(date, '2026-12-30');
+	assert.match(read('recipe', 'README.md'), /`c4107169`[^\n]*\(2026-12-30\)/);
 });
 
 test('the published engine holds that date (without it the build number is -1)', () => {

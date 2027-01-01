@@ -26,7 +26,7 @@ the Configuration screen is then at twice the distance).
 Apply it to the engine source of this repository after mainui-title-switch.patch with `git apply -p1`.
 
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index f7c55cc..53b9e69 100644
+index af27a4b..c9fd5ce 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
 @@ -14,6 +14,7 @@ GNU General Public License for more details.
@@ -37,7 +37,7 @@ index f7c55cc..53b9e69 100644
  
  // menu banners used fiexed rectangle (virtual screenspace at 640x480)
  #define UI_BANNER_POSX		72
-@@ -231,6 +232,69 @@ bool CMenuFramework::DrawAnimation()
+@@ -232,6 +233,69 @@ bool CMenuFramework::DrawAnimation()
  	return b;
  }
  
@@ -106,8 +106,8 @@ index f7c55cc..53b9e69 100644
 +
  CMenuFramework::CMenuBannerBitmap::CMenuBannerBitmap()
  {
- 	SetRect( UI_BANNER_POSX, UI_BANNER_POSY, UI_BANNER_WIDTH, UI_BANNER_HEIGHT );
-@@ -249,17 +313,14 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
+ 	// decoration, must not take keyboard focus
+@@ -258,17 +322,14 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
  	}
  	else
  	{
@@ -134,7 +134,7 @@ index f7c55cc..53b9e69 100644
  }
  
 diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
-index e46124f..e112877 100644
+index 2ba1dae..09c5cee 100644
 --- a/3rdparty/mainui/controls/PicButton.cpp
 +++ b/3rdparty/mainui/controls/PicButton.cpp
 @@ -325,7 +325,8 @@ void CMenuPicButton::Draw( )
@@ -228,7 +228,7 @@ index abd475f..7e389e0 100644
  	bool bEnableTransitions;
  	bool bPulse;
 diff --git a/3rdparty/mainui/font/BaseFontBackend.cpp b/3rdparty/mainui/font/BaseFontBackend.cpp
-index e2fd3fd..0b36d51 100644
+index 3796579..037a1c2 100644
 --- a/3rdparty/mainui/font/BaseFontBackend.cpp
 +++ b/3rdparty/mainui/font/BaseFontBackend.cpp
 @@ -584,6 +584,59 @@ int CBaseFont::DrawCharacter(int ch, Point pt, int charH, const unsigned int col
@@ -292,7 +292,7 @@ index e2fd3fd..0b36d51 100644
  	(('T'<<24)+('F'<<16)+('I'<<8)+'U') // little-endian "UIFT"
  
 diff --git a/3rdparty/mainui/font/BaseFontBackend.h b/3rdparty/mainui/font/BaseFontBackend.h
-index 07d1663..10353c4 100644
+index ff53fa9..8678e9e 100644
 --- a/3rdparty/mainui/font/BaseFontBackend.h
 +++ b/3rdparty/mainui/font/BaseFontBackend.h
 @@ -71,6 +71,7 @@ public:

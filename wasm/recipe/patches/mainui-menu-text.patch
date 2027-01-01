@@ -11,7 +11,7 @@ the switch needs nothing to be loaded again. A heading written as text is the na
 Apply it to the engine source of this repository after mainui-button-art.patch with `git apply -p1`.
 
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index abc7f0f..a546907 100755
+index f31821a..72abb3b 100644
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
 @@ -37,6 +37,7 @@ cvar_t		*ui_borderclip;
@@ -22,7 +22,7 @@ index abc7f0f..a546907 100755
  
  uiStatic_t	uiStatic;
  static CMenuEntry	*s_pEntries = NULL;
-@@ -1153,6 +1154,7 @@ void UI_Init( void )
+@@ -1206,6 +1207,7 @@ void UI_Init( void )
  	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
  	ui_background_stretch = EngFuncs::CvarRegister( "ui_background_stretch", "0", FCVAR_ARCHIVE );
  	ui_logohorizontal = EngFuncs::CvarRegister( "ui_logohorizontal", "0", FCVAR_ARCHIVE );
@@ -31,7 +31,7 @@ index abc7f0f..a546907 100755
  	// show cl_predict dialog
  	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
 diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
-index 4d663ef..9545ec1 100755
+index bc66d06..861f53c 100644
 --- a/3rdparty/mainui/BaseMenu.h
 +++ b/3rdparty/mainui/BaseMenu.h
 @@ -62,6 +62,7 @@ extern cvar_t	*ui_borderclip;
@@ -42,7 +42,7 @@ index 4d663ef..9545ec1 100755
  
  enum EUISounds
  {
-@@ -135,6 +136,14 @@ extern float	cursorDY;			// use for touch scroll
+@@ -138,6 +139,14 @@ extern float	cursorDY;			// use for touch scroll
  extern bool g_bCursorDown;
  extern uiStatic_t		uiStatic;
  
@@ -58,20 +58,20 @@ index 4d663ef..9545ec1 100755
  
  extern unsigned int	uiColorHelp;
 diff --git a/3rdparty/mainui/controls/Framework.cpp b/3rdparty/mainui/controls/Framework.cpp
-index 5e0ddd4..f7c55cc 100644
+index 44a80f5..af27a4b 100644
 --- a/3rdparty/mainui/controls/Framework.cpp
 +++ b/3rdparty/mainui/controls/Framework.cpp
-@@ -243,7 +243,7 @@ void CMenuFramework::CMenuBannerBitmap::SetPicture(const char *pic)
+@@ -252,7 +252,7 @@ void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
+ 	if( uiStatic.hideBanners )
+ 		return;
  
- void CMenuFramework::CMenuBannerBitmap::Draw( Point pt, Size sz )
- {
 -	if( image.IsValid() )
 +	if( image.IsValid() && !UI_RenderMenuText( ))
  	{
  		UI_DrawPic( pt, sz, uiColorWhite, image, QM_DRAWADDITIVE );
  	}
 diff --git a/3rdparty/mainui/controls/PicButton.cpp b/3rdparty/mainui/controls/PicButton.cpp
-index 7b545dc..e46124f 100644
+index 73b9a1f..2ba1dae 100644
 --- a/3rdparty/mainui/controls/PicButton.cpp
 +++ b/3rdparty/mainui/controls/PicButton.cpp
 @@ -258,7 +258,7 @@ void CMenuPicButton::Draw( )

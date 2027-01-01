@@ -1,34 +1,46 @@
 The engine changes its renderer in a running game (page_renderer): between two client frames, on the window and the context it has, with the models and the server kept, every texture made again and the map set up again.
 
-diff --git a/engine/ref_api.h b/engine/ref_api.h
-index 017cba1..74a2349 100644
---- a/engine/ref_api.h
-+++ b/engine/ref_api.h
-@@ -523,6 +523,9 @@ typedef struct ref_api_s
- 	void	(*R_TextureMade)( int texnum, const char *name, int flags, const rgbdata_t *pic ); // pic NULL: made from the file of this name
- 	void	(*R_TextureFreed)( int texnum );
- 	qboolean	(*R_SlotReserved)( int texnum ); // a number that is kept for a texture of the page's record
-+
-+	// the table that picks the picture of each tile of a wall that is tiled at random: kept by the engine, and written back over a later renderer's own
-+	void	(*R_KeepRandomTable)( uint16_t *table, int count );
- } ref_api_t;
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+index 4bd24e0..3ab20d0 100644
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -4227,6 +4227,9 @@ void Host_ClientFrame( void )
+ {
+ 	// if client is not active, do nothing
+ 	if( !cls.initialized ) return;
++#if XASH_EMSCRIPTEN
++	R_ApplyRenderer(); // a change of renderer that was asked for, once no map is loading
++#endif
+ 	if( cls.key_dest == key_game && cls.state == ca_active && !Con_Visible() )
+ 		Platform_SetTimer( cl_maxframetime.value );
  
- struct mip_s;
-@@ -662,6 +665,12 @@ typedef struct ref_interface_s
+diff --git a/engine/client/client.h b/engine/client/client.h
+index a91bc1d..7f3aedd 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -1126,6 +1126,7 @@ void CL_ClearAllRemaps( void );
+ // cl_render.c
+ //
+ qboolean R_InitRenderAPI( void );
++void CL_InitStudioAPI( void );
+ intptr_t CL_RenderGetParm( const int parm, const int arg, const qboolean checkRef );
+ lightstyle_t *CL_GetLightStyle( int number );
+ int R_FatPVS( const vec3_t org, float radius, byte *visbuffer, qboolean merge, qboolean fullvis );
+diff --git a/engine/client/dll_int/cl_game.c b/engine/client/dll_int/cl_game.c
+index 981eb4d..0f4c7a7 100644
+--- a/engine/client/dll_int/cl_game.c
++++ b/engine/client/dll_int/cl_game.c
+@@ -3978,7 +3978,7 @@ static engine_studio_api_t gStudioAPI =
+ 	.IsHardware              = pfnStudio_IsHardware,
+ };
  
- 	// makes a texture of the page's record again at the number it had (pic NULL: from the file of its name); answers the number, or 0
- 	int	(*GL_MakeTextureAt)( int texnum, const char *name, int flags, rgbdata_t *pic );
-+
-+	// forgets what the renderer hangs on the map's surfaces (surface cache, buffers, pictures of its own), before another renderer takes the map over
-+	void	(*R_DropMapData)( void );
-+
-+	// NULL, or: the window's size in pixels in, the size the renderer draws at out (it puts that picture over the whole window)
-+	void	(*R_FitWindow)( int *width, int *height );
- } ref_interface_t;
+-static void CL_InitStudioAPI( void )
++void CL_InitStudioAPI( void )
+ {
+ 	static r_studio_interface_t gDefaultStudioDraw;
  
- typedef int (*REFAPI)( int version, ref_interface_t *pFunctionTable, ref_api_t* engfuncs, ref_globals_t *pGlobals );
 diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
-index d44fac5..e62c9ae 100644
+index d1e0b51..487de32 100644
 --- a/engine/client/dll_int/ref_common.c
 +++ b/engine/client/dll_int/ref_common.c
 @@ -23,9 +23,11 @@ GNU General Public License for more details.
@@ -44,7 +56,7 @@ index d44fac5..e62c9ae 100644
  }
  #endif
  
-@@ -329,6 +331,7 @@ static qboolean R_Init_Video_( ref_graphic_apis_t type )
+@@ -330,6 +332,7 @@ static qboolean R_Init_Video_( ref_graphic_apis_t type )
  // What a renderer makes for the engine, its libraries and the models is told to the page, which keeps it outside the engine's memory, so that another renderer can make each texture again at the number
  // it had (a change of renderer in a running game). The page's callbacks: textureMade, textureFreed, textureReserved.
  static qboolean r_unloading; // the renderer that is being unloaded frees every texture it has: the record stays
@@ -52,7 +64,7 @@ index d44fac5..e62c9ae 100644
  
  static void R_TextureMade( int texnum, const char *name, int flags, const rgbdata_t *pic )
  {
-@@ -342,11 +345,11 @@ static void R_TextureMade( int texnum, const char *name, int flags, const rgbdat
+@@ -343,11 +346,11 @@ static void R_TextureMade( int texnum, const char *name, int flags, const rgbdat
  		Module.callbacks?.textureMade?.( {
  			num: $0, name: UTF8ToString( $1 ), flags: $2, width: $3, height: $4, type: $5, picFlags: $6,
  			pixels: $7 ? HEAPU8.subarray( $7, $7 + $8 ) : null, palette: $9 ? HEAPU8.subarray( $9, $9 + $10 ) : null,
@@ -66,7 +78,7 @@ index d44fac5..e62c9ae 100644
  #endif
  }
  
-@@ -367,6 +370,24 @@ static qboolean R_SlotReserved( int texnum )
+@@ -368,6 +371,24 @@ static qboolean R_SlotReserved( int texnum )
  #endif
  }
  
@@ -91,7 +103,7 @@ index d44fac5..e62c9ae 100644
  static const ref_api_t gEngfuncs =
  {
  	pfnEngineGetParm,
-@@ -501,6 +522,7 @@ static const ref_api_t gEngfuncs =
+@@ -502,6 +523,7 @@ static const ref_api_t gEngfuncs =
  	R_TextureMade,
  	R_TextureFreed,
  	R_SlotReserved,
@@ -99,7 +111,7 @@ index d44fac5..e62c9ae 100644
  };
  
  static void R_UnloadProgs( void )
-@@ -517,7 +539,7 @@ static void R_UnloadProgs( void )
+@@ -518,7 +540,7 @@ static void R_UnloadProgs( void )
  
  	Cvar_FullSet( "host_refloaded", "0", FCVAR_READ_ONLY );
  
@@ -108,7 +120,7 @@ index d44fac5..e62c9ae 100644
  	Cmd_Unlink( CMD_REFDLL );
  
  	COM_FreeLibrary( ref.hInstance );
-@@ -644,7 +666,8 @@ static qboolean R_LoadProgs( const char *name )
+@@ -645,7 +667,8 @@ static qboolean R_LoadProgs( const char *name )
  	Cvar_FullSet( "host_refloaded", "1", FCVAR_READ_ONLY );
  	ref.initialized = true;
  
@@ -118,7 +130,7 @@ index d44fac5..e62c9ae 100644
  	CL_FillTriAPI( &gTriApi );
  
  	return true;
-@@ -717,6 +740,269 @@ static qboolean R_LoadRenderer( const char *refopt, qboolean quiet )
+@@ -719,6 +742,269 @@ static qboolean R_LoadRenderer( const char *refopt, qboolean quiet )
  	return true;
  }
  
@@ -388,76 +400,20 @@ index d44fac5..e62c9ae 100644
  static void SetWidthAndHeightFromCommandLine( void )
  {
  	int width, height;
-diff --git a/engine/platform/sdl2/vid_sdl2.c b/engine/platform/sdl2/vid_sdl2.c
-index 0795320..2823487 100644
---- a/engine/platform/sdl2/vid_sdl2.c
-+++ b/engine/platform/sdl2/vid_sdl2.c
-@@ -897,10 +897,24 @@ int GL_GetAttribute( int attr, int *val )
- R_Init_Video
- ==================
- */
-+qboolean vid_keep_window; // a change of renderer in a running game: the window and its context stay as they are
-+
- qboolean R_Init_Video( ref_graphic_apis_t type )
- {
- 	string safe;
- 	SDL_DisplayMode display_mode;
-+
-+	if( vid_keep_window && type == REF_GL )
-+	{
-+		int width, height;
-+
-+		ref.dllFuncs.GL_InitExtensions();
-+		SDL_GetWindowSize( host.hWnd, &width, &height );
-+		VID_SaveWindowSize( width, height ); // the new renderer is told the size and how the picture is turned and scaled
-+		host.renderinfo_changed = false;
-+		return true;
-+	}
-+
- 	SDL_GetCurrentDisplayMode( VID_GetDisplayIndex( __func__, NULL ), &display_mode );
+diff --git a/engine/client/ref_common.h b/engine/client/ref_common.h
+index 679a32e..c76006c 100644
+--- a/engine/client/ref_common.h
++++ b/engine/client/ref_common.h
+@@ -52,6 +52,7 @@ static inline void R_GetTextureParms( int *w, int *h, int texnum )
+ void GL_RenderFrame( const struct ref_viewpass_s *rvp );
  
- 	refState.desktopBitsPixel = SDL_BITSPERPIXEL( display_mode.format );
-@@ -1155,6 +1169,12 @@ R_Free_Video
- */
- void R_Free_Video( void )
- {
-+	if( vid_keep_window )
-+	{
-+		ref.dllFuncs.GL_ClearExtensions();
-+		return;
-+	}
-+
- 	GL_DeleteContext ();
+ void R_SetupSky( const char *name );
++void R_ApplyRenderer( void );
  
- 	VID_DestroyWindow ();
-diff --git a/engine/platform/platform.h b/engine/platform/platform.h
-index 19829f4..679945f 100644
---- a/engine/platform/platform.h
-+++ b/engine/platform/platform.h
-@@ -353,6 +353,7 @@ typedef enum ref_graphic_apis_e ref_graphic_apis_t;
- // Window
- qboolean  R_Init_Video( ref_graphic_apis_t type );
- void      R_Free_Video( void );
-+extern qboolean vid_keep_window; // set while one renderer takes over from another: the window and its context stay
- qboolean  VID_SetMode( void );
- rserr_t   R_ChangeDisplaySettings( int width, int height, window_mode_t window_mode );
- int       R_MaxVideoModes( void );
-diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index cc248ce..ba8794e 100644
---- a/engine/client/cl_main.c
-+++ b/engine/client/cl_main.c
-@@ -3706,6 +3706,9 @@ void Host_ClientFrame( void )
- {
- 	// if client is not active, do nothing
- 	if( !cls.initialized ) return;
-+#if XASH_EMSCRIPTEN
-+	R_ApplyRenderer(); // a change of renderer that was asked for, once no map is loading
-+#endif
- 	if( cls.key_dest == key_game && cls.state == ca_active && !Con_Visible() )
- 		Platform_SetTimer( cl_maxframetime.value );
- 
+ // common engine and renderer cvars
+ extern convar_t r_decals;
 diff --git a/engine/client/vid_common.c b/engine/client/vid_common.c
-index 03444d9..b6e9b2d 100644
+index aea8bb4..335e5ec 100644
 --- a/engine/client/vid_common.c
 +++ b/engine/client/vid_common.c
 @@ -81,7 +81,9 @@ void R_SaveVideoMode( int w, int h, int render_w, int render_h, qboolean maximiz
@@ -471,7 +427,7 @@ index 03444d9..b6e9b2d 100644
  }
  
  /*
-@@ -166,6 +168,10 @@ void VID_SetDisplayTransform( int *render_w, int *render_h )
+@@ -175,6 +177,10 @@ void VID_SetDisplayTransform( int *render_w, int *render_h )
  
  		ref.rotation = REF_ROTATE_NONE;
  	}
@@ -482,49 +438,12 @@ index 03444d9..b6e9b2d 100644
  }
  
  static void VID_Mode_f( void )
-diff --git a/engine/client/ref_common.h b/engine/client/ref_common.h
-index 679a32e..c76006c 100644
---- a/engine/client/ref_common.h
-+++ b/engine/client/ref_common.h
-@@ -52,6 +52,7 @@ static inline void R_GetTextureParms( int *w, int *h, int texnum )
- void GL_RenderFrame( const struct ref_viewpass_s *rvp );
- 
- void R_SetupSky( const char *name );
-+void R_ApplyRenderer( void );
- 
- // common engine and renderer cvars
- extern convar_t r_decals;
-diff --git a/engine/client/dll_int/cl_game.c b/engine/client/dll_int/cl_game.c
-index b8ee2c4..ac65089 100644
---- a/engine/client/dll_int/cl_game.c
-+++ b/engine/client/dll_int/cl_game.c
-@@ -3942,7 +3942,7 @@ static engine_studio_api_t gStudioAPI =
- 	.IsHardware              = pfnStudio_IsHardware,
- };
- 
--static void CL_InitStudioAPI( void )
-+void CL_InitStudioAPI( void )
- {
- 	static r_studio_interface_t gDefaultStudioDraw;
- 
-diff --git a/engine/client/client.h b/engine/client/client.h
-index fdcb685..da17709 100644
---- a/engine/client/client.h
-+++ b/engine/client/client.h
-@@ -1054,6 +1054,7 @@ void CL_ClearAllRemaps( void );
- // cl_render.c
- //
- qboolean R_InitRenderAPI( void );
-+void CL_InitStudioAPI( void );
- intptr_t CL_RenderGetParm( const int parm, const int arg, const qboolean checkRef );
- lightstyle_t *CL_GetLightStyle( int number );
- int R_FatPVS( const vec3_t org, float radius, byte *visbuffer, qboolean merge, qboolean fullvis );
 diff --git a/engine/common/cmd.c b/engine/common/cmd.c
-index 569dbee..452738d 100644
+index 0b60747..f689e19 100644
 --- a/engine/common/cmd.c
 +++ b/engine/common/cmd.c
-@@ -153,6 +153,34 @@ static void Cbuf_InsertTextLen( const char *text, size_t len, size_t requested_l
- 	Cbuf_InsertTextToBuffer( &cmd_text, text, len, requested_len );
+@@ -163,6 +163,34 @@ static qboolean Cbuf_InsertTextLen( const char *text, size_t len, size_t request
+ 	return Cbuf_InsertTextToBuffer( &cmd_text, text, len, requested_len );
  }
  
 +char *Cbuf_Hold( int *wait )
@@ -559,12 +478,12 @@ index 569dbee..452738d 100644
  {
  	size_t l = Q_strlen( text );
 diff --git a/engine/common/common.h b/engine/common/common.h
-index 41e6074..8c3477f 100644
+index 2ecf454..efb3be3 100644
 --- a/engine/common/common.h
 +++ b/engine/common/common.h
-@@ -448,6 +448,8 @@ void Cbuf_AddText( const char *text );
- void Cbuf_AddTextf( const char *text, ... ) FORMAT_CHECK( 1 );
+@@ -455,6 +455,8 @@ void Cbuf_AddTextf( const char *text, ... ) FORMAT_CHECK( 1 );
  void Cbuf_AddFilteredText( const char *text );
+ void Cbuf_ClearFilteredText( void );
  void Cbuf_InsertText( const char *text );
 +char *Cbuf_Hold( int *wait ); // sets aside what waits in the buffer, to be put back with Cbuf_Release
 +void Cbuf_Release( char *held, int wait );
@@ -572,7 +491,7 @@ index 41e6074..8c3477f 100644
  void Cbuf_Execute( void );
  qboolean Cmd_CurrentCommandIsPrivileged( void );
 diff --git a/engine/common/cvar.c b/engine/common/cvar.c
-index 1b5dec9..7794927 100644
+index de24220..de64ccc 100644
 --- a/engine/common/cvar.c
 +++ b/engine/common/cvar.c
 @@ -310,7 +310,12 @@ static int Cvar_UnlinkVar( const char *var_name, uint32_t group )
@@ -589,10 +508,10 @@ index 1b5dec9..7794927 100644
  	}
  
 diff --git a/engine/common/imagelib/imagelib.h b/engine/common/imagelib/imagelib.h
-index d67fc6f..0584a63 100644
+index 4cdacdb..0ec6b30 100644
 --- a/engine/common/imagelib/imagelib.h
 +++ b/engine/common/imagelib/imagelib.h
-@@ -94,6 +94,7 @@ typedef struct imglib_s
+@@ -95,6 +95,7 @@ typedef struct imglib_s
  	byte			*tempbuffer;	// for convert operations
  	int			cmd_flags;	// global imglib flags
  	int			force_flags;	// override cmd_flags
@@ -601,7 +520,7 @@ index d67fc6f..0584a63 100644
  } imglib_t;
  
 diff --git a/engine/common/imagelib/img_main.c b/engine/common/imagelib/img_main.c
-index 86e8ed6..49e3afb 100644
+index e3481b6..7281e68 100644
 --- a/engine/common/imagelib/img_main.c
 +++ b/engine/common/imagelib/img_main.c
 @@ -174,7 +174,8 @@ static MALLOC_LIKE( FS_FreeImage, 1 ) rgbdata_t *ImagePack( const char *name )
@@ -614,3 +533,84 @@ index 86e8ed6..49e3afb 100644
  	image.force_flags = 0;
  
  	if( image.cubemap && image.num_sides != 6 )
+diff --git a/engine/platform/platform.h b/engine/platform/platform.h
+index 30b854a..170ebba 100644
+--- a/engine/platform/platform.h
++++ b/engine/platform/platform.h
+@@ -499,6 +499,7 @@ typedef enum ref_graphic_apis_e ref_graphic_apis_t;
+ // Window
+ qboolean  R_Init_Video( ref_graphic_apis_t type );
+ void      R_Free_Video( void );
++extern qboolean vid_keep_window; // set while one renderer takes over from another: the window and its context stay
+ qboolean  VID_SetMode( void );
+ rserr_t   R_ChangeDisplaySettings( int width, int height, window_mode_t window_mode );
+ int       R_MaxVideoModes( void );
+diff --git a/engine/platform/sdl2/vid_sdl2.c b/engine/platform/sdl2/vid_sdl2.c
+index cf38321..5a77137 100644
+--- a/engine/platform/sdl2/vid_sdl2.c
++++ b/engine/platform/sdl2/vid_sdl2.c
+@@ -930,10 +930,24 @@ int GL_GetAttribute( int attr, int *val )
+ R_Init_Video
+ ==================
+ */
++qboolean vid_keep_window; // a change of renderer in a running game: the window and its context stay as they are
++
+ qboolean R_Init_Video( ref_graphic_apis_t type )
+ {
+ 	string safe;
+ 	SDL_DisplayMode display_mode;
++
++	if( vid_keep_window && type == REF_GL )
++	{
++		int width, height;
++
++		ref.dllFuncs.GL_InitExtensions();
++		SDL_GetWindowSize( host.hWnd, &width, &height );
++		VID_SaveWindowSize( width, height ); // the new renderer is told the size and how the picture is turned and scaled
++		host.renderinfo_changed = false;
++		return true;
++	}
++
+ 	SDL_GetCurrentDisplayMode( VID_GetDisplayIndex( __func__, NULL ), &display_mode );
+ 
+ 	refState.desktopBitsPixel = SDL_BITSPERPIXEL( display_mode.format );
+@@ -1187,6 +1201,12 @@ R_Free_Video
+ */
+ void R_Free_Video( void )
+ {
++	if( vid_keep_window )
++	{
++		ref.dllFuncs.GL_ClearExtensions();
++		return;
++	}
++
+ 	GL_DeleteContext ();
+ 
+ 	VID_DestroyWindow ();
+diff --git a/engine/ref_api.h b/engine/ref_api.h
+index f4bc83a..676a891 100644
+--- a/engine/ref_api.h
++++ b/engine/ref_api.h
+@@ -535,6 +535,9 @@ typedef struct ref_api_s
+ 	void	(*R_TextureMade)( int texnum, const char *name, int flags, const rgbdata_t *pic ); // pic NULL: made from the file of this name
+ 	void	(*R_TextureFreed)( int texnum );
+ 	qboolean	(*R_SlotReserved)( int texnum ); // a number that is kept for a texture of the page's record
++
++	// the table that picks the picture of each tile of a wall that is tiled at random: kept by the engine, and written back over a later renderer's own
++	void	(*R_KeepRandomTable)( uint16_t *table, int count );
+ } ref_api_t;
+ 
+ struct mip_s;
+@@ -676,6 +679,12 @@ typedef struct ref_interface_s
+ 
+ 	// makes a texture of the page's record again at the number it had (pic NULL: from the file of its name); answers the number, or 0
+ 	int	(*GL_MakeTextureAt)( int texnum, const char *name, int flags, rgbdata_t *pic );
++
++	// forgets what the renderer hangs on the map's surfaces (surface cache, buffers, pictures of its own), before another renderer takes the map over
++	void	(*R_DropMapData)( void );
++
++	// NULL, or: the window's size in pixels in, the size the renderer draws at out (it puts that picture over the whole window)
++	void	(*R_FitWindow)( int *width, int *height );
+ } ref_interface_t;
+ 
+ typedef int (*REFAPI)( int version, ref_interface_t *pFunctionTable, ref_api_t* engfuncs, ref_globals_t *pGlobals );

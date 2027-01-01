@@ -8,18 +8,18 @@ the list, as it was under Previews), and every other button stays where it was.
 Apply it to the engine source of this repository with `git apply -p1`.
 
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index a0d1b09..3154edd 100644
+index 843aa9f..5c3eccf 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
-@@ -70,7 +70,6 @@ private:
- 	CMenuPicButton	saveRestore;
+@@ -72,7 +72,6 @@ private:
+ 	CMenuPicButton	worldMap;  // CZ:DS
  	CMenuPicButton	multiPlayer;
  	CMenuPicButton	customGame;
 -	CMenuPicButton	previews;
  	CMenuPicButton	quit;
  
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
-@@ -222,11 +221,6 @@ void CMenuMain::_Init( void )
+@@ -226,11 +225,6 @@ void CMenuMain::_Init( void )
  	customGame.iFlags |= QMF_NOTIFY;
  	customGame.onReleased = UI_CustomGame_Menu;
  
@@ -31,9 +31,9 @@ index a0d1b09..3154edd 100644
  	quit.SetNameAndStatus( L( "GameUI_GameMenu_Quit" ), L( "GameUI_QuitConfirmationText" ) );
  	quit.SetPicture( PC_QUIT );
  	quit.iFlags |= QMF_NOTIFY;
-@@ -254,12 +248,6 @@ void CMenuMain::_Init( void )
- 		hazardCourse.SetGrayed( true );
- 	}
+@@ -260,12 +254,6 @@ void CMenuMain::_Init( void )
+ 	if ( gMenu.m_gameinfo.gamemode == GAME_SINGLEPLAYER_ONLY )
+ 		multiPlayer.SetGrayed( true );
  
 -	// too short execute string - not a real command
 -	if( strlen( MenuStrings[IDS_MEDIA_PREVIEWURL] ) <= 3 )
@@ -44,7 +44,7 @@ index a0d1b09..3154edd 100644
  	// server.dll needs for reading savefiles or startup newgame
  	if( !EngFuncs::CheckGameDll( ))
  	{
-@@ -296,7 +284,6 @@ void CMenuMain::_Init( void )
+@@ -310,7 +298,6 @@ void CMenuMain::_Init( void )
  	if ( bCustomGame )
  		AddItem( customGame );
  
@@ -52,7 +52,7 @@ index a0d1b09..3154edd 100644
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
-@@ -311,8 +298,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -325,8 +312,8 @@ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
  
@@ -63,7 +63,7 @@ index a0d1b09..3154edd 100644
  
  	// no visible console button gap
  	int ygap = (( 404 - 373 ) / 480.0 ) * 768.0;
-@@ -321,11 +308,10 @@ void CMenuMain::VidInit( bool connected )
+@@ -335,11 +322,10 @@ void CMenuMain::VidInit( bool connected )
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
  

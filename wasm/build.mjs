@@ -97,7 +97,7 @@ export function patchesToApply(names, { skip = [] } = {}) {
 
 /** The submodules of the engine that a build for the web compiles. A build leaves a part whose folder is empty out without a word, so each of these has to be checked out. */
 export const WEB_SUBMODULES = ['3rdparty/MultiEmulator', '3rdparty/bzip2/bzip2', '3rdparty/extras/xash-extras', '3rdparty/libbacktrace/libbacktrace', '3rdparty/libogg/libogg', '3rdparty/library_suffix',
-	'3rdparty/mainui', '3rdparty/mainui/miniutl', '3rdparty/opus/opus', '3rdparty/opusfile/opusfile', '3rdparty/vorbis/vorbis-src'];
+	'3rdparty/mainui', '3rdparty/mainui/miniutl', '3rdparty/mpg123/mpg123', '3rdparty/opus/opus', '3rdparty/opusfile/opusfile', '3rdparty/vorbis/vorbis-src'];
 
 /** Those of `needed` that `git submodule status --recursive` does not report at the commit the tree names (the first column of such a line is a space). */
 export function missingSubmodules(status, needed = WEB_SUBMODULES) {
@@ -131,8 +131,12 @@ function copyFiles(from, to, files) {
 	}
 }
 
-/** What the engine's configure is told beyond the target: a tree that brings mbedTLS is built without it (its HTTPS is for a desktop, and its sources are a submodule that a web build does not need). */
-export const engineOptions = (tree, exists = fs.existsSync) => (exists(path.join(tree, '3rdparty', 'mbedtls', 'wscript')) ? ['--disable-mbedtls'] : []);
+/** What the engine's configure is told beyond the target: a tree that brings mbedTLS is built without it (its HTTPS is for a desktop, and its sources are a submodule that a web build does not need), and a tree whose
+ * software renderer has to be asked for is asked for it (the page offers it, and a build without it says nothing). */
+export const engineOptions = (tree, exists = fs.existsSync, read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '')) => [
+	...(exists(path.join(tree, '3rdparty', 'mbedtls', 'wscript')) ? ['--disable-mbedtls'] : []),
+	...(/RefDll\('soft',\s*'[^']*',\s*False\b/.test(read(path.join(tree, 'wscript'))) ? ['--enable-soft'] : [])
+];
 
 /** Rewrites a text file with Unix line ends: the compiler writes the engine's script with CR LF on Windows, and the published one has LF. */
 export const unixLines = (file) => fs.writeFileSync(file, fs.readFileSync(file, 'latin1').replace(/\r\n/g, '\n'), 'latin1');
@@ -158,7 +162,7 @@ async function buildEngine({ tool, work, source, versions, jobs, skip }) {
 	if (files) copyFiles(root, tree, files);
 	else fs.cpSync(source, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' });
 	const patches = path.join(wasm, 'recipe', 'patches');
-	// every patch of the folder, in the order of their names (of those that touch the same files, ref-webgl-vbo-upstream-fixes.patch goes on top of ref-webgl-vbo-overbright.patch)
+	// every patch of the folder, in the order of their names (of those that touch the same files, ref-webgl-vbo-page-fixes.patch goes on top of ref-webgl-vbo-overbright.patch)
 	for (const patch of patchesToApply(fs.readdirSync(patches), { skip })) {
 		step(`apply patches/${patch}`);
 		await run('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: ctx } }); // (the copy is no repository's)

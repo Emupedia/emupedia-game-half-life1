@@ -1,0 +1,75 @@
+The VBO path (gl_vbo 1) is what every player of the page draws with. What the engine project (FWGS/xash3d-fwgs) does not do of it for this page:
+- The engine keeps every cut-out ('{') surface out of the buffers (e7fa45d5), which doubled the draws of a view through grates: they are taken back into the buffers. A bullet mark on such a
+  surface would be painted across its holes, the buffers' decals not being cut as the ordinary path cuts them, so a surface with a mark is drawn the ordinary way while it has one.
+- Marks made before the buffers were built (VBO switched on in a running game) disappeared: they are put in when the buffers are built.
+- The buffers are drawn with the map's own fog density. Their draw set the colour only, and took what the last pass left, which is half of it after a detail pass.
+- The buffers' detail pass scales a detail texture with the texture matrix, which the shaders have not, so in WebGL a surface with a detail texture is drawn the ordinary way.
+
+It goes on top of ref-webgl-vbo-overbright.patch.  Apply it to the engine source of this repository.
+
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+index 9eea709..f93c7d6 100644
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -2246,7 +2246,7 @@ void R_GenerateVBO( void )
+ 				if( surf->lightmaptexturenum != k )
+ 					continue;
+ 
+-				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS | SURF_TRANSPARENT ) )
++				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS ) )
+ 					continue;
+ 
+ 				if( R_TextureAnimation( surf ) != world->textures[j] )
+@@ -2316,7 +2316,7 @@ void R_GenerateVBO( void )
+ 				if( surf->lightmaptexturenum != k )
+ 					continue;
+ 
+-				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS | SURF_TRANSPARENT ) )
++				if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_CONVEYOR | SURF_DRAWTURB_QUADS ) )
+ 					continue;
+ 
+ 				if( R_TextureAnimation( surf ) != world->textures[j] )
+@@ -2378,6 +2378,16 @@ void R_GenerateVBO( void )
+ 	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, vbos.decaldata->decalvbo );
+ 	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( vbovertex_t ) * DECAL_VERTS_CUT * MAX_RENDER_DECALS, vbos.decaldata->decalarray, GL_DYNAMIC_DRAW_ARB );
+ 
++	// the marks that are on the walls already (VBO switched on in a running game): a mark is otherwise put in as it is made
++	for( int i = 0; i < numsurfaces; i++ )
++	{
++		for( decal_t *pdecal = surfaces[i].pdecals; pdecal; pdecal = pdecal->pnext )
++		{
++			if( pdecal->texture )
++				R_AddDecalVBO( pdecal, &surfaces[i] );
++		}
++	}
++
+ 	// preallocate dlight arrays
+ 	vbos.dlight_index = Mem_Calloc( vbos.mempool, maxindex * sizeof( *vbos.dlight_index ) * 6 );
+ 
+@@ -3335,6 +3345,9 @@ void R_DrawVBO( qboolean drawlightmap, qboolean drawtextures )
+ 		return;
+ 
+ 	GL_SetupFogColorForSurfacesEx( 1, 0.5f, false );
++	// (that call sets the colour only: the density would be what the last pass used, half of it after a detail pass)
++	if( glState.isFogEnabled )
++		pglFogf( GL_FOG_DENSITY, RI.fogDensity );
+ 
+ 	R_SetupVBOArrayStatic( vbo, drawlightmap, drawtextures );
+ 	mtst.skiptexture = !drawtextures;
+@@ -3450,6 +3463,16 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+ 	if( !vbotex )
+ 		return false;
+ 
++	// a mark on a cut-out surface (a grate, a ladder) is cut to its solid parts by the ordinary path, with the stencil; the buffers' decals are not
++	if( FBitSet( surf->flags, SURF_TRANSPARENT ) && surf->pdecals )
++		return false;
++
++#if XASH_WEBGL
++	// the detail pass of the buffers scales the detail texture with the texture matrix, which the shaders have not: drawn the ordinary way
++	if( r_detailtextures.value && surf->texinfo != NULL && R_TextureAnimation( surf )->dt_texturenum )
++		return false;
++#endif
++
+ 	if( !surf->polys )
+ 		return true;
+ 

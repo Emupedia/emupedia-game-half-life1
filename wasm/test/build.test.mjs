@@ -79,9 +79,26 @@ test('a library that the web build compiles and that is not checked out at its p
 	assert.ok(WEB_SUBMODULES.includes('3rdparty/mainui') && WEB_SUBMODULES.includes('3rdparty/mainui/miniutl'));
 });
 
+// (upstream adds libraries, and a build is quiet about one that is not there)
+test('every library of the repository is asked for by the build, or known to be for something else', () => {
+	const modules = fs.readFileSync(path.join(wasm, '..', '.gitmodules'), 'utf8').split(/^\[submodule /m).slice(1);
+	const paths = modules.filter((part) => !/^\s*update = none\s*$/m.test(part)).map((part) => /^\s*path = (.+?)\s*$/m.exec(part)[1]);
+	// other platforms' renderers and interfaces, the HTTPS that the build turns off, and the port's own two
+	const elsewhere = ['3rdparty/freevgui', '3rdparty/gl-wes-v2', '3rdparty/gl4es/gl4es', '3rdparty/maintui', '3rdparty/mbedtls/mbedtls', '3rdparty/nanogl', 'wasm/hlsdk-portable', 'wasm/shell'];
+	assert.deepEqual(paths.filter((one) => !WEB_SUBMODULES.includes(one) && !elsewhere.includes(one)), []);
+});
+
 test('an engine tree that brings mbedTLS is built without it, and one without it is not told of it', () => {
 	assert.deepEqual(engineOptions('/tree', (file) => file.replace(/\\/g, '/') === '/tree/3rdparty/mbedtls/wscript'), ['--disable-mbedtls']);
 	assert.deepEqual(engineOptions('/tree', () => false), []);
+});
+
+// upstream made the software renderer one that has to be asked for: without the option the build has none, and says nothing
+test('a tree whose software renderer has to be asked for is told to build it', () => {
+	const tree = (chosen) => () => `REFDLLS = [\n\tRefDll('soft', 'Software', ${chosen}, all_renderers = False),\n]\n`;
+	assert.deepEqual(engineOptions('/tree', () => false, tree('False')), ['--enable-soft']);
+	assert.deepEqual(engineOptions('/tree', () => false, tree('True')), []);
+	assert.ok(engineOptions(path.join(wasm, '..')).includes('--enable-soft'), 'this tree');
 });
 
 test('the build runs in UTC, so that what it zips does not depend on where it is built, and gives the compiler the date header', () => {
@@ -158,7 +175,7 @@ test('the software renderer\'s patches apply in their order to its source, and i
 	assert.match(draw, /R_DrawPicBlended\( x, y, w, h, height, skip, s1, t1, s2, t2, pic \);/);
 	assert.match(draw, /\( pic->alpha8 \|\| \( !pic->alpha_pixels && vid\.alpha < 7 \)\) && vid\.rendermode != kRenderTransAdd/);
 	assert.match(draw, /void Draw_FillBlended\( int x, int y, int w, int h, int a \)/);
-	assert.match(fs.readFileSync(path.join(tree, 'ref/soft/r_context.c'), 'utf8'), /Draw_FillBlended\( _x, _y, _w, _h, a \)/);
+	assert.match(fs.readFileSync(path.join(tree, 'ref/soft/r_context.c'), 'utf8'), /Draw_FillBlended\( _x \+ vid\.offset2d\[0\], _y \+ vid\.offset2d\[1\], _w, _h, a \)/);
 });
 
 // Emscripten 6 throws its own EmscriptenSjLj for a longjmp with nowhere to land, which the page does not know for the end of the game: Quit left a black page and then a double free
@@ -183,18 +200,22 @@ test('in the browser the microphone is opened when the player first talks, not w
 	assert.match(record, /#if XASH_EMSCRIPTEN[^#]*voice\.device_opened = VoiceCapture_Init\(\);[^#]*#endif[\s\S]*VoiceCapture_Activate\( true \)/);
 });
 
-// the engine kept a pointer to the name of a file and told the page the path when it closed it, by when the buffer was someone else's: the page got a level file's name for a save's
+// the engine once kept a pointer to the name of a file and told the page the path when it closed it, by when the buffer was someone else's: the page got a level file's name for a save's
 test('in the browser the engine keeps its own copy of the name of a file that it can write, and frees it with the file', () => {
-	const tree = tempFolder('hl-paths-'), root = path.join(wasm, '..');
-	fs.mkdirSync(path.join(tree, 'filesystem'), { recursive: true });
-	for (const file of ['sys.c', 'io.c']) fs.copyFileSync(path.join(root, 'filesystem', file), path.join(tree, 'filesystem', file));
-	execFileSync('git', ['apply', '-p1', path.join(wasm, 'recipe/patches/engine-web-saved-paths.patch')], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
-	const sys = fs.readFileSync(path.join(tree, 'filesystem/sys.c'), 'utf8'), io = fs.readFileSync(path.join(tree, 'filesystem/io.c'), 'utf8');
-	assert.match(sys, /if \( !memfile && \( mod & \( O_WRONLY \| O_RDWR \)\)\)\s*\{\s*size_t size = Q_strlen\( filepath \) \+ 1;\s*file->filepath = memcpy\( Mem_Malloc\( fs_mempool, size \), filepath, size \);\s*\}/);
+	const root = path.join(wasm, '..'), read = (file) => fs.readFileSync(path.join(root, 'filesystem', file), 'utf8').replace(/\r\n/g, '\n');
+	const sys = read('sys.c'), io = read('io.c');
+	assert.match(sys, /Q_strncpy\( stored, filepath, len \);\s*file->filepath = stored;/);
 	assert.doesNotMatch(sys, /file->filepath = filepath;/);
 	const close = io.slice(io.indexOf('int FS_Close( file_t *file )'), io.indexOf('int FS_Flush( file_t *file )'));
-	assert.match(close, /if \( file->filepath \) \{[^\n]*\s*EM_ASM\(/);
-	assert.match(close, /Mem_Free\( \(void \*\)file->filepath \);[\s\S]*Mem_Free\( file \);/);
+	assert.match(close, /do_sync\( file->filepath, "write", NULL \);[\s\S]*Mem_Free\( \(void \*\)file->filepath \);[\s\S]*Mem_Free\( file \);/);
+});
+
+// the browser layer that the engine comes with runs it in a blocking loop with JSPI, which not every browser has: the port keeps the browser's frame loop
+test('in the browser the engine runs by the frame loop of the page, and needs neither JSPI nor Asyncify', () => {
+	const root = path.join(wasm, '..'), read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
+	assert.doesNotMatch(read('engine', 'wscript'), /JSPI|ASYNCIFY/);
+	assert.match(read('engine', 'common', 'host.c'), /emscripten_set_main_loop_arg\( Host_MainLoop,/);
+	assert.doesNotMatch(read('filesystem', 'io.c'), /EM_ASYNC_JS/);
 });
 
 // a picture that starts left of the screen (a drifting glow of the title, a tile of the background) was drawn as wide as before from what was left of it: stretched sideways
@@ -206,6 +227,17 @@ test('the software renderer narrows what starts left of the screen, a picture or
 	const draw = fs.readFileSync(path.join(tree, 'ref/soft/r_draw.c'), 'utf8');
 	assert.match(draw, /if\( x < 0 \)\s*\{\s*s1 \+= \( -x \) \* \( s2 - s1 \) \/ w;\s*w \+= x;[^\n]*\s*x = 0;\s*\}/);
 	assert.match(draw.slice(draw.indexOf('void Draw_Fill( int x'), draw.indexOf('void Draw_FillBlended')), /if\( x < 0 \)\s*\{\s*w \+= x;\s*x = 0;\s*\}/);
+});
+
+// upstream's bounds checks of 2026-12-18 (452a60bd) bound a model's skins by a variable that the software renderer never declares: it does not compile, where it is asked for
+test('the software renderer declares the count of a model\'s skins where it bounds them', () => {
+	const tree = tempFolder('hl-skins-'), root = path.join(wasm, '..');
+	fs.cpSync(path.join(root, 'ref/soft'), path.join(tree, 'ref/soft'), { recursive: true });
+	const patches = path.join(wasm, 'recipe/patches');
+	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => name.startsWith('ref-soft-'))) execFileSync('git', ['apply', '-p1', path.join(patches, patch)], { cwd: tree, env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) } });
+	const studio = fs.readFileSync(path.join(tree, 'ref/soft/r_studio.c'), 'utf8');
+	const skin = studio.slice(studio.indexOf('static void R_StudioSetupSkin'), studio.indexOf('R_StudioGetTexture'));
+	assert.match(skin, /int numtextures = ptexturehdr->numtextures;/);
 });
 
 // both renderers must draw on one canvas for a change between them in a running game: the software one puts its picture there by a draw call, with the context that ref/gl asks for
@@ -231,7 +263,7 @@ test('each renderer tells of the textures it makes and frees, keeps a number tha
 	const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(tree) };
 	for (const patch of patchesToApply(fs.readdirSync(patches)).filter((name) => /^(engine|ref-soft|ref-webgl)-/.test(name))) execFileSync('git', ['apply', '-p1', '--include=ref/soft/*', '--include=ref/gl/*', '--include=engine/*', path.join(patches, patch)], { cwd: tree, env });
 	const read = (file) => fs.readFileSync(path.join(tree, file), 'utf8');
-	assert.match(read('engine/ref_api.h'), /#define REF_API_VERSION 18\b/);
+	assert.match(read('engine/ref_api.h'), /#define REF_API_VERSION 21\b/);
 	const body = (source, start) => source.slice(source.indexOf(start), source.indexOf('\n}\n', source.indexOf(start)));
 	for (const file of ['ref/gl/gl_image.c', 'ref/soft/r_image.c']) {
 		const source = read(file);

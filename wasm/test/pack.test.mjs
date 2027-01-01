@@ -90,20 +90,21 @@ test('the engine, its libraries, fonts and menu pictures come from the engine bu
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /sound smoothing/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-web-exit\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-web-microphone\.patch/);
-	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /c2f2ffca/);                    // (the commit of the branch that the engine is)
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /c4107169[^|]*207430fc/);          // (the engine's commit and the browser layer's)
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-endian-define\.patch/);
-	assert.match(rows.find((line) => line.startsWith('| `xash3d/valve/extras.pk3` |')), /xash-extras 9f5b0179/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/valve/extras.pk3` |')), /xash-extras f1d05ec1/);
 	for (const line of rows) assert.doesNotMatch(line, /f85aa0c8|1\.2\.2/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /functions to read a cvar and its text/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-glconfig-write\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-console-quiet\.patch/);
 	const renderer = rows.find((line) => line.startsWith('| `xash3d/libref_webgl2.wasm` |'));
 	assert.match(renderer, /ref-webgl-vbo-overbright\.patch/);
-	assert.match(renderer, /ref-webgl-vbo-upstream-fixes\.patch/);
+	assert.match(renderer, /ref-webgl-vbo-page-fixes\.patch/);
 	assert.match(renderer, /ref-webgl-vbo-default\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-picture-alpha\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-picture-clip\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-gl-output\.patch/);
+	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-studio-skin-count\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), /engine-swap-textures\.patch/);
 	assert.match(rows.find((line) => line.startsWith('| `xash3d/libref_soft.wasm` |')), /ref-soft-swap-textures\.patch/);
 	assert.match(renderer, /ref-webgl-swap-textures\.patch/);
@@ -122,7 +123,7 @@ test('the engine, its libraries, fonts and menu pictures come from the engine bu
 	assert.match(menu, /mainui-no-update\.patch/);
 	assert.match(menu, /mainui-font-cell-bottom\.patch/);
 	assert.match(menu, /mainui-emscripten-build\.patch/);
-	assert.match(menu, /a0c8b85c/);
+	assert.match(menu, /a247761a/);
 	assert.doesNotMatch(menu, /sound smoothing/);
 	// all of the engine's build is made for speed
 	for (const row of [rows.find((line) => line.startsWith('| `xash3d/xash.wasm` |')), renderer, menu]) assert.match(row, /engine-optimize-speed\.patch/);

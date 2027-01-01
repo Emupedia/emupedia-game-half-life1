@@ -1,5 +1,17 @@
 What both renderers share, for a change of renderer: walls that are tiled at random keep their pictures (the engine keeps the first renderer's table), and the buffer that pictures are resampled in is forgotten as a renderer shuts down.
 
+diff --git a/ref/common/ref_common.h b/ref/common/ref_common.h
+index 3da50cc..328d186 100644
+--- a/ref/common/ref_common.h
++++ b/ref/common/ref_common.h
+@@ -89,6 +89,7 @@ void R_UpdateSurfaceCachedLight( msurface_t *surf );
+ // ref_image.c
+ //
+ byte *GL_ResampleTexture( const byte *source, int in_w, int in_h, int out_w, int out_h, qboolean isNormalMap );
++void GL_ForgetScaled( void ); // as a renderer shuts down: the buffer is in its pool
+ 
+ //
+ // ref_skybox.c
 diff --git a/ref/common/ref_context.c b/ref/common/ref_context.c
 index 2bd1120..4e8a1d1 100644
 --- a/ref/common/ref_context.c
@@ -15,7 +27,7 @@ index 2bd1120..4e8a1d1 100644
  
  int EXPORT GetRefAPI( int version, ref_interface_t *funcs, ref_api_t *engfuncs, ref_globals_t *globals );
 diff --git a/ref/common/ref_image.c b/ref/common/ref_image.c
-index aed5b08..45c90da 100644
+index 091f58b..3aa6ff1 100644
 --- a/ref/common/ref_image.c
 +++ b/ref/common/ref_image.c
 @@ -16,6 +16,15 @@ GNU General Public License for more details.
@@ -42,14 +54,3 @@ index aed5b08..45c90da 100644
  	uint		p1[0x1000], p2[0x1000];
  
  	if( !source ) return NULL;
-diff --git a/ref/common/ref_common.h b/ref/common/ref_common.h
-index 82d868f..cd289e4 100644
---- a/ref/common/ref_common.h
-+++ b/ref/common/ref_common.h
-@@ -91,5 +91,6 @@ void R_UpdateSurfaceCachedLight( msurface_t *surf );
- // ref_image.c
- //
- byte *GL_ResampleTexture( const byte *source, int in_w, int in_h, int out_w, int out_h, qboolean isNormalMap );
-+void GL_ForgetScaled( void ); // as a renderer shuts down: the buffer is in its pool
- 
- #endif // REF_COMMON_H

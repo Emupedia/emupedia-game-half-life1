@@ -1,10 +1,109 @@
 The WebGL 2 renderer forgets what it hangs on the map, and starts again on the context that is kept: its layer for the old OpenGL calls puts them in again (a change of renderer in a running game).
 
+diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
+index 659d2c7..415869b 100644
+--- a/ref/gl/gl2_shim/gl2_shim.c
++++ b/ref/gl/gl2_shim/gl2_shim.c
+@@ -86,6 +86,17 @@ static const char *gl2wrap_frag_src =
+ 
+ static int gl2wrap_init = 0;
+ 
++// a pool of the layer's own: its arrays and objects stay while the renderer's library is unloaded and loaded again (a change of renderer), with the context that holds them
++static poolhandle_t GL2_Pool( void )
++{
++	static poolhandle_t pool;
++
++	if( !pool )
++		pool = Mem_AllocPool( "gl2 shim" );
++
++	return pool;
++}
++
+ static struct
+ {
+ 	GLfloat *attrbuf[GL2_ATTR_MAX];
+@@ -388,7 +399,7 @@ static gl2wrap_prog_t *GL2_GetProg( const GLuint flags )
+ 
+ 	if( gl2wrap_config.vao_mandatory )
+ 	{
+-		prog->vao_begin = Mem_Calloc( r_temppool, gl2wrap_config.cycle_buffers * sizeof( GLuint ));
++		prog->vao_begin = Mem_Calloc( GL2_Pool(), gl2wrap_config.cycle_buffers * sizeof( GLuint ));
+ 		pglGenVertexArrays( gl2wrap_config.cycle_buffers, prog->vao_begin );
+ 	}
+ 	pglUseProgramObjectARB( glprog );
+@@ -512,9 +523,9 @@ static qboolean GL2_InitIncrementalBuffer( int i, GLuint size )
+ {
+ 	int valid_j = 0;
+ 
+-	gl2wrap.attrbufobj[i] = Mem_Calloc( r_temppool, gl2wrap_config.cycle_buffers * sizeof( GLuint ));
++	gl2wrap.attrbufobj[i] = Mem_Calloc( GL2_Pool(), gl2wrap_config.cycle_buffers * sizeof( GLuint ));
+ 	if( gl2wrap_config.buf_storage )
+-		gl2wrap.mappings[i] = Mem_Calloc( r_temppool, gl2wrap_config.cycle_buffers * sizeof( void * ));
++		gl2wrap.mappings[i] = Mem_Calloc( GL2_Pool(), gl2wrap_config.cycle_buffers * sizeof( void * ));
+ 	pglGenBuffersARB( gl2wrap_config.cycle_buffers, gl2wrap.attrbufobj[i] );
+ 
+ 	for( int j = 0; j < gl2wrap_config.cycle_buffers; j++ )
+@@ -568,12 +579,22 @@ static qboolean GL2_InitProgs( void )
+ }
+ 
+ 
++void GL2_ShimInstall( void );
++
+ int GL2_ShimInit( void )
+ {
+ 	GLuint total;
+ 
+ 	if( gl2wrap_init )
++	{
++		// a second start of the renderer: the calls were looked up anew and are replaced again, and what the other renderer bound in between is forgotten
++		GL2_ShimInstall();
++		gl2wrap.cur_prog = NULL;
++		gl2wrap.uchanged = GL_TRUE;
++		memset( &gl2wrap_state, 0, sizeof( gl2wrap_state ));
++		rpglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+ 		return 0;
++	}
+ 
+ 	if( !pglBindBufferARB )
+ 	{
+@@ -664,7 +685,7 @@ init_attrbufs:
+ 		GLuint size = GL2_MAX_VERTS * gl2wrap_attr_size[i] * sizeof( GLfloat );
+ 		if( !gl2wrap_config.buf_storage )
+ 		{
+-			gl2wrap.attrbuf[i] = Mem_Calloc( r_temppool, size );
++			gl2wrap.attrbuf[i] = Mem_Calloc( GL2_Pool(), size );
+ 		}
+ 
+ 		if( gl2wrap_config.incremental )
+@@ -1784,7 +1805,8 @@ static void APIENTRY GL2_ClientActiveTextureARB( GLenum tex )
+ 
+ #define GL2_OVERRIDE_PTR_B( name ) \
+ { \
+-	rpgl ## name = pgl ## name; \
++	if( (void *)pgl ## name != (void *)GL2_ ## name ) /* (put in again, it must not keep itself as the call it replaces) */ \
++		rpgl ## name = pgl ## name; \
+ 	pgl ## name = GL2_ ## name; \
+ }
+ 
+@@ -1908,6 +1930,12 @@ void GL2_ShimInstall( void )
+ #ifdef QUAD_BATCH
+ 	GL2_OVERRIDE_PTR_B( BindTexture )
+ #endif
+-	GL2_AllocArrays();
++	{
++		static qboolean allocated; // (once: the arrays stay with the context)
++
++		if( !allocated )
++			GL2_AllocArrays();
++		allocated = true;
++	}
+ }
+ #endif
 diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
-index 4236381..b3950c7 100644
+index 8b180e7..843d1f6 100644
 --- a/ref/gl/gl_context.c
 +++ b/ref/gl/gl_context.c
-@@ -472,6 +472,28 @@ static void R_FillTriAPI( triangleapi_t *api )
+@@ -462,6 +462,28 @@ static void R_FillTriAPI( triangleapi_t *api )
  	api->FogParams     = TriFogParams;
  }
  
@@ -33,7 +132,7 @@ index 4236381..b3950c7 100644
  const ref_interface_t gReffuncs =
  {
  	R_Init,
-@@ -577,5 +599,6 @@ const ref_interface_t gReffuncs =
+@@ -568,5 +590,6 @@ const ref_interface_t gReffuncs =
  	VGUI_SetupDrawing,
  
  	GL_MakeTextureAt,
@@ -41,12 +140,12 @@ index 4236381..b3950c7 100644
  };
  
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index b421abb..10d3e0e 100644
+index 51d5b71..bddaec0 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
-@@ -1313,6 +1313,12 @@ void R_Shutdown( void )
- 	close_gl4es();
- #endif // XASH_GL4ES
+@@ -1413,6 +1413,12 @@ void R_Shutdown( void )
+ 	GNM_ShimShutdown();
+ #endif
  
 +	// a change of renderer starts this library again, which keeps its statics: what a second start would find stale goes now
 +	glConfig.extensions_string = NULL; // (the pool held it)
@@ -57,102 +156,3 @@ index b421abb..10d3e0e 100644
  	// shut down OS specific OpenGL stuff like contexts, etc.
  	gEngfuncs.R_Free_Video();
  }
-diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index 29982dd..1616d5b 100644
---- a/ref/gl/gl2_shim/gl2_shim.c
-+++ b/ref/gl/gl2_shim/gl2_shim.c
-@@ -84,6 +84,17 @@ static const char *gl2wrap_frag_src =
- 
- static int gl2wrap_init = 0;
- 
-+// a pool of the layer's own: its arrays and objects stay while the renderer's library is unloaded and loaded again (a change of renderer), with the context that holds them
-+static poolhandle_t GL2_Pool( void )
-+{
-+	static poolhandle_t pool;
-+
-+	if( !pool )
-+		pool = Mem_AllocPool( "gl2 shim" );
-+
-+	return pool;
-+}
-+
- static struct
- {
- 	GLfloat *attrbuf[GL2_ATTR_MAX];
-@@ -386,7 +397,7 @@ static gl2wrap_prog_t *GL2_GetProg( const GLuint flags )
- 
- 	if( gl2wrap_config.vao_mandatory )
- 	{
--		prog->vao_begin = Mem_Calloc( r_temppool, gl2wrap_config.cycle_buffers * sizeof( GLuint ));
-+		prog->vao_begin = Mem_Calloc( GL2_Pool(), gl2wrap_config.cycle_buffers * sizeof( GLuint ));
- 		pglGenVertexArrays( gl2wrap_config.cycle_buffers, prog->vao_begin );
- 	}
- 	pglUseProgramObjectARB( glprog );
-@@ -510,9 +521,9 @@ static qboolean GL2_InitIncrementalBuffer( int i, GLuint size )
- {
- 	int valid_j = 0;
- 
--	gl2wrap.attrbufobj[i] = Mem_Calloc( r_temppool, gl2wrap_config.cycle_buffers * sizeof( GLuint ));
-+	gl2wrap.attrbufobj[i] = Mem_Calloc( GL2_Pool(), gl2wrap_config.cycle_buffers * sizeof( GLuint ));
- 	if( gl2wrap_config.buf_storage )
--		gl2wrap.mappings[i] = Mem_Calloc( r_temppool, gl2wrap_config.cycle_buffers * sizeof( void * ));
-+		gl2wrap.mappings[i] = Mem_Calloc( GL2_Pool(), gl2wrap_config.cycle_buffers * sizeof( void * ));
- 	pglGenBuffersARB( gl2wrap_config.cycle_buffers, gl2wrap.attrbufobj[i] );
- 
- 	for( int j = 0; j < gl2wrap_config.cycle_buffers; j++ )
-@@ -566,12 +577,22 @@ static qboolean GL2_InitProgs( void )
- }
- 
- 
-+void GL2_ShimInstall( void );
-+
- int GL2_ShimInit( void )
- {
- 	GLuint total;
- 
- 	if( gl2wrap_init )
-+	{
-+		// a second start of the renderer: the calls were looked up anew and are replaced again, and what the other renderer bound in between is forgotten
-+		GL2_ShimInstall();
-+		gl2wrap.cur_prog = NULL;
-+		gl2wrap.uchanged = GL_TRUE;
-+		memset( &gl2wrap_state, 0, sizeof( gl2wrap_state ));
-+		rpglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
- 		return 0;
-+	}
- 
- 	if( !pglBindBufferARB )
- 	{
-@@ -661,7 +682,7 @@ init_attrbufs:
- 		GLuint size = GL2_MAX_VERTS * gl2wrap_attr_size[i] * sizeof( GLfloat );
- 		if( !gl2wrap_config.buf_storage )
- 		{
--			gl2wrap.attrbuf[i] = Mem_Calloc( r_temppool, size );
-+			gl2wrap.attrbuf[i] = Mem_Calloc( GL2_Pool(), size );
- 		}
- 
- 		if( gl2wrap_config.incremental )
-@@ -1751,7 +1772,8 @@ static void APIENTRY GL2_ClientActiveTextureARB( GLenum tex )
- 
- #define GL2_OVERRIDE_PTR_B( name ) \
- { \
--	rpgl ## name = pgl ## name; \
-+	if( (void *)pgl ## name != (void *)GL2_ ## name ) /* (put in again, it must not keep itself as the call it replaces) */ \
-+		rpgl ## name = pgl ## name; \
- 	pgl ## name = GL2_ ## name; \
- }
- 
-@@ -1874,6 +1896,12 @@ void GL2_ShimInstall( void )
- #ifdef QUAD_BATCH
- 	GL2_OVERRIDE_PTR_B( BindTexture )
- #endif
--	GL2_AllocArrays();
-+	{
-+		static qboolean allocated; // (once: the arrays stay with the context)
-+
-+		if( !allocated )
-+			GL2_AllocArrays();
-+		allocated = true;
-+	}
- }
- #endif

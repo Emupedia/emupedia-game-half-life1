@@ -1,11 +1,11 @@
-Video modes: the renderer list shows the renderer that runs, and Apply with another one tells the page (page_renderer, engine-renderer-choice.patch), which starts the game again with it.
-The list wrote r_refdll at every press of an arrow and left it there on Cancel, so what it showed could differ from what drew the picture.
+Video modes: the renderer list shows the renderer that runs, and Apply with another one changes it in the running game (page_renderer, engine-window-kept.patch).
+The menu's own message, that the change takes a restart, is not shown.
 
 diff --git a/3rdparty/mainui/menus/VideoModes.cpp b/3rdparty/mainui/menus/VideoModes.cpp
-index bb96ec8..a2ca434 100644
+index 28f1ef6..b949337 100644
 --- a/3rdparty/mainui/menus/VideoModes.cpp
 +++ b/3rdparty/mainui/menus/VideoModes.cpp
-@@ -169,8 +169,8 @@ void CMenuRenderersModel::Update()
+@@ -171,8 +171,8 @@ void CMenuRenderersModel::Update()
  
  void CMenuVidModes::GetRendererConfig()
  {
@@ -16,15 +16,23 @@ index bb96ec8..a2ca434 100644
  
  	if( !refdll[0] )
  	{
-@@ -276,6 +276,11 @@ void CMenuVidModes::SetConfig( )
+@@ -290,14 +290,15 @@ void CMenuVidModes::SetConfig( )
  		vidList.SetCurrentIndex( currentModeIndex );
  	}
  
-+	// the renderer is chosen as the engine starts: the page keeps the choice and starts the game again with it
-+	const char *chosen = renderersModel.GetShortName( renderers.GetCurrentValue( ));
-+	if( stricmp( chosen, EngFuncs::GetCvarString( "r_refdll_loaded" )))
-+		EngFuncs::ClientCmdF( false, "page_renderer %s\n", chosen );
++	// the renderer changes in the running game (page_renderer, engine-window-kept.patch): there is no restart to ask for
++	if( IsRendererChanged( ))
++		EngFuncs::ClientCmdF( false, "page_renderer %s\n", renderersModel.GetShortName( renderers.GetCurrentValue( )));
 +
- 	if( !testMode )
- 		Hide();
+ 	// let the test mode dialog have the screen to itself, it's on a timer
+ 	if( testMode )
+ 		return;
+ 
+-	if( IsRendererChanged( ))
+-		restartMsgBox.Show();
+-	else
+-		Hide();
++	Hide();
  }
+ 
+ void CMenuVidModes::FinalizeChanges()

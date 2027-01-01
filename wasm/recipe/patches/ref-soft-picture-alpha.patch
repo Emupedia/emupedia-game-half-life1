@@ -2,23 +2,23 @@ See-through drawing of the 2D side (the soft glows of the menu's title, what a d
 hard rings and tinted what was darkened by the low bits of one side. A 2D picture's whole alpha is kept now, and pictures and fills are blended in 5-6-5.
 
 diff --git a/ref/soft/r_context.c b/ref/soft/r_context.c
-index 92a619b..86616a4 100644
+index 8380e1b..8444346 100644
 --- a/ref/soft/r_context.c
 +++ b/ref/soft/r_context.c
 @@ -45,7 +45,10 @@ static void GAME_EXPORT CL_FillRGBA( int rendermode, float _x, float _y, float _
  {
  	vid.rendermode = rendermode;
  	_TriColor4ub( r, g, b, a );
--	Draw_Fill( _x, _y, _w, _h );
+-	Draw_Fill( _x + vid.offset2d[0], _y + vid.offset2d[1], _w, _h );
 +	if( rendermode == kRenderTransAdd )
-+		Draw_Fill( _x, _y, _w, _h );
++		Draw_Fill( _x + vid.offset2d[0], _y + vid.offset2d[1], _w, _h );
 +	else
-+		Draw_FillBlended( _x, _y, _w, _h, a );
++		Draw_FillBlended( _x + vid.offset2d[0], _y + vid.offset2d[1], _w, _h, a );
  }
  
  static void Mod_BrushUnloadTextures( model_t *mod )
 diff --git a/ref/soft/r_draw.c b/ref/soft/r_draw.c
-index e50d655..d9826d2 100644
+index 5e64fcd..ef6cee1 100644
 --- a/ref/soft/r_draw.c
 +++ b/ref/soft/r_draw.c
 @@ -30,6 +30,90 @@ void R_GetTextureParms( int *w, int *h, int texnum )
@@ -162,10 +162,10 @@ index e50d655..d9826d2 100644
  =============
  GL_UpdateTexture
 diff --git a/ref/soft/r_image.c b/ref/soft/r_image.c
-index ecd272e..8c077c9 100644
+index ba4842e..c76da4d 100644
 --- a/ref/soft/r_image.c
 +++ b/ref/soft/r_image.c
-@@ -254,6 +254,15 @@ static qboolean GL_UploadTexture( image_t *tex, rgbdata_t *pic )
+@@ -264,6 +264,15 @@ static qboolean GL_UploadTexture( image_t *tex, rgbdata_t *pic )
  		if( j == 0 && tex->flags & TF_HAS_ALPHA )
  			tex->alpha_pixels = (pixel_t *)Mem_Calloc( r_temppool, width * height * sizeof( pixel_t ));
  
@@ -181,7 +181,7 @@ index ecd272e..8c077c9 100644
  		for( uint i = 0; i < height * width; i++ )
  		{
  			unsigned int r, g, b, major, minor;
-@@ -273,8 +282,14 @@ static qboolean GL_UploadTexture( image_t *tex, rgbdata_t *pic )
+@@ -283,8 +292,14 @@ static qboolean GL_UploadTexture( image_t *tex, rgbdata_t *pic )
  			{
  				unsigned int alpha = ( data[i * 4 + 3] * 8 / 256 ) << ( 16 - 3 );
  				tex->alpha_pixels[i] = ( tex->pixels[j][i] >> 3 ) | alpha;
@@ -196,7 +196,7 @@ index ecd272e..8c077c9 100644
  			}
  
  		}
-@@ -467,6 +482,8 @@ static void GL_DeleteTexture( image_t *tex )
+@@ -475,6 +490,8 @@ static void GL_DeleteTexture( image_t *tex )
  			Mem_Free( tex->pixels[i] );
  	if( tex->alpha_pixels )
  		Mem_Free( tex->alpha_pixels );
@@ -206,10 +206,10 @@ index ecd272e..8c077c9 100644
  	memset( tex, 0, sizeof( *tex ));
  }
 diff --git a/ref/soft/r_local.h b/ref/soft/r_local.h
-index afe44bd..3cf62c8 100644
+index 4ae2f43..4c7b72e 100644
 --- a/ref/soft/r_local.h
 +++ b/ref/soft/r_local.h
-@@ -307,6 +307,7 @@ typedef struct image_s
+@@ -306,6 +306,7 @@ typedef struct image_s
  
  	pixel_t        *pixels[4];                              // mip levels
  	pixel_t        *alpha_pixels;                           // mip levels
@@ -217,7 +217,7 @@ index afe44bd..3cf62c8 100644
  
  	uint           hashValue;
  	struct image_s *nextHash;
-@@ -1035,6 +1036,7 @@ void D_FlushCaches( void );
+@@ -1037,6 +1038,7 @@ void D_FlushCaches( void );
  // r_draw.c
  //
  void Draw_Fill( int x, int y, int w, int h );

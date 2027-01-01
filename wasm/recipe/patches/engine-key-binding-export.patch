@@ -8,10 +8,10 @@ Apply it to the engine source of this repository with `git apply -p1`. wasm/buil
 order of their names; this one and engine-sound-smoothing.patch touch different files, so the order does not matter.
 
 diff --git a/engine/client/input/in_keys.c b/engine/client/input/in_keys.c
-index b67a7bc6..e8bd21dc 100644
+index 82f733b..e79a8a7 100644
 --- a/engine/client/input/in_keys.c
 +++ b/engine/client/input/in_keys.c
-@@ -284,6 +284,30 @@ const char *Key_GetBinding( int keynum )
+@@ -297,6 +297,30 @@ const char *Key_GetBinding( int keynum )
  	return keys[keynum].binding;
  }
  
@@ -41,4 +41,4 @@ index b67a7bc6..e8bd21dc 100644
 +
  /*
  ===================
- Key_GetKey
+ Key_GetDefaultBinding

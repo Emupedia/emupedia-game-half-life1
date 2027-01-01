@@ -3,10 +3,10 @@ line was printed over the game for three seconds, errors among them.  Both are n
 Apply it to the engine source of this repository.
 
 diff --git a/engine/client/console.c b/engine/client/console.c
-index 78f9e5e5..21b0fa97 100644
+index 09cd876..2b7bc08 100644
 --- a/engine/client/console.c
 +++ b/engine/client/console.c
-@@ -124,6 +124,8 @@ typedef struct
+@@ -140,6 +140,8 @@ typedef struct
  
  	// console images
  	int		background;	// console background
@@ -15,7 +15,7 @@ index 78f9e5e5..21b0fa97 100644
  
  	// console fonts
  	cl_font_t		chars[CON_NUMFONTS];// fonts.wad/font1.fnt
-@@ -1800,7 +1802,7 @@ static void Con_DrawNotify( void )
+@@ -2243,7 +2245,7 @@ static void Con_DrawNotify( void )
  
  	int x = con.curFont->charWidths[' ']; // offset one space at left screen side
  
@@ -24,7 +24,7 @@ index 78f9e5e5..21b0fa97 100644
  	{
  		for( int i = Q_max( 0, CON_LINES_COUNT - con.num_times ); i < CON_LINES_COUNT; i++ )
  		{
-@@ -1909,14 +1911,22 @@ static void Con_DrawSolidConsole( int lines )
+@@ -2363,14 +2365,22 @@ static void Con_DrawSolidConsole( int lines )
  
  	if( lines <= 0 ) return;
  
@@ -44,12 +44,12 @@ index 78f9e5e5..21b0fa97 100644
 -	ref.dllFuncs.R_DrawStretchPic( 0, lines - refState.width * 3 / 4, refState.width, refState.width * 3 / 4, 0, 0, 1, 1, con.background );
 +	ref.dllFuncs.R_DrawStretchPic( 0, lines - refState.width * 3 / 4, refState.width, refState.width * 3 / 4, 0, 0, 1, 1, loading && con.loading ? con.loading : con.background );
  
--	if( !con.curFont || !host.allow_console )
-+	if( !con.curFont || !host.allow_console || loading )
+-	if( !con.curFont || !con.curFont->valid || con.curFont->charHeight <= 0 || !host.allow_console )
++	if( !con.curFont || !con.curFont->valid || con.curFont->charHeight <= 0 || !host.allow_console || loading )
  		return; // nothing to draw
  
- 	// draw current version
-@@ -2249,6 +2259,7 @@ void Con_VidInit( void )
+ 	wrect_t safe;
+@@ -2808,6 +2818,7 @@ void Con_VidInit( void )
  #else
  	// loading console image
  	con.background = Con_LoadSimpleConback( host.allow_console ? "conback" : "loading", flags );

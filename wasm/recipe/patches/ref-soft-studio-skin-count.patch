@@ -1,0 +1,16 @@
+Upstream's bounds checks (FWGS/xash3d-fwgs 452a60bd, 2026-12-18) bound a model's skins in the software renderer by a variable that it never declares, so that the renderer does not compile.
+It is opt-in there (--enable-soft), which the page's build asks for. Declared as ref/gl declares it.
+
+diff --git a/ref/soft/r_studio.c b/ref/soft/r_studio.c
+index ed63d16..a3a6520 100644
+--- a/ref/soft/r_studio.c
++++ b/ref/soft/r_studio.c
+@@ -1566,7 +1566,7 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
+ 	if( ptexturehdr == NULL )
+ 		return;
+ 
+-	numtextures = ptexturehdr->numtextures;
++	int numtextures = ptexturehdr->numtextures;
+ 
+ 	// NOTE: user may ignore to call StudioRemapColors and remap_info will be unavailable
+ 	if( m_fDoRemap )

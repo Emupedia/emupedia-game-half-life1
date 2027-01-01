@@ -37,6 +37,6 @@ test('while a map loads, and until that screen has slid away, it is the loading 
 	assert.match(draw, /if\( cls\.state == ca_connecting \|\| cls\.state == ca_connected \|\| cls\.state == ca_validate \)\n\t\tcon\.load_screen = true;\n\telse if\( cls\.key_dest == key_console \)\n\t\tcon\.load_screen = false;/);
 	assert.match(draw, /const qboolean loading = !host_developer\.value && con\.load_screen;/);
 	assert.match(draw, /loading && con\.loading \? con\.loading : con\.background \);/);
-	assert.match(draw, /if\( !con\.curFont \|\| !host\.allow_console \|\| loading \)\n\t\treturn;/);
+	assert.match(draw, /if\( !con\.curFont \|\| !con\.curFont->valid \|\| con\.curFont->charHeight <= 0 \|\| !host\.allow_console \|\| loading \)\n\t\treturn;/);
 	assert.match(source, /con\.loading = host\.allow_console \? Con_LoadSimpleConback\( "loading", flags \) : 0;/);
 });

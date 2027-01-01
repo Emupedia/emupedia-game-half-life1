@@ -1,11 +1,11 @@
 The renderer that the page offers beside WebGL 2 is the software one, and the game's own Video modes screen chooses between them.
 
-  - the WebGL renderer was listed as "webgl", but its library is libref_webgl2: choosing it by that name loads nothing;
+  - the WebGL renderer is listed as "WEBGL (gl2_shim)": the menu gives it the name the page uses;
   - a command, page_renderer <name>, says to the page that the player chose a renderer (the screen runs it on Apply: mainui-renderer-apply.patch). The engine takes its renderer only as it starts,
     so the page keeps the choice and starts the game again with it. The command is restricted: a server or a map cannot run it.
 
 diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
-index 8e5f54c3..cfd1d170 100644
+index 9cc5cf0..afd9d16 100644
 --- a/engine/client/dll_int/ref_common.c
 +++ b/engine/client/dll_int/ref_common.c
 @@ -20,6 +20,14 @@ GNU General Public License for more details.
@@ -23,25 +23,7 @@ index 8e5f54c3..cfd1d170 100644
  
  struct ref_state_s ref;
  
-@@ -704,7 +712,7 @@ static void R_CollectRendererNames( void )
- 		"gl4es",
- #endif
- #if XASH_REF_WEBGL2_ENABLED
--		"webgl",
-+		"webgl2",
- #endif
- #if XASH_REF_GLES3COMPAT_ENABLED
- 		"gles3compat",
-@@ -730,7 +738,7 @@ static void R_CollectRendererNames( void )
- 		"GL4ES",
- #endif
- #if XASH_REF_WEBGL2_ENABLED
--		"WEBGL (gl2_shim)",
-+		"WebGL 2",
- #endif
- #if XASH_REF_GLES3COMPAT_ENABLED
- 		"GLES3 (gl2_shim)",
-@@ -760,6 +768,9 @@ qboolean R_Init( void )
+@@ -719,6 +727,9 @@ qboolean R_Init( void )
  	Cvar_RegisterVariable( &r_showtree );
  	Cvar_RegisterVariable( &r_refdll );
  	Cvar_RegisterVariable( &r_refdll_loaded );
@@ -51,3 +33,16 @@ index 8e5f54c3..cfd1d170 100644
  	Cvar_RegisterVariable( &r_pvs_radius );
  
  	// cvars that are expected to exist
+diff --git a/wscript b/wscript
+index 185f403..8368f46 100644
+--- a/wscript
++++ b/wscript
+@@ -176,7 +176,7 @@ REFDLLS = [
+ 	RefDll('gles2', 'GLES2 (gl-wes-v2)', False, 'GLWES'),
+ 	RefDll('gl4es', 'GL4ES', False),
+ 	RefDll('gles3compat', 'GLES3 (gl2_shim)', False, 'GLES3COMPAT'),
+-	RefDll('webgl2', 'WEBGL (gl2_shim)', False, 'WEBGL2'),
++	RefDll('webgl2', 'WebGL 2', False, 'WEBGL2'),
+ 	RefDll('soft', 'Software', False, all_renderers = False),
+ 	RefDll('null', 'Null', False),
+ ]
