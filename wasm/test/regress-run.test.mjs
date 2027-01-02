@@ -9,9 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compareStates, withoutNoise } from '../regress/compare.mjs';
 import { steps } from '../regress/journeys.mjs';
-import { endOfGame } from '../regress/browser.mjs';
+import { endOfGame, scriptEnd } from '../regress/browser.mjs';
 import { NEW_MAP } from '../regress/random.mjs';
-import { ahead, attempted, beyondChance, changed, doubtful, picker, prove, recorded, reloaded, requireLoad, requireSaves, saveName, settle, sharedGame, stillOpen, stopped, unhurt, waits, withShared, chunksOf } from '../regress/scripts.mjs';
+import { ahead, attempted, beyondChance, changed, doubtful, picker, prove, recorded, reloaded, requireLoad, requireSaves, saveName, settle, sharedGame, stillOpen, stopped, unhurt, waits, withShared, chunksOf, playedThrough, unplayed } from '../regress/scripts.mjs';
 import { entitiesOf } from '../regress/suites.mjs';
 import { tempFolder } from './temp-fixture.mjs';
 
@@ -61,6 +61,30 @@ test('a game that the engine ends is told from its log at once, and from a fault
 	assert.deepEqual(await attempted(async () => 7), { got: 7 });
 	assert.deepEqual(await attempted(async () => requireSaves(['Can\'t savegame with a dead player'])), { error: 'the game could not save: Can\'t savegame with a dead player' });
 	await assert.rejects(attempted(async () => { throw new Error('no answer: a browser'); }), /no answer/);
+});
+
+test('a script in a game that is up ends with its last line, with the game, or with its time', async () => {
+	const says = (text) => async () => ({ text });
+	await scriptEnd(says('Spawn Server: a\nregress-mark-1-end\n'), [], 'regress-mark-1-end', { timeout: 60000, pause: 1 });
+	// (the engine ends the game and the script with it: said at once, not when the script's time has passed)
+	await assert.rejects(scriptEnd(says('Host_Error: Level transition ERROR\nServer was killed due to an error\n'), [], 'regress-mark-1-end', { timeout: 60000, pause: 1 }), /^Error: the engine ended the game: Host_Error: Level transition ERROR$/);
+	await assert.rejects(scriptEnd(says(''), ['exception: RuntimeError: unreachable'], 'regress-mark-1-end', { timeout: 60000, pause: 1 }), /^Error: the engine stopped$/);
+	await assert.rejects(scriptEnd(says(''), [], 'regress-mark-1-end', { timeout: 0, pause: 1 }), /^Error: the script did not end \(regress-mark-1-end\)$/);
+});
+
+test('what a shared game never came to is not said to have stopped in it', async () => {
+	const pool = { use: async (build, work) => work({}) };
+	const all = await playedThrough(pool, {}, 'u', 'hl1', ['a', 'b', 'c'], async (session, game, item) => {
+		if (item === 'b') throw new Error('the script did not end (regress-mark-2-end)');
+		return item;
+	});
+	assert.deepEqual(all, [{ got: 'a' }, { error: 'the script did not end (regress-mark-2-end)' }, { error: 'the shared game did not come to it', missed: true }]);
+	const entry = (base, own) => ({ suite: 'transitions', name: 'hl1/a to b (x)', build: 'new', ...unplayed(base, own) });
+	const fine = [{ suite: 'transitions', name: 'hl1/a to b (x)', build: 'new', status: 'pass', detail: '', diffs: [] }];
+	assert.deepEqual(withShared(fine, [entry(all[2], all[2])]), fine);
+	assert.equal(withShared(fine, [entry(all[0], all[1])])[0].detail, 'only in a game that had played other maps: it stopped');
+	// (one that stopped here is said, also where the other game never came so far)
+	assert.equal(withShared(fine, [entry(all[2], all[1])])[0].status, 'warn');
 });
 
 test('what stops both builds the same way is no change between them, and what stops one of them is', () => {
@@ -188,4 +212,9 @@ test('what showed only in a game that had played other maps is said beside what 
 	assert.deepEqual(withShared([stop], [stop]), [stop]);
 	assert.equal(withShared([{ ...stop, status: 'pass', detail: '', diffs: [] }], [stop])[0].detail, 'only in a game that had played other maps: it stopped');
 	assert.deepEqual(withShared([result('pass')], [result('pass')]), [result('pass')]);
+	// (what the fresh game set aside as chance is no news from the shared one)
+	const barney = { kind: 'field', classname: 'monster_barney', key: 'monster_barney#1', field: 'sequence' };
+	const aside = result('pass', { chance: ['monster_barney.sequence', 'the picture right differs'] });
+	assert.deepEqual(withShared([aside], [result('fail', { diffs: [barney], pictures: [['right', 'a.png', 'b.png']] })]), [aside]);
+	assert.match(withShared([aside], [result('fail', { pictures: [['left', 'a.png', 'b.png']] })])[0].detail, /the picture left differs$/);
 });

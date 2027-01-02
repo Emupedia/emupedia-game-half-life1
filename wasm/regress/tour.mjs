@@ -11,7 +11,7 @@ import { keepPicture, sleep } from './browser.mjs';
 import { compareStates, resourceDiffs, summarise, withoutNoise } from './compare.mjs';
 import { modelsIn, texturesIn } from './consolelists.mjs';
 import { decodeSave } from './savefile.mjs';
-import { ahead, atOnce, attempted, between, browsers, CHANCE, chunksOf, complaint, doubtful, kindsOf, marked, ofTheGame, playedThrough, prove, recorded, reloaded, requireLoad, requireSaves, saveName, serious, sharedGame, stillOpen, stopped, unhurt, waits, withShared } from './scripts.mjs';
+import { ahead, atOnce, attempted, between, browsers, CHANCE, chunksOf, complaint, doubtful, kindsOf, marked, ofTheGame, playedThrough, prove, recorded, reloaded, requireLoad, requireSaves, saveName, serious, sharedGame, stillOpen, stopped, unhurt, unplayed, waits, withShared } from './scripts.mjs';
 
 const SIDES = ['ahead', 'right', 'behind', 'left'];
 // from a paused game to a paused game, a quarter turn further (unpausing takes a few frames to reach the game: a turn pressed before is lost)
@@ -166,7 +166,7 @@ async function tourMap(ctx, pool, id, map) {
 			left = { diffs: withoutNoise(diffs, chance).changes, loadDiffs: withoutNoise(loadDiffs, chanceLoad).changes, sides: sides.filter((i) => !unsteady.has(i)) };
 		}
 		noisy = diffs.length - left.diffs.length + loadDiffs.length - left.loadDiffs.length + sides.length - left.sides.length;
-		const seen = kindsOf(chance.concat(chanceLoad));
+		const seen = [...kindsOf(chance.concat(chanceLoad)), ...[...unsteady].map((i) => `the picture ${SIDES[i]} differs`)];
 		({ diffs, loadDiffs, sides } = left);
 		if (made === CHANCE.length) prove(ctx, [...diffs, ...loadDiffs]);
 
@@ -275,7 +275,7 @@ async function tourChunk(ctx, pool, id, maps, software) {
 			const a = base[i].got, b = owns[c][i].got;
 			if (!a || !b) {
 				open = true;
-				shared.push({ suite: 'tour', name, build: build.name, status: 'fail', detail: base[i].error ?? owns[c][i].error });
+				shared.push({ suite: 'tour', name, build: build.name, ...unplayed(base[i], owns[c][i]) });
 				continue;
 			}
 			const apart = { diffs: stateDiffs(a, b), loadDiffs: loadedDiffs(a, b), sides: await sidesApart(differ, a.views, b.views) };
@@ -287,7 +287,7 @@ async function tourChunk(ctx, pool, id, maps, software) {
 			const a = softBase[i].got, b = softs[c][i].got;
 			if (!a || !b) {
 				softOpen = true;
-				soft.push({ suite: 'tour', name: `${name} (software renderer)`, build: build.name, status: 'fail', detail: softBase[i].error ?? softs[c][i].error });
+				soft.push({ suite: 'tour', name: `${name} (software renderer)`, build: build.name, ...unplayed(softBase[i], softs[c][i]) });
 				continue;
 			}
 			const sides = await sidesApart(differ, a, b);

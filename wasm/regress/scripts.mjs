@@ -79,11 +79,17 @@ const saidBy = (result) => {
 	return said.length || result.status === 'pass' ? said : ['it stopped'];
 };
 
+/** What a shared game has to say of a thing it has nothing to compare for, from the baseline's (`base`) and the build's (`own`) turn at it: what stopped it, or that neither came so far. */
+export function unplayed(base, own) {
+	const real = [base, own].find((each) => each.error && !each.missed), missed = !real && Boolean(base.missed || own.missed);
+	return { status: 'fail', detail: real?.error ?? (missed ? 'the shared game did not come to it' : 'does not arrive'), missed };
+}
+
 /** The results of games of their own (`fresh`), each with what showed only in a game that had played other maps (`shared`): a thing that did is said, and the result is not let pass. */
 export const withShared = (fresh, shared) => fresh.map((result) => {
 	const other = shared.find((each) => each.name === result.name && each.build === result.build);
-	if (!other) return result;
-	const alike = (what) => what.replace(/\d+/g, '#'), here = new Set(saidBy(result).map(alike));
+	if (!other || other.missed) return result;
+	const alike = (what) => what.replace(/\d+/g, '#'), here = new Set([...saidBy(result), ...(result.chance ?? [])].map(alike)); // (chance: what the fresh game set aside differs by the seed in any game)
 	const only = [...new Map(saidBy(other).map((what) => [alike(what), what])).values()].filter((what) => !here.has(alike(what)));
 	if (!only.length) return result;
 	const note = `only in a game that had played other maps: ${only.join(', ')}`;
@@ -279,7 +285,7 @@ export function playedThrough(pool, build, url, id, items, play, extra = {}) {
 				if (!ofTheGame(error)) break;
 			}
 		}
-		while (all.length < items.length) all.push({ error: 'the shared game did not come to it' });
+		while (all.length < items.length) all.push({ error: 'the shared game did not come to it', missed: true });
 		return all;
 	}, extra);
 }

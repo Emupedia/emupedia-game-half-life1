@@ -11,7 +11,7 @@ import { compareStates, summarise } from './compare.mjs';
 import { decodeSave } from './savefile.mjs';
 import { ownArchives } from './suites.mjs';
 import { confirmed } from './cache.mjs';
-import { ahead, atOnce, attempted, beyondChance, browsers, changed, chunksOf, doubtful, kindsOf, playedThrough, recorded, requireSaves, saveName, settle, stillOpen, stopped, unhurt, waits, withShared } from './scripts.mjs';
+import { ahead, atOnce, attempted, beyondChance, browsers, changed, chunksOf, doubtful, kindsOf, playedThrough, recorded, requireSaves, saveName, settle, stillOpen, stopped, unhurt, unplayed, waits, withShared } from './scripts.mjs';
 
 /** The entities of the maps that each entry's own archives hold, by entry and map. */
 async function entryLevels(data, ids) {
@@ -142,7 +142,7 @@ async function crossingChunk(ctx, pool, id, named) {
 			const a = base[i], b = owns[c][i];
 			if (!a.got || !b.got) { // (stopped, or not arrived: a game of its own says which)
 				open = true;
-				shared.push({ suite: 'transitions', name, build: build.name, status: 'fail', detail: a.error ?? b.error ?? 'does not arrive' });
+				shared.push({ suite: 'transitions', name, build: build.name, ...unplayed(a, b) });
 				continue;
 			}
 			const diffs = compareStates(a.got, b.got);

@@ -95,6 +95,19 @@ export const endOfGame = (log) => {
 	return said ? `the engine ended the game: ${said.trim()}` : null;
 };
 
+/** Waits for a script's last line, `wanted`, in what `read` gives of the log. An engine that ended the game or stopped (the console's `logs`) is said at once: that line will never come. */
+export async function scriptEnd(read, logs, wanted, { timeout, pause = 150 }) {
+	for (const end = Date.now() + timeout;;) {
+		const { text } = await read();
+		if (text.includes(wanted)) return;
+		const fatal = endOfGame(text);
+		if (fatal) throw new Error(fatal);
+		if (logs.some((line) => /^exception.*RuntimeError|Aborted\(/s.test(line) && !line.includes('regress-seen'))) throw new Error('the engine stopped');
+		if (Date.now() > end) throw new Error(`the script did not end (${wanted})`);
+		await sleep(pause);
+	}
+}
+
 /** `args` are engine arguments of the harness's own, such as -nosound. */
 // a port that nothing listens on: the driver finds its browser by it, and on one that another browser has it would take that one over
 const freePort = () => new Promise((resolve, reject) => {
@@ -209,13 +222,7 @@ export async function openBrowser({ uncapped = false, width = 1280, height = 720
 			const mark = `regress-mark-${++marks}-end`;
 			await evaluate(`window.__mod.FS.writeFile('/rodir/${this.folder}/regress.cfg', ${JSON.stringify(`${[...lines, `echo ${mark}`].join('\n')}\n`)})`);
 			await this.command('exec regress.cfg');
-			const wanted = until ?? mark, end = Date.now() + timeout;
-			for (;;) {
-				if ((await this.tail(seen)).text.includes(wanted)) return;
-				if (chrome.logs.some((line) => /^exception.*RuntimeError|Aborted\(/s.test(line) && !line.includes('regress-seen'))) throw new Error('the engine stopped');
-				if (Date.now() > end) throw new Error(`the script did not end (${wanted})`);
-				await sleep(150);
-			}
+			await scriptEnd(() => this.tail(seen), chrome.logs, until ?? mark, { timeout });
 		},
 
 		/** Runs console lines and answers the milliseconds between the lines that log `from` and `to`, taken in the page. */
