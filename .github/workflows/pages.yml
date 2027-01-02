@@ -29,8 +29,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # The upload is named for the attempt: a run keeps the uploads of its earlier attempts and the deploy step refuses
+      # two of one name, so without this a re-run of a failed deployment fails too.
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+          name: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
