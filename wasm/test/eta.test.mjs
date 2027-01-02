@@ -197,6 +197,22 @@ test('a long step that says how far it is leaves only the rest of itself, and on
 	assert.equal(run.estimate(320_000).left, Math.round(100 * (320 / 600)));
 });
 
+test('the share done counts what is done of the step at work', () => {
+	const history = { steps: { 'maps now hl1': { suite: 'maps', seconds: 600 }, 'maps now hc': { suite: 'maps', seconds: 100 } }, pace: {} };
+	const run = forecast({ history, suites: ['maps'], entries: ['hc', 'hl1'], allEntries: ENTRIES });
+	run.enter('maps', 0);
+	run.part('maps now hl1: 111', 0.5, 250_000);
+	assert.equal(run.estimate(250_000).percent, Math.round(100 * 300 / 700));
+	run.part('maps now hl1: 111', 0.75, 250_000, 90);
+	assert.equal(run.estimate(250_000).percent, Math.round(100 * 450 / 700));
+	// (a step that does not say how far it is: the time gone inside it)
+	const other = planned(before());
+	other.enter('tour', 0);
+	other.done('tour hc/t0a0', 100, 100_000);
+	assert.equal(other.estimate(130_000).percent, Math.round(100 * 130 / 660));
+	assert.equal(other.estimate(10_000_000).percent, Math.round(100 * 600 / 660)); // (never more than the suite at work holds)
+});
+
 test('at once, each game goes at its own pace once a few of its steps are done, and a suite not begun at the pace the others at work have shown', () => {
 	const steps = { 'transitions hc/a to b (x)': { suite: 'transitions', seconds: 100 } };
 	for (const map of ['a', 'b', 'c', 'd']) for (const game of ['hc', 'op4']) steps[`tour ${game}/${map}`] = { suite: 'tour', seconds: 100 };

@@ -109,15 +109,17 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 			waiting = what;
 		},
 		estimate(now) {
-			let seconds = 0, expected = 0, own = 0, said = 0;
+			// (`gone` is what is done of the steps still at work, and counts with the steps done; `atWork` is what the current suite has left to do, as timed before)
+			let seconds = 0, expected = 0, own = 0, said = 0, gone = 0, atWork = 0;
 			const untimed = new Set(never), remaining = {};
 			for (const step of left.values()) remaining[step.suite] = (remaining[step.suite] ?? 0) + 1;
 			for (const [key, step] of left) {
-				const part = partly.get(key), taken = step.seconds ?? guess(step);
+				const part = partly.get(key), taken = step.seconds ?? guess(step), fraction = part?.fraction ?? 0;
 				if (part?.seconds !== undefined) { // (the step itself knows best, and its time has gone on since it said)
 					const rest = Math.max(0, part.seconds - (now - part.at) / 1000);
 					seconds += rest;
-					expected += taken ?? rest;
+					gone += (taken ?? 0) * fraction;
+					expected += taken === null ? rest : taken * (1 - fraction);
 					said++;
 					continue;
 				}
@@ -125,16 +127,25 @@ export function forecast({ history, suites, entries, allEntries, include = () =>
 					untimed.add(step.suite);
 					continue;
 				}
-				const takes = taken * pace(step.suite, remaining[step.suite], gameOf(step.name)) * (1 - (part?.fraction ?? 0));
+				const takes = taken * pace(step.suite, remaining[step.suite], gameOf(step.name)) * (1 - fraction);
 				seconds += takes;
-				expected += taken * (1 - (part?.fraction ?? 0));
+				gone += taken * fraction;
+				expected += taken * (1 - fraction);
 				if (part) said++;
-				else if (step.suite === current) own += takes;
+				else if (step.suite === current) {
+					own += takes;
+					atWork += taken;
+				}
 			}
 			// (the step that runs now is partly done: that much comes off its suite's part, where it has not said itself how far it is)
-			if (!said) seconds -= Math.min(own, inStep(now));
+			if (!said && own) {
+				const spent = Math.min(own, inStep(now));
+				seconds -= spent;
+				gone += atWork * (spent / own);
+				expected -= atWork * (spent / own);
+			}
 			const rounded = Math.round(seconds);
-			return { percent: Math.round((100 * done) / (done + expected || 1)), left: rounded, eta: now + rounded * 1000, untimed: [...untimed], waiting };
+			return { percent: Math.round((100 * (done + gone)) / (done + gone + expected || 1)), left: rounded, eta: now + rounded * 1000, untimed: [...untimed], waiting };
 		},
 		/** What to keep for the next run: every step's latest time, and each suite's pace against those. */
 		history: () => ({
